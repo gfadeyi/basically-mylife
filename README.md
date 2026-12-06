@@ -37,6 +37,8 @@ npm run desktop:build   # installeurs dans src-tauri/target/release/bundle/{nsis
 
 Le premier build Rust prend quelques minutes, les suivants sont rapides.
 
+**Sans rien compiler** : GitHub Actions construit l'installeur à chaque push sur `main` (onglet *Releases*) et l'appli installée propose elle-même les mises à jour. Mise en place (clé de signature + secrets) : [docs/mises-a-jour-exe.md](docs/mises-a-jour-exe.md).
+
 ## Synchronisation entre appareils (PC, Lenovo, web)
 
 Chaque appareil a sa base locale (IndexedDB) ; Supabase les garde d'accord. **Guide pas à pas : [docs/synchro-et-web.md](docs/synchro-et-web.md)** (création du projet Supabase, `.env`, Lenovo, version web hébergée sur IONOS avec déploiement automatique).

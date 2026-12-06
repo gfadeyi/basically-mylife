@@ -1,0 +1,173 @@
+# Compile l'installeur Windows (.exe NSIS) à chaque push sur main, publie une Release GitHub
+# et, si la config est là, met l'installeur signé + latest.json sur IONOS pour que l'appli
+# installée propose la mise à jour toute seule. Guide : docs/mises-a-jour-exe.md
+#
+# Secrets (GitHub > Settings > Secrets and variables > Actions) :
+#   TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD, TAURI_UPDATER_PUBKEY,
+#   UPDATE_BASE_URL (ex. https://app.mondomaine.fr/updates)
+#   + ceux du déploiement web : VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY,
+#     IONOS_SFTP_HOST, IONOS_SFTP_USER, IONOS_SFTP_PASSWORD, IONOS_SFTP_DIR
+# Sans ces secrets, l'installeur est quand même compilé et joint à la Release.
+name: Compiler et publier le .exe
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "exemples/**", ".github/workflows/deploy-web.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-desktop
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      updater: ${{ steps.ver.outputs.updater }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Numéro de version et config de build
+        id: ver
+        env:
+          PUBKEY: ${{ secrets.TAURI_UPDATER_PUBKEY }}
+          PRIVKEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          BASE_URL: ${{ secrets.UPDATE_BASE_URL }}
+          RUN: ${{ github.run_number }}
+        run: |
+          # Version = majeur.mineur de tauri.conf.json + numéro du build (toujours croissant).
+          BASE=$(node -p "require('./src-tauri/tauri.conf.json').version.split('.').slice(0,2).join('.')")
+          VERSION="$BASE.$RUN"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if [ -n "$PUBKEY" ] && [ -n "$PRIVKEY" ] && [ -n "$BASE_URL" ]; then UPDATER=true; else UPDATER=false; fi
+          echo "updater=$UPDATER" >> "$GITHUB_OUTPUT"
+          VERSION="$VERSION" UPDATER="$UPDATER" node -e '
+            const c = { version: process.env.VERSION };
+            if (process.env.UPDATER === "true") {
+              c.bundle = { createUpdaterArtifacts: true };
+              c.plugins = { updater: {
+                pubkey: process.env.PUBKEY.trim(),
+                endpoints: [process.env.BASE_URL.replace(/\/+$/, "") + "/latest.json"],
+                windows: { installMode: "passive" },
+              } };
+            }
+            require("fs").writeFileSync("src-tauri/ci.conf.json", JSON.stringify(c));
+          '
+          echo "Version $VERSION, mises à jour auto : $UPDATER"
+          [ "$UPDATER" = true ] || echo "::warning::Secrets de mise à jour absents : installeur compilé sans mise à jour auto (voir docs/mises-a-jour-exe.md)."
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      - name: Compiler l'installeur
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx tauri build --bundles nsis --config "$(cat src-tauri/ci.conf.json)"
+
+      - name: Préparer les fichiers
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          mkdir out
+          SRC="src-tauri/target/release/bundle/nsis/Basically myLife_${VERSION}_x64-setup.exe"
+          # Nom sans espace pour une URL propre.
+          cp "$SRC" "out/basically-mylife_${VERSION}_x64-setup.exe"
+          [ ! -f "$SRC.sig" ] || cp "$SRC.sig" "out/basically-mylife_${VERSION}_x64-setup.exe.sig"
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installeur
+          path: out/
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installeur
+          path: out
+
+      - name: Notes de version
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          NOTES="${MSG:-Build manuel}"
+          printf '%s\n' "$NOTES" > notes.txt
+
+      - name: Release GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" out/*.exe \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Basically myLife v$VERSION" --notes-file notes.txt
+
+      - name: latest.json
+        if: needs.build.outputs.updater == 'true'
+        env:
+          BASE_URL: ${{ secrets.UPDATE_BASE_URL }}
+        run: |
+          EXE="basically-mylife_${VERSION}_x64-setup.exe"
+          mkdir updates
+          mv "out/$EXE" updates/
+          BASE_URL="${BASE_URL%/}" EXE="$EXE" node -e '
+            const fs = require("fs");
+            const e = process.env;
+            fs.writeFileSync("latest.json", JSON.stringify({
+              version: e.VERSION,
+              notes: fs.readFileSync("notes.txt", "utf8").trim(),
+              pub_date: new Date().toISOString(),
+              platforms: { "windows-x86_64": {
+                signature: fs.readFileSync(`out/${e.EXE}.sig`, "utf8").trim(),
+                url: `${e.BASE_URL}/${e.EXE}`,
+              } },
+            }, null, 2));
+          '
+          cat latest.json
+
+      - name: Envoi sur IONOS
+        if: needs.build.outputs.updater == 'true'
+        env:
+          HOST: ${{ secrets.IONOS_SFTP_HOST }}
+          USER: ${{ secrets.IONOS_SFTP_USER }}
+          PASS: ${{ secrets.IONOS_SFTP_PASSWORD }}
+          DIR: ${{ secrets.IONOS_SFTP_DIR }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$DIR" ]; then
+            echo "::warning::Secrets IONOS absents : latest.json non publié, pas de mise à jour auto."; exit 0
+          fi
+          sudo apt-get install -y -qq lftp > /dev/null
+          # 1) le nouvel installeur (et suppression des anciens), 2) latest.json en dernier :
+          # l'appli ne voit jamais une version dont le fichier n'est pas encore en ligne.
+          lftp -c "set sftp:auto-confirm yes; set net:max-retries 3; \
+            open -u \"$USER\",\"$PASS\" sftp://$HOST; \
+            mkdir -p -f \"$DIR/updates\"; \
+            mirror --reverse --delete --exclude '^latest\.json$' --verbose=1 updates/ \"$DIR/updates\"; \
+            put latest.json -o \"$DIR/updates/latest.json\""
+          echo "Publié : version $VERSION"
