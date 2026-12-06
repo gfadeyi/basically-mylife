@@ -1,49 +1,51 @@
 import { useState } from "react";
 import type { Application } from "../types";
-import { createCanvaCv, cvPreview, downloadCvPdf, prepareCvFor } from "../cv";
+import { cvPreview, cvText, prepareCvFor } from "../cv";
+import { MASTER_DESIGN_ID } from "../cv-canva/index.ts";
 import { PROFILES } from "../profiles";
 import { ExtLink } from "./ui";
 
-/** Bloc CV d'une candidature : aperçu des modifications, puis création de la copie Canva après validation. */
+/** Bloc CV d'une candidature : aperçu des modifications, puis texte adapté à coller dans une copie du CV modèle Canva. */
 export function CvPanel({ app }: { app: Application }) {
-  const [busy, setBusy] = useState<null | "plan" | "canva" | "pdf">(null);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const preview = cvPreview(app);
+  const text = cvText(app);
 
-  const act = (kind: "plan" | "canva" | "pdf") => async () => {
-    setBusy(kind); setError(null);
-    try { await (kind === "plan" ? prepareCvFor(app) : kind === "canva" ? createCanvaCv(app) : downloadCvPdf(app)); }
+  const plan = async () => {
+    setBusy(true); setError(null);
+    try { await prepareCvFor(app); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
-    finally { setBusy(null); }
+    finally { setBusy(false); }
+  };
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(text ?? ""); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+    catch { setError("Copie impossible : sélectionne le texte à la main."); }
   };
 
   return (
     <div className="space-y-2 rounded-xl border border-line bg-ink/40 p-3 text-xs">
       <p className="font-medium text-text">CV <span className="font-normal text-muted">· angle {PROFILES[app.profile].cv.libelle}</span></p>
-      {app.cv_status === "cree" && app.cv_url ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn-accent" disabled={!!busy} onClick={act("pdf")}>
-            {busy === "pdf" ? "Export PDF…" : "Télécharger le CV (PDF)"}
-          </button>
-          <ExtLink href={app.cv_url} className="btn">Modifier sur Canva ↗</ExtLink>
-        </div>
-      ) : preview ? (
+      {app.cv_status === "cree" && app.cv_url && <ExtLink href={app.cv_url} className="btn">Ouvrir le CV adapté sur Canva ↗</ExtLink>}
+      {preview && text ? (
         <>
           <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-black/20 p-2 font-sans text-[11px] leading-relaxed text-text">{preview}</pre>
-          <p className="text-muted">Relis l'aperçu : le CV modèle n'est jamais modifié, une copie est créée dans ton Canva.</p>
+          <p className="font-medium text-text">Texte à coller dans le CV</p>
+          <pre className="max-h-72 select-all overflow-auto whitespace-pre-wrap rounded-lg bg-black/20 p-2 font-sans text-[11px] leading-relaxed text-text">{text}</pre>
+          <p className="text-muted">Dans Canva : ouvre le CV modèle, Fichier → Faire une copie, puis remplace le titre, l'accroche et les 7 lignes de compétences dans la copie. Le modèle reste intact.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-accent" disabled={!!busy} onClick={act("canva")}>
-              {busy === "canva" ? "Création dans Canva… (1 à 2 min)" : "Valider et créer le CV dans Canva"}
-            </button>
-            <button type="button" className="btn" disabled={!!busy} onClick={act("plan")}>{busy === "plan" ? "Adaptation…" : "Refaire l'aperçu"}</button>
+            <button type="button" className="btn-accent" onClick={copy}>{copied ? "Copié ✓" : "Copier le texte"}</button>
+            <ExtLink href={`https://www.canva.com/design/${MASTER_DESIGN_ID}/edit`} className="btn">Ouvrir le CV modèle ↗</ExtLink>
+            <button type="button" className="btn" disabled={busy} onClick={plan}>{busy ? "Adaptation…" : "Refaire l'aperçu"}</button>
           </div>
         </>
       ) : (
-        <button type="button" className="btn-accent" disabled={!!busy} onClick={act("plan")}>
-          {busy === "plan" ? "Adaptation du CV… (≈ 30 s)" : app.kind === "spontanee" ? "Adapter mon CV à cette entreprise" : "Générer mon CV adapté à cette offre"}
+        <button type="button" className="btn-accent" disabled={busy} onClick={plan}>
+          {busy ? "Adaptation du CV… (≈ 30 s)" : app.kind === "spontanee" ? "Adapter mon CV à cette entreprise" : "Générer mon CV adapté à cette offre"}
         </button>
       )}
-      {error && <p className="text-coral">{error}</p>}
+      {error && <p className="text-coral" role="alert">{error}</p>}
     </div>
   );
 }

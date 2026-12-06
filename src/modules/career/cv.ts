@@ -1,10 +1,10 @@
-// Offre ajoutée par lien + CV Canva adapté, côté app.
+// Offre ajoutée par lien + CV adapté, côté app.
 // Flux : lien (ou texte collé) -> offre classée -> candidature « À postuler » -> plan de CV (aperçu)
-//        -> bouton « Créer le CV dans Canva » (validation) -> copie adaptée du CV modèle.
+//        -> texte adapté à copier dans une copie du CV modèle Canva.
 import { alive, patch, save, table } from "../../core/db";
-import { httpFetch, isDesktop, openExternal } from "../../core/platform";
+import { httpFetch, isDesktop } from "../../core/platform";
 import { supabase } from "../../core/supabase";
-import { apercu, type Entretien, type Kit, type PlanCv, type ResultatCanva } from "./cv-canva/index.ts";
+import { apercu, type Entretien, type Kit, type PlanCv } from "./cv-canva/index.ts";
 import { classifyOffer } from "./classify";
 import { createApplication, T } from "./data";
 import { offerId } from "./offerId";
@@ -118,34 +118,13 @@ export async function prepareCvFor(app: Application): Promise<PlanCv> {
   return prepareCv(app, o, !!offer?.profile || !offer);
 }
 
-/** Crée la copie adaptée dans Canva. Appelée uniquement par le bouton de validation, après lecture de l'aperçu. */
-export async function createCanvaCv(app: Application): Promise<ResultatCanva> {
-  const plan = app.cv_plan as PlanCv | undefined;
-  if (!plan) throw new Error("Aucun aperçu à valider.");
-  const res = await invoke<ResultatCanva>("cv-adapt", { action: "appliquer", plan, enregistrer: true });
-  if (!res.enregistre) {
-    await patch<Application>(T.apps, app.id, { cv_status: "erreur", cv_design_id: res.design_id });
-    throw new Error(`Copie créée mais non enregistrée : ${res.echecs.join(" ; ") || "raison inconnue"}`);
-  }
-  await patch<Application>(T.apps, app.id, {
-    cv_status: "cree", cv_design_id: res.design_id, cv_url: res.edit_url, cv_generated_at: new Date().toISOString(),
-    ...(res.pdf_url ? { cv_pdf_url: res.pdf_url, cv_pdf_at: new Date().toISOString() } : {}),
-  });
-  return res;
-}
-
 export const cvPreview = (app: Application) => (app.cv_plan ? apercu(app.cv_plan as PlanCv) : null);
 
-/** Télécharge le PDF du CV adapté (export Canva ; lien régénéré s'il a plus d'une heure). */
-export async function downloadCvPdf(app: Application): Promise<void> {
-  if (!app.cv_design_id) throw new Error("Crée d'abord le CV dans Canva.");
-  let url = app.cv_pdf_url;
-  if (!url || !app.cv_pdf_at || Date.now() - Date.parse(app.cv_pdf_at) > 3_600_000) {
-    url = (await invoke<{ pdf_url: string }>("cv-adapt", { action: "pdf", design_id: app.cv_design_id })).pdf_url;
-    await patch<Application>(T.apps, app.id, { cv_pdf_url: url, cv_pdf_at: new Date().toISOString() });
-  }
-  await openExternal(url);
-}
+/** Titre, accroche et 7 lignes de compétences adaptés, prêts à coller dans une copie du CV modèle Canva. */
+export const cvText = (app: Application) => {
+  const a = (app.cv_plan as PlanCv | undefined)?.adaptation;
+  return a ? [a.titre, "", a.accroche, "", ...a.competences].join("\n") : null;
+};
 
 /** Offre trouvée par la veille -> candidature (sans rien générer : le CV est proposé ensuite). */
 export async function applicationForOffer(o: JobOffer): Promise<Application> {

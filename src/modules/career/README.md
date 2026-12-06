@@ -68,7 +68,7 @@ et/ou des flux RSS d'alertes.
 - **Candidatures** : kanban (+ « Saisie manuelle » pour tout remplir à la main).
 - **J'ai trouvé une offre** : colle juste le lien -> la page est lue (JSON-LD JobPosting, sinon Open Graph + texte),
   l'offre est classée et une candidature « À postuler » est créée avec entreprise, poste, lieu. Ensuite, au choix :
-  « Générer mon CV adapté » (aperçu -> « Valider et créer le CV dans Canva » -> « Télécharger le CV (PDF) »)
+  « Générer mon CV adapté » (aperçu -> texte adapté à copier dans une copie du CV modèle Canva)
   et « Message, lettre et contacts ». Bouton « Postuler maintenant » vers l'annonce.
 - **Offres trouvées** : résultats de la veille (auto 3 fois par jour + à l'ouverture de l'app si > 4 h).
   Chaque offre : « Postuler ↗ », « Préparer ma candidature » (même bloc CV / message / lettre).
@@ -83,9 +83,19 @@ Réponses prêtes aux questions de l'annonce (« Pourquoi nous ? », fréquent s
 sinon des rôles à chercher, avec un lien de recherche LinkedIn ouvert dans ton navigateur (aucune collecte
 automatique sur LinkedIn, interdite par ses conditions). Rien n'est inventé sur toi ni sur l'entreprise.
 
-## PDF
-« Télécharger le CV (PDF) » : export A4 de la copie Canva (action `pdf` de `cv-adapt`). Le lien Canva expire :
-il est régénéré s'il a plus d'une heure.
+## IA (Gemini, offre gratuite)
+Le CV adapté, le kit et la préparation d'entretien passent par la fonction `cv-adapt`, qui appelle l'API Gemini
+(`gemini-2.5-flash` par défaut). Secret Supabase : `GEMINI_API_KEY` (clé gratuite sur https://aistudio.google.com/apikey),
+et `GEMINI_MODEL` (facultatif) pour changer de modèle sans toucher au code.
+Si le quota gratuit est dépassé (HTTP 429), l'appli affiche un message clair : réessayer après le délai indiqué,
+ou le lendemain vers 9 h (heure de Paris) pour le quota du jour. Avec l'offre gratuite, Google peut utiliser les
+requêtes (donc le texte de ton CV et des offres) pour améliorer ses produits.
+
+## CV dans Canva
+Pour l'instant, l'appli affiche le titre, l'accroche et les 7 lignes de compétences adaptés avec un bouton « Copier » :
+ouvre le CV modèle, Fichier -> Faire une copie, colle les textes, puis exporte le PDF depuis Canva.
+La création automatique dans Canva demandera un jeton OAuth du serveur MCP Canva (accès validé par Canva) :
+elle viendra plus tard.
 
 Fichiers : `veille/lien.ts` (lecture de page offre / entreprise), `cv.ts` (flux), `components/LinkImport.tsx`,
 `Workbench.tsx`, `CvPanel.tsx`, `KitPanel.tsx`.
