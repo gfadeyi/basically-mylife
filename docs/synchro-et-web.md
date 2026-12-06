@@ -83,7 +83,7 @@ Dans GitHub → le repo → **Settings → Secrets and variables → Actions →
 | `IONOS_SFTP_PASSWORD` | mot de passe SFTP |
 | `IONOS_SFTP_DIR` | le dossier dédié, ex. `/basically-mylife` |
 
-⚠️ `IONOS_SFTP_DIR` doit être **le dossier dédié à l'appli** : le déploiement remplace son contenu par le build (fichiers en trop supprimés). Le workflow refuse la racine de l'hébergement, mais ne mets pas non plus le dossier de BibliOccaz.
+⚠️ `IONOS_SFTP_DIR` doit être **le dossier dédié à l'appli** : le déploiement remplace son contenu par le build (fichiers en trop supprimés, sauf le sous-dossier `updates/` réservé aux mises à jour du .exe). Le workflow refuse la racine de l'hébergement, mais ne mets pas non plus le dossier de BibliOccaz.
 
 Ensuite : onglet **Actions** → *Déployer la version web* → **Run workflow** (ou fais simplement un push). Après ~1 min, ouvre `https://app.<ton-domaine>` et connecte-toi.
 

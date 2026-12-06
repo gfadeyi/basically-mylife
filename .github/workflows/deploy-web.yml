@@ -2,6 +2,7 @@
 # Secrets à créer dans GitHub > Settings > Secrets and variables > Actions (voir docs/synchro-et-web.md) :
 #   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY,
 #   IONOS_SFTP_HOST, IONOS_SFTP_USER, IONOS_SFTP_PASSWORD, IONOS_SFTP_DIR (dossier DÉDIÉ à l'appli)
+# Le sous-dossier updates/ (mises à jour du .exe, publiées par le workflow de release) n'est jamais effacé.
 name: Déployer la version web
 
 on:
@@ -64,4 +65,4 @@ jobs:
           lftp -c "set sftp:auto-confirm yes; set net:max-retries 3; \
             open -u \"$USER\",\"$PASS\" sftp://$HOST; \
             mkdir -p -f \"$DIR\"; \
-            mirror --reverse --delete --verbose=1 --parallel=4 dist/ \"$DIR\""
+            mirror --reverse --delete --exclude ^updates/ --verbose=1 --parallel=4 dist/ \"$DIR\""
