@@ -1,0 +1,74 @@
+import { useState } from "react";
+import type { Application } from "../types";
+import { linkedinSearch, prepareKit } from "../cv";
+import { ExtLink } from "./ui";
+
+function Copy({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" className="text-[11px] text-muted hover:text-[var(--accent)]"
+      onClick={async () => { await navigator.clipboard.writeText(text); setDone(true); setTimeout(() => setDone(false), 1500); }}>
+      {done ? "Copié ✓" : "Copier"}
+    </button>
+  );
+}
+
+function Block({ title, text }: { title: string; text: string }) {
+  if (!text.trim()) return null;
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between"><p className="font-medium text-text">{title}</p><Copy text={text} /></div>
+      <p className="whitespace-pre-wrap rounded-lg bg-black/20 p-2 text-[11px] leading-relaxed text-text">{text}</p>
+    </div>
+  );
+}
+
+/** Message court, réponses aux questions de l'annonce, lettre de motivation, personnes à contacter. */
+export function KitPanel({ app }: { app: Application }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const k = app.kit;
+
+  async function run() {
+    setBusy(true); setError(null);
+    try { await prepareKit(app); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
+  }
+
+  return (
+    <div className="space-y-3 rounded-xl border border-line bg-ink/40 p-3 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-medium text-text">Message, lettre et contacts</p>
+        <button type="button" className={k ? "btn" : "btn-accent"} disabled={busy} onClick={run}>
+          {busy ? "Préparation… (≈ 30 s)" : k ? "Refaire" : "Préparer"}
+        </button>
+      </div>
+      {error && <p className="text-coral">{error}</p>}
+      {k && (
+        <>
+          {k.resume_entreprise && <p className="text-muted">{[k.secteur, k.lieu].filter(Boolean).join(" · ")}{k.secteur || k.lieu ? " — " : ""}{k.resume_entreprise}</p>}
+          {k.questions.map((q) => <Block key={q.question} title={`Question de l'annonce : ${q.question}`} text={q.reponse} />)}
+          <Block title="Message court (formulaire, LinkedIn, e-mail)" text={k.message_court} />
+          <Block title="Lettre de motivation" text={k.lettre_motivation} />
+          {k.contacts.length > 0 && (
+            <div className="space-y-1">
+              <p className="font-medium text-text">Personnes à contacter</p>
+              <ul className="space-y-1">
+                {k.contacts.map((c, i) => (
+                  <li key={i} className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="text-text">{c.nom || c.role}</span>
+                    {c.nom && <span className="text-muted">{c.role}</span>}
+                    {c.email && <a className="text-[var(--accent)]" href={`mailto:${c.email}`}>{c.email}</a>}
+                    <ExtLink href={linkedinSearch(c.recherche || `${c.role} ${k.entreprise}`)} className="ml-auto text-[var(--accent)]">Chercher sur LinkedIn ↗</ExtLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {k.conseils.length > 0 && (
+            <ul className="list-disc space-y-0.5 pl-4 text-muted">{k.conseils.map((c) => <li key={c}>{c}</li>)}</ul>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -74,3 +74,20 @@ export async function runVeilleLocale(): Promise<RunResult[]> {
 
 export const addSource = (name: string, adapter: string, config: Record<string, string> = {}) =>
   save<JobSource>(T.sources, { id: crypto.randomUUID(), name, adapter, config, enabled: true });
+
+const AUTO_EVERY_MS = 4 * 3600_000;
+let autoStarted = false;
+
+/**
+ * Recherche automatique à l'ouverture de l'app (une fois par session) si la dernière date de plus de 4 h.
+ * Complète le cron serveur : dans le .exe sans Supabase, c'est elle qui fait la veille.
+ */
+export async function autoVeille(): Promise<RunResult[] | null> {
+  if (autoStarted) return null;
+  autoStarted = true;
+  const sources = (await alive<JobSource>(T.sources).toArray()).filter((s) => s.enabled && s.adapter !== "demo");
+  if (!sources.length) return null;
+  const last = Math.min(...sources.map((s) => (s.lastRunAt ? Date.parse(s.lastRunAt) : 0)));
+  if (Date.now() - last < AUTO_EVERY_MS) return null;
+  return runVeille().catch(() => null);
+}

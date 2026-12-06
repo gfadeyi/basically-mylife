@@ -107,3 +107,55 @@ export async function fetchOfferFromUrl(input: string, http: Http = fetch): Prom
     throw new Error("Page lue mais description introuvable (site protégé ?) : colle le texte de l'offre à la place.");
   return offer;
 }
+
+/** Page d'entreprise (site, Welcome to the Jungle, LinkedIn…) pour une candidature spontanée. */
+export interface CompanyPage {
+  url: string;
+  name: string;
+  description?: string;
+  location?: string;
+  emails: string[];
+  text: string;               // texte de la page, lu par l'IA pour le kit
+}
+
+function findOrganization(html: string): Record<string, unknown> | undefined {
+  for (const [, raw] of html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      const nodes = [JSON.parse(decode(raw.trim()))].flat().flatMap((n) => (n?.["@graph"] ? n["@graph"] : [n]));
+      const org = nodes.find((n) => /Organization|Corporation|LocalBusiness/.test(String(n?.["@type"])));
+      if (org) return org;
+    } catch { /* suivant */ }
+  }
+  return undefined;
+}
+
+export function parseCompanyPage(html: string, url: string): CompanyPage {
+  const org = findOrganization(html);
+  const host = new URL(url).hostname.replace(/^www\./, "");
+  const title = meta(html, "og:title") ?? htmlToText(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1]);
+  const name = str(org?.name) ?? meta(html, "og:site_name")
+    ?? title?.split(/\s[|–—-]\s/)[0]?.trim() ?? host.split(".")[0];
+  const body = htmlToText(html.match(/<main[\s\S]*<\/main>/i)?.[0] ?? html.match(/<body[\s\S]*<\/body>/i)?.[0] ?? html);
+  const description = htmlToText(str(org?.description)) || meta(html, "og:description") || meta(html, "description");
+  const emails = [...new Set([...html.matchAll(/[\w.+-]+@[\w-]+\.[\w.-]+/g)].map((m) => m[0].toLowerCase()))]
+    .filter((e) => !/\.(png|jpe?g|svg|webp|gif)$/.test(e) && !/sentry|example|wixpress|domain\./.test(e)).slice(0, 5);
+  return {
+    url, name, description, emails,
+    location: location(org ? { address: org.address } : undefined),
+    text: [title && `Titre : ${title}`, description, body].filter(Boolean).join("\n\n").slice(0, MAX_DESC),
+  };
+}
+
+export async function fetchCompanyFromUrl(input: string, http: Http = fetch): Promise<CompanyPage> {
+  const url = cleanUrl(input);
+  const res = await http(url, {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+      "Accept": "text/html,application/xhtml+xml",
+      "Accept-Language": "fr-FR,fr;q=0.9",
+    },
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`Le site a répondu ${res.status} : colle la présentation de l'entreprise à la place.`);
+  return parseCompanyPage(await res.text(), url);
+}

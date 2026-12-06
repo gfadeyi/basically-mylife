@@ -41,6 +41,7 @@ export async function createApplication(input: NewApplication) {
     createdAt: nowIso(),
     ...input,
   } as Application;
+  base.profile = (input.profile ?? guess.profile ?? "dev") as ProfileId; // un profil undefined ne doit pas écraser le défaut
   // Créer directement en "postulé" applique les mêmes règles de relance.
   const app = input.status && input.status !== "a_postuler"
     ? { ...base, ...statusChange({ ...base, status: "a_postuler" }, input.status) }

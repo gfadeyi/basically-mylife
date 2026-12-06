@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { autoVeille } from "../veille/run";
 // Tuiles Bento affichées sur l'accueil du hub.
 import { useMemo } from "react";
 import { useApplications, useOffers } from "../data";
@@ -69,6 +71,7 @@ export function FollowupsTile() {
 }
 
 export function OffersTile() {
+  useEffect(() => { void autoVeille(); }, []);
   const offers = useOffers();
   const fresh = offers.filter((o) => o.status === "new" && o.inIdf && o.score > 0).sort((a, b) => b.score - a.score);
   return (

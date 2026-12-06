@@ -1,64 +1,66 @@
 import { useState, type FormEvent } from "react";
 import { useApplications } from "../data";
-import { importOffer, prepareCv } from "../cv";
-import { CvPanel } from "./CvPanel";
-import { Input, ProfileBadge, Textarea } from "./ui";
+import { importCompany, importOffer } from "../cv";
+import { Workbench } from "./Workbench";
+import { Input, Textarea } from "./ui";
 
-type Step = "idle" | "lecture" | "cv" | "fini";
+const COPY = {
+  offre: {
+    placeholder: "Colle le lien de l'offre (Welcome to the Jungle, Indeed, LinkedIn, HelloWork, site carrière…)",
+    paste: "Le site bloque ? Coller le texte de l'offre",
+    area: "Colle ici le texte complet de l'offre",
+    done: "Offre ajoutée aux candidatures (« À postuler »). Génère ton CV et ton message quand tu veux :",
+  },
+  spontanee: {
+    placeholder: "Colle le lien de l'entreprise (site, page Welcome to the Jungle, page LinkedIn…)",
+    paste: "Le site bloque ? Coller la présentation de l'entreprise",
+    area: "Colle ici la présentation de l'entreprise (page « À propos », WTTJ…)",
+    done: "Entreprise ajoutée aux candidatures (« À postuler »). Prépare ton CV, ton message et ta lettre :",
+  },
+};
 
-/** « J'ai trouvé une offre » : coller le lien -> offre classée + candidature + aperçu du CV adapté. */
-export function LinkImport() {
+/** Coller un lien suffit : la fiche se remplit seule, puis CV / message / lettre / contacts sont proposés. */
+export function LinkImport({ mode }: { mode: "offre" | "spontanee" }) {
   const apps = useApplications();
   const [url, setUrl] = useState("");
   const [text, setText] = useState("");
   const [showText, setShowText] = useState(false);
-  const [step, setStep] = useState<Step>("idle");
+  const [busy, setBusy] = useState(false);
   const [appId, setAppId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const app = apps.find((a) => a.id === appId);
+  const t = COPY[mode];
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setError(null); setAppId(null); setStep("lecture");
+    setError(null); setBusy(true);
     try {
-      const res = await importOffer({ url, text: showText ? text : undefined });
-      setAppId(res.app.id);
-      if (res.app.cv_plan) { setStep("fini"); return; } // offre déjà importée : on montre l'existant
-      setStep("cv");
-      await prepareCv(res.app, res.offer, res.detected);
-      setStep("fini"); setUrl(""); setText(""); setShowText(false);
+      const input = { url, text: showText ? text : undefined };
+      const res = await (mode === "offre" ? importOffer(input) : importCompany(input));
+      setAppId(res.app.id); setUrl(""); setText(""); setShowText(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setError(msg);
-      if (/colle le texte/i.test(msg)) setShowText(true);
-      setStep("idle");
-    }
+      if (/colle/i.test(msg)) setShowText(true);
+    } finally { setBusy(false); }
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       <form onSubmit={submit} className="space-y-2">
         <div className="flex gap-2">
-          <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} className="flex-1"
-            placeholder="https://… lien de l'offre (Indeed, Welcome to the Jungle, LinkedIn, HelloWork…)" />
-          <button className="btn-accent" type="submit" disabled={step === "lecture" || step === "cv" || (!url.trim() && !text.trim())}>
-            {step === "lecture" ? "Lecture…" : step === "cv" ? "Adaptation du CV…" : "Ajouter"}
-          </button>
+          <Input type="url" value={url} onChange={(e) => setUrl(e.target.value)} className="flex-1" placeholder={t.placeholder} autoFocus />
+          <button className="btn-accent" type="submit" disabled={busy || (!url.trim() && !text.trim())}>{busy ? "Lecture…" : "Ajouter"}</button>
         </div>
         {showText
-          ? <Textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Colle ici le texte complet de l'offre" />
-          : <button type="button" className="text-xs text-muted hover:text-text" onClick={() => setShowText(true)}>Le site bloque ? Coller le texte de l'offre</button>}
+          ? <Textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder={t.area} />
+          : <button type="button" className="text-xs text-muted hover:text-text" onClick={() => setShowText(true)}>{t.paste}</button>}
       </form>
       {error && <p className="text-xs text-coral">{error}</p>}
       {app && (
-        <div className="space-y-2">
-          <p className="flex items-center gap-2 text-sm">
-            <ProfileBadge id={app.profile} />
-            <span className="font-medium">{app.position}</span>
-            <span className="text-muted">· {app.company}</span>
-          </p>
-          <p className="text-xs text-muted">Ajoutée aux candidatures (« À postuler »).</p>
-          <CvPanel app={app} />
+        <div className="space-y-2 border-t border-line pt-4">
+          <p className="text-xs text-muted">{t.done}</p>
+          <Workbench app={app} />
         </div>
       )}
     </div>

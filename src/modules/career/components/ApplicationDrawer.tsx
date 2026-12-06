@@ -6,6 +6,7 @@ import { createApplication, updateApplication } from "../data";
 import { remove } from "../../../core/db";
 import { T } from "../data";
 import { CvPanel } from "./CvPanel";
+import { KitPanel } from "./KitPanel";
 import { Field, Input, Select, Textarea, fmtDate } from "./ui";
 
 type Draft = Partial<Application>;
@@ -75,7 +76,7 @@ export function ApplicationDrawer({ app, open, onClose }: { app: Application | n
           <Field label="E-mail du contact"><Input type="email" value={d.contactEmail ?? ""} onChange={(e) => set("contactEmail", e.target.value)} /></Field>
           <Field label="Notes" className="col-span-2"><Textarea rows={3} value={d.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></Field>
 
-          {app && <div className="col-span-2"><CvPanel app={app} /></div>}
+          {app && <div className="col-span-2 space-y-3"><CvPanel app={app} /><KitPanel app={app} /></div>}
 
           <div className="col-span-2 mt-2 flex flex-wrap gap-2">
             <button className="btn-accent" type="submit">{app ? "Enregistrer" : "Ajouter"}</button>
