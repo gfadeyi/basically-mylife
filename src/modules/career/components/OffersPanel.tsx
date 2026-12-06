@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import { patch } from "../../../core/db";
-import { convertOffer, T, useOffers, useSources } from "../data";
+import { T, useApplications, useOffers, useSources } from "../data";
+import { applicationForOffer, MANUAL_SOURCES } from "../cv";
+import { Workbench } from "./Workbench";
+import { MatchBadge } from "./MatchBadge";
 import { PROFILE_LIST, type ProfileId } from "../profiles";
 import type { JobOffer, OfferStatus } from "../types";
 import { runVeille, addSource, type RunResult } from "../veille/run";
@@ -18,7 +21,9 @@ export function OffersPanel() {
   const [results, setResults] = useState<RunResult[] | null>(null);
   const [showSources, setShowSources] = useState(false);
 
-  const list = useMemo(() => offers
+  const found = useMemo(() => offers.filter((o) => !MANUAL_SOURCES.includes(o.sourceId)), [offers]);
+  const lastRun = useSources().map((s) => s.lastRunAt).filter(Boolean).sort().at(-1);
+  const list = useMemo(() => found
     .filter((o) => o.status === tab)
     .filter((o) => profile === "all" || o.profile === profile)
     .filter((o) => !idfOnly || o.inIdf)
@@ -36,7 +41,7 @@ export function OffersPanel() {
           <button key={s} onClick={() => setTab(s)}
             className={cx("rounded-full px-3 py-1 text-xs", tab === s ? "bg-[color-mix(in_oklab,var(--accent)_18%,transparent)] text-[var(--accent)]" : "bg-white/5 text-muted")}>
             {{ new: "Nouvelles", saved: "Gardées", ignored: "Ignorées", converted: "Candidatées" }[s]}
-            <span className="ml-1 text-muted">{offers.filter((o) => o.status === s).length}</span>
+            <span className="ml-1 text-muted">{found.filter((o) => o.status === s).length}</span>
           </button>
         ))}
         <Select value={profile} onChange={(e) => setProfile(e.target.value as ProfileId | "all")} className="!w-auto !py-1 text-xs">
@@ -52,6 +57,10 @@ export function OffersPanel() {
           <button className="btn-accent" onClick={run} disabled={running}>{running ? "Recherche…" : "Lancer la veille"}</button>
         </div>
       </div>
+
+      <p className="text-xs text-muted">
+        Recherche automatique 3 fois par jour (et à l'ouverture de l'app){lastRun ? ` · dernière : ${new Date(lastRun).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}` : ""}.
+      </p>
 
       {results && (
         <p className="text-xs text-muted">
@@ -72,6 +81,9 @@ export function OffersPanel() {
 
 function OfferRow({ o }: { o: JobOffer }) {
   const setStatus = (status: OfferStatus) => patch<JobOffer>(T.offers, o.id, { status });
+  const app = useApplications().find((a) => a.offerId === o.id);
+  const [open, setOpen] = useState(false);
+  const prepare = async () => { await applicationForOffer(o); setOpen(true); };
   return (
     <li className="rounded-2xl border border-line bg-ink/40 p-4">
       <div className="flex items-start gap-3">
@@ -83,6 +95,7 @@ function OfferRow({ o }: { o: JobOffer }) {
           <div className="flex flex-wrap items-center gap-2">
             <ExtLink href={o.url} className="font-medium text-text">{o.title}</ExtLink>
             <ProfileBadge id={o.profile} />
+            <MatchBadge title={o.title} description={o.description} />
           </div>
           <p className="mt-0.5 text-xs text-muted">
             {[o.company, o.location, o.publishedAt && fmtDate(o.publishedAt)].filter(Boolean).join(" · ")}
@@ -94,12 +107,16 @@ function OfferRow({ o }: { o: JobOffer }) {
           )}
         </div>
         <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
-          {o.status !== "converted" && <button className="btn-accent" onClick={() => convertOffer(o)}>Candidater</button>}
+          {o.url && <ExtLink href={o.url} className="btn">Postuler ↗</ExtLink>}
+          {app
+            ? <button className="btn-accent" onClick={() => setOpen((v) => !v)}>{open ? "Fermer" : app.cv_status === "cree" ? "CV prêt ✓" : "CV & message"}</button>
+            : <button className="btn-accent" onClick={prepare}>Préparer ma candidature</button>}
           {o.status === "new" && <button className="btn" onClick={() => setStatus("saved")}>Garder</button>}
           {o.status !== "ignored" && o.status !== "converted" && <button className="btn" onClick={() => setStatus("ignored")}>Ignorer</button>}
           {o.status === "ignored" && <button className="btn" onClick={() => setStatus("new")}>Restaurer</button>}
         </div>
       </div>
+      {open && app && <div className="mt-4 border-t border-line pt-4"><Workbench app={app} /></div>}
     </li>
   );
 }

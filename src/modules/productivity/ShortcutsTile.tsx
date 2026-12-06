@@ -47,7 +47,12 @@ export function ShortcutsTile() {
     table<Shortcut>("shortcuts")
       .count()
       .then((n) => {
-        if (n === 0) DEFAULTS.forEach((d, i) => save<Shortcut>("shortcuts", { ...d, order: i }));
+        // Ids fixes + date très ancienne : chaque appareil pose les mêmes raccourcis de départ sans créer
+        // de doublons à la synchro, et toute modification ou suppression faite ailleurs l'emporte.
+        if (n === 0)
+          table<Shortcut>("shortcuts").bulkPut(
+            DEFAULTS.map((d, i) => ({ ...d, order: i, id: `default:${d.url}`, updatedAt: 1, deleted: 0 as const })),
+          );
       });
   }, []);
 

@@ -1,6 +1,6 @@
 // Accès données du module Carrière, au-dessus du socle commun (src/core/db.ts).
 import { useLiveQuery } from "dexie-react-hooks";
-import { alive, patch, save } from "../../core/db";
+import { alive, patch, save, table } from "../../core/db";
 import type { Application, JobOffer, JobSource } from "./types";
 import { statusChange } from "./automation";
 import { classifyOffer } from "./classify";
@@ -25,6 +25,8 @@ export const useApplications = () =>
   useLiveQuery(() => alive<Application>(T.apps).toArray(), []) ?? [];
 export const useOffers = () =>
   useLiveQuery(() => alive<JobOffer>(T.offers).toArray(), []) ?? [];
+export const useOffer = (id?: string) =>
+  useLiveQuery(() => (id ? table<JobOffer>(T.offers).get(id) : undefined), [id]);
 export const useSources = () =>
   useLiveQuery(() => alive<JobSource>(T.sources).toArray(), []) ?? [];
 
@@ -41,6 +43,7 @@ export async function createApplication(input: NewApplication) {
     createdAt: nowIso(),
     ...input,
   } as Application;
+  base.profile = (input.profile ?? guess.profile ?? "dev") as ProfileId; // un profil undefined ne doit pas écraser le défaut
   // Créer directement en "postulé" applique les mêmes règles de relance.
   const app = input.status && input.status !== "a_postuler"
     ? { ...base, ...statusChange({ ...base, status: "a_postuler" }, input.status) }

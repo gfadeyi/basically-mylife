@@ -5,8 +5,17 @@ import tailwindcss from "@tailwindcss/vite";
 // Port fixe 1420 : attendu par Tauri (src-tauri/tauri.conf.json > build.devUrl)
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Chemins relatifs : le build marche aussi bien à la racine d'un sous-domaine que dans un sous-dossier.
+  base: "./",
   clearScreen: false,
-  server: { port: 1420, strictPort: true },
+  server: {
+    port: 1420,
+    strictPort: true,
+    // Le build Rust écrit dans src-tauri/target (fichiers verrouillés sous Windows => EBUSY) : ne pas les surveiller.
+    watch: { ignored: ["**/src-tauri/**"] },
+  },
+  // Ne chercher les dépendances qu'à partir de index.html (sinon Vite parcourt aussi src-tauri/target).
+  optimizeDeps: { entries: ["index.html"] },
   envPrefix: ["VITE_", "TAURI_ENV_"],
   build: { target: "es2022", outDir: "dist" },
 });

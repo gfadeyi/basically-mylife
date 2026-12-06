@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { autoVeille } from "../veille/run";
 // Tuiles Bento affichées sur l'accueil du hub.
 import { useMemo } from "react";
 import { useApplications, useOffers } from "../data";
@@ -6,6 +8,8 @@ import { updateApplication } from "../data";
 import { PROFILE_LIST } from "../profiles";
 import { STATUSES } from "../types";
 import { ProfileBadge, cx, fmtDate } from "./ui";
+import { openFollowupEmail } from "../relance";
+import { cvMatch } from "../match";
 
 const open = () => { location.hash = "#/career"; };
 
@@ -58,6 +62,8 @@ export function FollowupsTile() {
                 <p className="truncate text-sm text-text">{a.company}</p>
                 <p className={cx("text-[11px]", isDue(a) ? "text-[#f5c45e]" : "text-muted")}>{fmtDate(a.nextFollowupAt)} · {a.position}</p>
               </div>
+              <button onClick={() => openFollowupEmail(a)} title="Ouvre un e-mail de relance pré-écrit"
+                className="rounded-lg bg-white/5 px-2 py-1 text-[11px] text-text hover:bg-white/10">E-mail</button>
               <button onClick={() => updateApplication(a.id, markFollowedUp(a))}
                 className="rounded-lg bg-[#f5c45e]/15 px-2 py-1 text-[11px] text-[#f5c45e] hover:bg-[#f5c45e]/25">Fait</button>
             </li>
@@ -69,13 +75,17 @@ export function FollowupsTile() {
 }
 
 export function OffersTile() {
+  useEffect(() => { void autoVeille(); }, []);
   const offers = useOffers();
-  const fresh = offers.filter((o) => o.status === "new" && o.inIdf && o.score > 0).sort((a, b) => b.score - a.score);
+  // Top du jour : pertinence (profil, IDF, alternance) + correspondance avec ton CV, offres des dernières 24 h d'abord.
+  const day = Date.now() - 24 * 3600_000;
+  const rank = (o: (typeof offers)[number]) => o.score + (cvMatch(o).score ?? 50) + (Date.parse(o.fetchedAt) > day ? 40 : 0);
+  const fresh = offers.filter((o) => o.status === "new" && o.inIdf && o.score > 0).sort((a, b) => rank(b) - rank(a));
   return (
     <button onClick={open} className="flex h-full w-full flex-col text-left">
-      <p className="mb-3 text-xs text-muted">{fresh.length} nouvelle(s) en Île-de-France, triées par pertinence</p>
+      <p className="mb-3 text-xs text-muted">Top 5 du jour · {fresh.length} nouvelle(s) en Île-de-France</p>
       <ul className="space-y-1.5 overflow-hidden">
-        {fresh.slice(0, 4).map((o) => (
+        {fresh.slice(0, 5).map((o) => (
           <li key={o.id} className="flex items-center gap-2 text-sm">
             <span className="w-8 shrink-0 text-xs font-semibold text-lime">{o.score}</span>
             <span className="truncate text-text">{o.title}</span>
