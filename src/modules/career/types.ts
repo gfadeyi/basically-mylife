@@ -1,5 +1,6 @@
 // Types du module Carrière. Les champs updatedAt / deleted sont ajoutés par src/core/db.ts (Rec<T>).
 import type { ProfileId } from "./profiles";
+import type { Entretien, Kit } from "./cv-canva/index.ts";
 
 export type ApplicationStatus =
   | "a_postuler" | "postule" | "relance" | "entretien" | "offre" | "refuse" | "abandonne";
@@ -35,6 +36,11 @@ export interface Application {
   cv_plan?: unknown;
   cv_status?: CvStatus;
   cv_generated_at?: string;
+  cv_pdf_url?: string;              // lien de téléchargement Canva (temporaire)
+  cv_pdf_at?: string;
+  kind?: "offre" | "spontanee";     // absent = offre
+  kit?: Kit;                        // message, lettre, contacts, réponses aux questions
+  entretien?: Entretien;            // préparation d'entretien
   createdAt: string;
   updatedAt?: number;               // posé par src/core/db.ts
 }
@@ -42,7 +48,7 @@ export interface Application {
 export type OfferStatus = "new" | "saved" | "ignored" | "converted";
 
 export interface JobOffer {
-  id: string;                       // `${sourceId}:${externalId}` : dédoublonnage naturel
+  id: string;                       // offerId(sourceId, externalId) : UUID déterministe, dédoublonnage naturel
   sourceId: string;
   externalId: string;
   title: string;

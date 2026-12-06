@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { autoVeille } from "../veille/run";
 import { useApplications } from "../data";
 import type { Application } from "../types";
 import { ApplicationDrawer } from "./ApplicationDrawer";
@@ -6,13 +7,23 @@ import { OffersPanel } from "./OffersPanel";
 import { Pipeline } from "./Pipeline";
 import { FollowupsTile, StatsTile, useCareerStats } from "./Tiles";
 import { Card } from "./ui";
+import { LinkImport } from "./LinkImport";
+
+type View = "pipeline" | "offres" | "lien" | "spontanee";
+const VIEWS: [View, string][] = [
+  ["pipeline", "Candidatures"],
+  ["lien", "J'ai trouvé une offre"],
+  ["offres", "Offres trouvées"],
+  ["spontanee", "Candidature spontanée"],
+];
 
 /** Vue plein écran du module (#/career) : grille Bento. */
 export default function CareerPage() {
   const apps = useApplications();
   const { byProfile, total } = useCareerStats();
   const [drawer, setDrawer] = useState<{ open: boolean; app: Application | null }>({ open: false, app: null });
-  const [view, setView] = useState<"pipeline" | "offres">("pipeline");
+  const [view, setView] = useState<View>("pipeline");
+  useEffect(() => { void autoVeille(); }, []);
   // relit la version à jour de la candidature ouverte (live query)
   const current = drawer.app ? apps.find((a) => a.id === drawer.app!.id) ?? null : null;
 
@@ -39,18 +50,19 @@ export default function CareerPage() {
       <Card className="md:col-span-3"
         title={
           <span className="flex gap-1">
-            {(["pipeline", "offres"] as const).map((v) => (
+            {VIEWS.map(([v, label]) => (
               <button key={v} onClick={() => setView(v)}
                 className={`rounded-full px-3 py-1 text-xs ${view === v ? "bg-[color-mix(in_oklab,var(--accent)_18%,transparent)] text-[var(--accent)]" : "text-muted hover:text-text"}`}>
-                {v === "pipeline" ? "Candidatures" : "Veille d'offres"}
+                {label}
               </button>
             ))}
           </span>
         }
-        action={view === "pipeline" && <button className="btn-accent" onClick={() => setDrawer({ open: true, app: null })}>+ Candidature</button>}>
-        {view === "pipeline"
-          ? <Pipeline apps={apps} onOpen={(app) => setDrawer({ open: true, app })} />
-          : <OffersPanel />}
+        action={view === "pipeline" && <button className="btn-accent" onClick={() => setDrawer({ open: true, app: null })}>+ Saisie manuelle</button>}>
+        {view === "pipeline" && <Pipeline apps={apps} onOpen={(app) => setDrawer({ open: true, app })} />}
+        {view === "offres" && <OffersPanel />}
+        {view === "lien" && <LinkImport key="offre" mode="offre" />}
+        {view === "spontanee" && <LinkImport key="spontanee" mode="spontanee" />}
       </Card>
 
       <ApplicationDrawer open={drawer.open} app={current} onClose={() => setDrawer({ open: false, app: null })} />

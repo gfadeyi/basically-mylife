@@ -1,17 +1,17 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { PROFILE_LIST, type ProfileId } from "../profiles";
-import { STATUSES, type Application, type ApplicationStatus, type CvStatus } from "../types";
+import { STATUSES, type Application, type ApplicationStatus } from "../types";
 import { addNote, markFollowedUp, statusChange } from "../automation";
 import { createApplication, updateApplication } from "../data";
 import { remove } from "../../../core/db";
 import { T } from "../data";
-import { ExtLink, Field, Input, Select, Textarea, fmtDate } from "./ui";
-import { PROFILES } from "../profiles";
+import { CvPanel } from "./CvPanel";
+import { KitPanel } from "./KitPanel";
+import { InterviewPanel } from "./InterviewPanel";
+import { openFollowupEmail } from "../relance";
+import { Field, Input, Select, Textarea, fmtDate } from "./ui";
 
 type Draft = Partial<Application>;
-const CV_STATUS: Record<CvStatus, string> = {
-  a_generer: "à générer", apercu_pret: "aperçu prêt", valide: "validé", cree: "créé sur Canva", erreur: "erreur",
-};
 const EMPTY: Draft = { company: "", position: "", status: "a_postuler" };
 
 /** Panneau latéral : création (app = null) ou édition d'une candidature. */
@@ -78,18 +78,13 @@ export function ApplicationDrawer({ app, open, onClose }: { app: Application | n
           <Field label="E-mail du contact"><Input type="email" value={d.contactEmail ?? ""} onChange={(e) => set("contactEmail", e.target.value)} /></Field>
           <Field label="Notes" className="col-span-2"><Textarea rows={3} value={d.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></Field>
 
-          {d.profile && (
-            <div className="col-span-2 rounded-xl border border-line bg-ink/40 p-3 text-xs">
-              <p className="mb-1 text-muted">Angle de CV · {PROFILES[d.profile].cv.libelle}</p>
-              <p className="font-medium text-text">{PROFILES[d.profile].cv.titre}</p>
-              {app?.cv_url
-                ? <ExtLink href={app.cv_url} className="mt-2 inline-block text-[var(--accent)]">CV adapté sur Canva ↗</ExtLink>
-                : <p className="mt-1 text-muted">CV adapté : {CV_STATUS[app?.cv_status ?? "a_generer"]}</p>}
-            </div>
-          )}
+          {app && <div className="col-span-2 space-y-3"><CvPanel app={app} /><KitPanel app={app} /><InterviewPanel app={app} /></div>}
 
           <div className="col-span-2 mt-2 flex flex-wrap gap-2">
             <button className="btn-accent" type="submit">{app ? "Enregistrer" : "Ajouter"}</button>
+            {app && ["postule", "relance"].includes(app.status) && (
+              <button type="button" className="btn" onClick={() => openFollowupEmail(app)}>Écrire la relance</button>
+            )}
             {app && ["postule", "relance"].includes(app.status) && (
               <button type="button" className="btn" onClick={async () => { await updateApplication(app.id, markFollowedUp(app)); onClose(); }}>
                 J'ai relancé

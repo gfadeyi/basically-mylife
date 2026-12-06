@@ -1,5 +1,5 @@
 // Classement automatique d'une offre : profil (Dev / Réseau-Support / Technico-co), score et zone IDF.
-import { PROFILE_LIST, type ProfileId } from "./profiles";
+import { PROFILE_LIST, type ProfileId } from "./profiles.ts";
 
 export const normalize = (s = "") =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -41,7 +41,8 @@ export function classifyOffer(o: { title: string; description?: string; company?
     if (points > 0 && (!best || points > best.points)) best = { id: p.id, points, matched };
   }
 
-  const inIdf = isInIdf(o.location);
+  // sans lieu (flux RSS, texte collé), on cherche la ville / le département dans le titre et la description
+  const inIdf = o.location ? isInIdf(o.location) : isInIdf(`${o.title} ${o.description ?? ""}`);
   const isAlternance = ALTERNANCE_WORDS.some((w) => title.includes(w) || body.includes(w));
   const excluded = EXCLUDE_WORDS.filter((w) => title.includes(w)).length;
 
