@@ -1,0 +1,68 @@
+# Construit la version web et l'envoie sur l'hébergement IONOS (SFTP) à chaque push sur main.
+# Secrets à créer dans GitHub > Settings > Secrets and variables > Actions (voir docs/synchro-et-web.md) :
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY,
+#   IONOS_SFTP_HOST, IONOS_SFTP_USER, IONOS_SFTP_PASSWORD, IONOS_SFTP_DIR (dossier DÉDIÉ à l'appli)
+# Le sous-dossier updates/ (mises à jour du .exe, publiées par le workflow de release) n'est jamais effacé.
+name: Déployer la version web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Vérifier la configuration
+        id: cfg
+        env:
+          HOST: ${{ secrets.IONOS_SFTP_HOST }}
+          DIR: ${{ secrets.IONOS_SFTP_DIR }}
+          SB: ${{ secrets.VITE_SUPABASE_URL }}
+        run: |
+          if [ -z "$HOST" ] || [ -z "$SB" ]; then
+            echo "Secrets IONOS / Supabase absents : déploiement ignoré."
+            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Garde-fou : la synchro supprime ce qui n'est pas dans dist/ => jamais la racine de l'hébergement.
+          case "$DIR" in ""|"/"|"."|"./"|"~"|"/htdocs"|"htdocs"|"/htdocs/")
+            echo "::error::IONOS_SFTP_DIR doit être un dossier dédié (ex. /basically-mylife), pas la racine."; exit 1;;
+          esac
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.cfg.outputs.ok == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.cfg.outputs.ok == 'true'
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build
+        if: steps.cfg.outputs.ok == 'true'
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Envoi SFTP vers IONOS
+        if: steps.cfg.outputs.ok == 'true'
+        env:
+          HOST: ${{ secrets.IONOS_SFTP_HOST }}
+          USER: ${{ secrets.IONOS_SFTP_USER }}
+          PASS: ${{ secrets.IONOS_SFTP_PASSWORD }}
+          DIR: ${{ secrets.IONOS_SFTP_DIR }}
+        run: |
+          sudo apt-get install -y -qq lftp > /dev/null
+          lftp -c "set sftp:auto-confirm yes; set net:max-retries 3; \
+            open -u \"$USER\",\"$PASS\" sftp://$HOST; \
+            mkdir -p -f \"$DIR\"; \
+            mirror --reverse --delete --exclude ^updates/ --verbose=1 --parallel=4 dist/ \"$DIR\""

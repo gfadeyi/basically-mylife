@@ -14,28 +14,39 @@ interface RemoteRow {
   updated_at: number;
   deleted: number;
   data: SyncFields;
+  server_ts: number;
 }
 
-/** Adaptateur Supabase : une seule table générique "records" (voir supabase/schema.sql). */
+/**
+ * Adaptateur Supabase : une seule table générique "records" (voir supabase/schema.sql).
+ * Le pull suit `server_ts` (horloge du serveur) et non l'horloge des appareils ;
+ * le trigger côté base refuse qu'une version plus ancienne écrase une plus récente.
+ */
 export const supabaseAdapter: SyncAdapter = {
   name: "Supabase",
 
   async pull(since) {
     if (!supabase) return null;
     const tables: Snapshot["tables"] = {};
+    let cursor = since;
     const pageSize = 1000;
     for (let from = 0; ; from += pageSize) {
       const { data, error } = await supabase
         .from("records")
-        .select("table_name,id,updated_at,deleted,data")
-        .gt("updated_at", since)
-        .order("updated_at")
+        .select("table_name,id,updated_at,deleted,data,server_ts")
+        .gt("server_ts", since)
+        .order("server_ts")
+        .order("table_name")
+        .order("id")
         .range(from, from + pageSize - 1);
       if (error) throw error;
-      for (const r of data as RemoteRow[]) (tables[r.table_name] ??= []).push(r.data);
+      for (const r of data as RemoteRow[]) {
+        (tables[r.table_name] ??= []).push(r.data);
+        cursor = Math.max(cursor, r.server_ts);
+      }
       if (data.length < pageSize) break;
     }
-    return { app: "basically-mylife", exportedAt: Date.now(), tables };
+    return { app: "basically-mylife", exportedAt: Date.now(), tables, cursor };
   },
 
   async push(snapshot) {

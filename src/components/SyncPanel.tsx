@@ -60,8 +60,8 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
           <h3 className="text-xs uppercase tracking-widest text-muted">Cloud (Supabase)</h3>
           {!supabase && (
             <p className="text-sm text-muted">
-              Non configuré : les données restent sur cet appareil. Renseigne <code>.env</code> (voir README) pour partager
-              les mêmes données entre le web et le .exe.
+              Non configuré : les données restent sur cet appareil. Renseigne <code>.env</code> (voir docs/synchro-et-web.md) pour
+              partager les mêmes données entre tous tes appareils.
             </p>
           )}
           {supabase && !sync.session && (
