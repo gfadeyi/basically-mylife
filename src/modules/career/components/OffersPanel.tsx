@@ -3,6 +3,7 @@ import { patch } from "../../../core/db";
 import { T, useApplications, useOffers, useSources } from "../data";
 import { applicationForOffer, MANUAL_SOURCES } from "../cv";
 import { Workbench } from "./Workbench";
+import { MatchBadge } from "./MatchBadge";
 import { PROFILE_LIST, type ProfileId } from "../profiles";
 import type { JobOffer, OfferStatus } from "../types";
 import { runVeille, addSource, type RunResult } from "../veille/run";
@@ -94,6 +95,7 @@ function OfferRow({ o }: { o: JobOffer }) {
           <div className="flex flex-wrap items-center gap-2">
             <ExtLink href={o.url} className="font-medium text-text">{o.title}</ExtLink>
             <ProfileBadge id={o.profile} />
+            <MatchBadge title={o.title} description={o.description} />
           </div>
           <p className="mt-0.5 text-xs text-muted">
             {[o.company, o.location, o.publishedAt && fmtDate(o.publishedAt)].filter(Boolean).join(" · ")}

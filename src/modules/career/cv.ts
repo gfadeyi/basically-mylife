@@ -4,7 +4,7 @@
 import { alive, patch, save, table } from "../../core/db";
 import { httpFetch, isDesktop, openExternal } from "../../core/platform";
 import { supabase } from "../../core/supabase";
-import { apercu, type Kit, type PlanCv, type ResultatCanva } from "./cv-canva/index.ts";
+import { apercu, type Entretien, type Kit, type PlanCv, type ResultatCanva } from "./cv-canva/index.ts";
 import { classifyOffer } from "./classify";
 import { createApplication, T } from "./data";
 import { offerId } from "./offerId";
@@ -221,3 +221,13 @@ export async function prepareKit(app: Application): Promise<Kit> {
 /** Recherche LinkedIn (ouverte dans le navigateur, aucune collecte automatique). */
 export const linkedinSearch = (keywords: string) =>
   `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(keywords)}`;
+
+/** Préparation d'entretien : pitch, questions probables avec réponses, questions à poser, notions à réviser. */
+export async function prepareInterview(app: Application): Promise<Entretien> {
+  const offer = app.offerId ? await table<JobOffer>(T.offers).get(app.offerId) : undefined;
+  const page = offer ? offerText(offer) : [app.position, app.company, app.notes].filter(Boolean).join("\n");
+  if (page.length < 40) throw new Error("Pas assez d'infos sur l'offre pour préparer l'entretien.");
+  const entretien = await invoke<Entretien>("cv-adapt", { action: "entretien", page, categorie: app.profile });
+  await patch<Application>(T.apps, app.id, { entretien });
+  return entretien;
+}

@@ -7,6 +7,8 @@ import { remove } from "../../../core/db";
 import { T } from "../data";
 import { CvPanel } from "./CvPanel";
 import { KitPanel } from "./KitPanel";
+import { InterviewPanel } from "./InterviewPanel";
+import { openFollowupEmail } from "../relance";
 import { Field, Input, Select, Textarea, fmtDate } from "./ui";
 
 type Draft = Partial<Application>;
@@ -76,10 +78,13 @@ export function ApplicationDrawer({ app, open, onClose }: { app: Application | n
           <Field label="E-mail du contact"><Input type="email" value={d.contactEmail ?? ""} onChange={(e) => set("contactEmail", e.target.value)} /></Field>
           <Field label="Notes" className="col-span-2"><Textarea rows={3} value={d.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></Field>
 
-          {app && <div className="col-span-2 space-y-3"><CvPanel app={app} /><KitPanel app={app} /></div>}
+          {app && <div className="col-span-2 space-y-3"><CvPanel app={app} /><KitPanel app={app} /><InterviewPanel app={app} /></div>}
 
           <div className="col-span-2 mt-2 flex flex-wrap gap-2">
             <button className="btn-accent" type="submit">{app ? "Enregistrer" : "Ajouter"}</button>
+            {app && ["postule", "relance"].includes(app.status) && (
+              <button type="button" className="btn" onClick={() => openFollowupEmail(app)}>Écrire la relance</button>
+            )}
             {app && ["postule", "relance"].includes(app.status) && (
               <button type="button" className="btn" onClick={async () => { await updateApplication(app.id, markFollowedUp(app)); onClose(); }}>
                 J'ai relancé

@@ -90,3 +90,13 @@ il est régénéré s'il a plus d'une heure.
 Fichiers : `veille/lien.ts` (lecture de page offre / entreprise), `cv.ts` (flux), `components/LinkImport.tsx`,
 `Workbench.tsx`, `CvPanel.tsx`, `KitPanel.tsx`.
 Les ids d'offres sont des UUID déterministes (`offerId.ts`) : même offre = même id sur le PC, le web et le serveur.
+
+## Aides en plus
+- **Correspondance CV** (`match.ts`, local, sans IA) : badge « CV 70 % » sur chaque offre = part des compétences
+  demandées présentes dans ton CV ; « manque : … » liste celles à creuser. Sert aussi au tri du « Top 5 du jour ».
+- **Relance pré-écrite** (`relance.ts`) : bouton « E-mail » dans la tuile Relances et « Écrire la relance » dans la
+  fiche : ouvre ta messagerie avec l'objet et le texte prêts (1re relance à J+7, puis relance suivante). Rien n'est envoyé seul.
+- **Top 5 du jour** : tuile d'accueil + e-mail à 7 h (cron « veille-alternance-matin ») si `RESEND_API_KEY` est
+  configuré (`supabase secrets set RESEND_API_KEY=... DIGEST_TO=ton@mail`). Sans clé, seule la tuile fonctionne.
+- **Préparer l'entretien** (action `entretien` de `cv-adapt`) : pitch « Présentez-vous », 8 à 10 questions probables
+  avec réponses tirées de ton CV, questions à poser, notions à réviser.

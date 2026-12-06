@@ -84,3 +84,44 @@ ${opts.categorie ? `Profil imposé : ${opts.categorie}.` : "Choisis le profil (c
   if (!response.parsed_output) throw new Error(`Réponse illisible (stop_reason=${response.stop_reason}).`);
   return response.parsed_output;
 }
+
+export const EntretienSchema = z.object({
+  pitch: z.string(),
+  questions: z.array(z.object({ question: z.string(), pourquoi: z.string(), reponse: z.string() })),
+  questions_a_poser: z.array(z.string()),
+  a_reviser: z.array(z.object({ sujet: z.string(), conseil: z.string() })),
+});
+export type Entretien = z.infer<typeof EntretienSchema>;
+
+const SYSTEM_ENTRETIEN = `Tu prépares un étudiant en alternance à un entretien pour une offre (ou une candidature spontanée) précise.
+Règles absolues : les réponses ne s'appuient que sur <cv> et <faits> (aucune expérience, compétence ou chiffre inventé) ;
+si l'offre demande quelque chose que le candidat n'a pas, la réponse le dit honnêtement et montre comment il compte l'apprendre.
+- pitch : « Présentez-vous » en 60 à 90 secondes à l'oral (≤ 900 caractères), relié au poste.
+- questions : 8 à 10 questions probables (motivation, techniques liées à l'offre, mises en situation, alternance/rythme),
+  pourquoi le recruteur la pose, et une réponse rédigée à l'oral, première personne, ≤ 600 caractères, méthode STAR quand c'est une situation.
+- questions_a_poser : 4 questions pertinentes à poser au recruteur sur ce poste / cette entreprise.
+- a_reviser : notions de l'offre à revoir avant l'entretien (en priorité celles absentes du CV), avec un conseil concret.
+Français.`;
+
+export async function preparerEntretien(
+  page: string,
+  opts: { categorie?: Categorie; client?: Anthropic } = {},
+): Promise<Entretien> {
+  const client = opts.client ?? new Anthropic();
+  const response = await client.beta.messages.parse({
+    model: MODEL,
+    max_tokens: 16000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default",
+    thinking: { type: "adaptive" },
+    output_config: { effort: "medium", format: zodOutputFormat(EntretienSchema) },
+    system: SYSTEM_ENTRETIEN,
+    messages: [{
+      role: "user",
+      content: `<cv>\n${MASTER.titre}\n${MASTER.accroche}\n${MASTER.competences.join("\n")}\n</cv>\n\n<faits>\n${FACTS}\n</faits>\n\n<offre>\n${page.slice(0, 15000)}\n</offre>${opts.categorie ? `\n\nAngle de candidature : ${PROFILS[opts.categorie].libelle}.` : ""}`,
+    }],
+  });
+  if (response.stop_reason === "refusal") throw new Error("Requête refusée par le modèle.");
+  if (!response.parsed_output) throw new Error(`Réponse illisible (stop_reason=${response.stop_reason}).`);
+  return response.parsed_output;
+}
