@@ -20,7 +20,7 @@ npm install
 npm run dev        # http://localhost:1420
 ```
 
-Build statique (déployable sur Vercel, Netlify, GitHub Pages…) : `npm run build` → dossier `dist/`.
+Build statique : `npm run build` → dossier `dist/` (déployé automatiquement sur IONOS par `.github/workflows/deploy-web.yml`, voir [docs/synchro-et-web.md](docs/synchro-et-web.md)).
 
 ## Lancer / construire le .exe Windows
 
@@ -37,17 +37,13 @@ npm run desktop:build   # installeurs dans src-tauri/target/release/bundle/{nsis
 
 Le premier build Rust prend quelques minutes, les suivants sont rapides.
 
-## Synchronisation web ⇄ .exe
+## Synchronisation entre appareils (PC, Lenovo, web)
 
-Chaque appareil a sa base locale (IndexedDB). **Le navigateur et le .exe ont des bases séparées** : pour qu'ils partagent les mêmes données, active la synchro Supabase.
+Chaque appareil a sa base locale (IndexedDB) ; Supabase les garde d'accord. **Guide pas à pas : [docs/synchro-et-web.md](docs/synchro-et-web.md)** (création du projet Supabase, `.env`, Lenovo, version web hébergée sur IONOS avec déploiement automatique).
 
-1. Crée un projet gratuit sur [supabase.com](https://supabase.com).
-2. SQL Editor → colle et exécute `supabase/schema.sql` (une seule table générique `records`, protégée par RLS).
-3. Authentication → Users → *Add user* : crée ton compte (e-mail + mot de passe).
-4. Copie `.env.example` en `.env` et remplis `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` (Project Settings → API).
-5. Relance `npm run dev` / reconstruis le .exe, clique sur la pastille « Cloud » en haut à droite et connecte-toi.
+En bref : `supabase/schema.sql` dans le SQL Editor, un utilisateur créé à la main (inscriptions désactivées), `.env` rempli, connexion via la pastille « Cloud » en haut à droite.
 
-Synchro automatique au démarrage, toutes les 60 s et au retour sur la fenêtre. Fusion : pour un même élément, la modification la plus récente gagne ; les suppressions se propagent (suppression logique).
+Synchro automatique au démarrage, en temps réel quand un autre appareil écrit, toutes les 60 s, au retour sur la fenêtre et au retour du réseau. Fusion : la modification la plus récente gagne, les suppressions se propagent, et le serveur horodate les écritures (une horloge de PC décalée ne fait rien perdre).
 
 Sans Supabase : bouton **Exporter / Importer** (JSON) dans le même panneau.
 

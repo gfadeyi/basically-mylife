@@ -47,7 +47,7 @@ export default function App() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <a href="#/" className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-muted hover:text-text">
-            <img src="/logo.svg" alt="" className="h-5 w-5" />
+            <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" className="h-5 w-5" />
             Basically myLife{isDesktop && " · desktop"}
           </a>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">

@@ -6,13 +6,14 @@ import { db, type SyncFields } from "./db";
  * Un "adaptateur" sait pousser/tirer des enregistrements vers un stockage partagé.
  * Fusion : pour un même id, la version au updatedAt le plus récent gagne.
  *
- * v1 : adaptateur "fichier" (export/import JSON) — marche entre le web et le .exe sans serveur.
- * Plus tard : adaptateur distant (Supabase, serveur perso…) qui implémente la même interface.
+ * Deux voies : fichier (export/import JSON, sans serveur) et adaptateur distant (Supabase, src/core/supabase.ts).
  */
 export interface Snapshot {
   app: "basically-mylife";
   exportedAt: number;
   tables: Record<string, SyncFields[]>;
+  /** Curseur du serveur (son horloge) à réutiliser comme `since` au prochain pull. */
+  cursor?: number;
 }
 
 export interface SyncAdapter {
@@ -49,25 +50,33 @@ export async function mergeSnapshot(snap: Snapshot): Promise<number> {
   return changed;
 }
 
-const LAST_PULL_KEY = "bml:lastPull"; // plus grand updatedAt distant déjà reçu
-const LAST_PUSH_KEY = "bml:lastPush"; // horloge locale du dernier envoi
+/**
+ * Marge de recouvrement au pull : une écriture validée juste après notre lecture peut porter
+ * un horodatage serveur légèrement antérieur. Relire quelques secondes est sans risque (fusion idempotente).
+ */
+const PULL_OVERLAP_MS = 10_000;
 
-/** Cycle complet avec un adaptateur distant : tirer, fusionner, pousser les changements locaux. */
-export async function syncWith(adapter: SyncAdapter): Promise<number> {
-  const lastPull = Number(localStorage.getItem(LAST_PULL_KEY) ?? 0);
-  const lastPush = Number(localStorage.getItem(LAST_PUSH_KEY) ?? 0);
+/**
+ * Cycle complet avec un adaptateur distant : tirer, fusionner, pousser les changements locaux.
+ * `scope` isole les curseurs par compte (ex. id utilisateur Supabase).
+ */
+export async function syncWith(adapter: SyncAdapter, scope = "default"): Promise<number> {
+  const pullKey = `bml:lastPull:${adapter.name}:${scope}`; // curseur serveur déjà reçu
+  const pushKey = `bml:lastPush:${adapter.name}:${scope}`; // horloge locale du dernier envoi réussi
+  const lastPull = Number(localStorage.getItem(pullKey) ?? 0);
+  const lastPush = Number(localStorage.getItem(pushKey) ?? 0);
   const startedAt = Date.now();
 
-  const remote = await adapter.pull(lastPull);
+  const remote = await adapter.pull(Math.max(0, lastPull - PULL_OVERLAP_MS));
   let changed = 0;
   if (remote) {
     changed = await mergeSnapshot(remote);
-    const maxSeen = Math.max(lastPull, ...Object.values(remote.tables).flat().map((r) => r.updatedAt));
-    localStorage.setItem(LAST_PULL_KEY, String(maxSeen));
+    const next = remote.cursor ?? Math.max(0, ...Object.values(remote.tables).flat().map((r) => r.updatedAt));
+    localStorage.setItem(pullKey, String(Math.max(lastPull, next)));
   }
   const local = await exportSnapshot(lastPush);
   if (Object.values(local.tables).some((rows) => rows.length)) await adapter.push(local);
-  localStorage.setItem(LAST_PUSH_KEY, String(startedAt));
+  localStorage.setItem(pushKey, String(startedAt));
   return changed;
 }
 
