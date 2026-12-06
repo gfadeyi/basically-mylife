@@ -37,6 +37,8 @@ npm run desktop:build   # installeurs dans src-tauri/target/release/bundle/{nsis
 
 Le premier build Rust prend quelques minutes, les suivants sont rapides.
 
+**Sans rien compiler** : GitHub Actions construit l'installeur à chaque push sur `main` (onglet *Releases*) et l'appli installée propose elle-même les mises à jour. Mise en place (clé de signature + secrets) : [docs/mises-a-jour-exe.md](docs/mises-a-jour-exe.md).
+
 ## Synchronisation web ⇄ .exe
 
 Chaque appareil a sa base locale (IndexedDB). **Le navigateur et le .exe ont des bases séparées** : pour qu'ils partagent les mêmes données, active la synchro Supabase.

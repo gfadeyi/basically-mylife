@@ -4,3 +4,4 @@ src-tauri/target
 src-tauri/gen
 .env
 *.tsbuildinfo
+src-tauri/ci.conf.json
