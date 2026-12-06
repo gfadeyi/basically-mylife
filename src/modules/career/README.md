@@ -47,6 +47,28 @@ Ouvre `#/career` dans l'app (ou clique sur une tuile Carrière).
 - La clé d'API d'une source est stockée dans la config de la source, donc synchronisée avec tes données
   (protégée par la RLS Supabase).
 
-## Étape suivante prévue
-Veille **automatique** sans ouvrir l'app : une fonction Edge Supabase planifiée (cron) qui exécute les mêmes
-adaptateurs et écrit les offres dans `records` (table `career_job_offers`).
+## Veille automatique (sans ouvrir l'app)
+La fonction Supabase `veille` (`supabase/functions/veille/`) exécute les mêmes adaptateurs côté serveur
+(pas de CORS), classe les offres et les écrit dans `records` ; la synchro les amène sur chaque appareil.
+Elle est lancée à 7 h, 12 h et 17 h (heure de Paris) par `supabase/cron.sql` (pg_cron + pg_net).
+Le bouton « Lancer la veille » l'appelle aussi sur le web ; dans le .exe, la veille tourne en local.
+La source « Démo » n'est jamais exécutée par le serveur.
+
+Mise en route (une fois) :
+```bash
+supabase secrets set VEILLE_CRON_SECRET=$(openssl rand -hex 32)
+supabase functions deploy veille --no-verify-jwt
+supabase functions deploy offre-lien
+# puis SQL Editor : supabase/cron.sql (remplacer <REF-DU-PROJET> et <VEILLE_CRON_SECRET>)
+```
+Ensuite, dans l'app : Veille d'offres > Sources > ajouter « La bonne alternance » avec ta clé d'API (gratuite)
+et/ou des flux RSS d'alertes.
+
+## Ajouter une offre par lien
+Carte « J'ai trouvé une offre » : colle le lien -> la page est lue (JSON-LD schema.org JobPosting, sinon
+Open Graph + texte), l'offre est classée, une candidature « À postuler » est créée, puis le plan d'adaptation
+du CV est demandé à `cv-adapt` et affiché en aperçu. Le bouton « Valider et créer le CV dans Canva » crée la
+copie adaptée (le modèle n'est jamais modifié) et range son lien dans la candidature.
+Si le site bloque la lecture (LinkedIn connecté, Cloudflare…), colle le texte de l'offre à la place.
+Fichiers : `veille/lien.ts` (lecture de page), `cv.ts` (flux), `components/LinkImport.tsx`, `components/CvPanel.tsx`.
+Les ids d'offres sont des UUID déterministes (`offerId.ts`) : même offre = même id sur le PC, le web et le serveur.

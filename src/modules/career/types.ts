@@ -42,7 +42,7 @@ export interface Application {
 export type OfferStatus = "new" | "saved" | "ignored" | "converted";
 
 export interface JobOffer {
-  id: string;                       // `${sourceId}:${externalId}` : dédoublonnage naturel
+  id: string;                       // offerId(sourceId, externalId) : UUID déterministe, dédoublonnage naturel
   sourceId: string;
   externalId: string;
   title: string;

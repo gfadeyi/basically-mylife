@@ -6,6 +6,7 @@ import { OffersPanel } from "./OffersPanel";
 import { Pipeline } from "./Pipeline";
 import { FollowupsTile, StatsTile, useCareerStats } from "./Tiles";
 import { Card } from "./ui";
+import { LinkImport } from "./LinkImport";
 
 /** Vue plein écran du module (#/career) : grille Bento. */
 export default function CareerPage() {
@@ -35,6 +36,8 @@ export default function CareerPage() {
       </Card>
 
       <Card title="Relances à faire" className="md:row-span-2"><FollowupsTile /></Card>
+
+      <Card title="J'ai trouvé une offre : colle le lien, ton CV s'adapte" className="md:col-span-3"><LinkImport /></Card>
 
       <Card className="md:col-span-3"
         title={
