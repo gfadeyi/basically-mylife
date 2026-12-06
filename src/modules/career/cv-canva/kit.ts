@@ -1,12 +1,9 @@
 // Kit de candidature (serveur) : infos entreprise, réponses aux questions de l'annonce, message court,
 // lettre de motivation, personnes à contacter. Même règle que le CV : rien d'inventé.
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { genererJson } from "./gemini.ts";
 import { FACTS, MASTER } from "./master.ts";
 import { PROFILS, type Categorie } from "./profiles.ts";
-
-const MODEL = "claude-opus-5-5";
 
 export const KitSchema = z.object({
   entreprise: z.string(),
@@ -45,9 +42,8 @@ Règles absolues :
 
 export async function preparerKit(
   page: string,
-  opts: { mode: KitMode; categorie?: Categorie; url?: string; client?: Anthropic },
+  opts: { mode: KitMode; categorie?: Categorie; url?: string },
 ): Promise<Kit> {
-  const client = opts.client ?? new Anthropic();
   const prompt = `<cv>
 TITRE: ${MASTER.titre}
 ACCROCHE: ${MASTER.accroche}
@@ -70,19 +66,7 @@ ${page.slice(0, 15000)}
 Type : ${opts.mode === "spontanee" ? "CANDIDATURE SPONTANÉE (page de l'entreprise, pas d'offre)" : "réponse à une OFFRE"}.
 ${opts.categorie ? `Profil imposé : ${opts.categorie}.` : "Choisis le profil (categorie) qui correspond le mieux."}`;
 
-  const response = await client.beta.messages.parse({
-    model: MODEL,
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    thinking: { type: "adaptive" },
-    output_config: { effort: "medium", format: zodOutputFormat(KitSchema) },
-    system: SYSTEM,
-    messages: [{ role: "user", content: prompt }],
-  });
-  if (response.stop_reason === "refusal") throw new Error("Requête refusée par le modèle.");
-  if (!response.parsed_output) throw new Error(`Réponse illisible (stop_reason=${response.stop_reason}).`);
-  return response.parsed_output;
+  return (await genererJson(KitSchema, SYSTEM, [{ role: "user", text: prompt }])).data;
 }
 
 export const EntretienSchema = z.object({
@@ -105,23 +89,11 @@ Français.`;
 
 export async function preparerEntretien(
   page: string,
-  opts: { categorie?: Categorie; client?: Anthropic } = {},
+  opts: { categorie?: Categorie } = {},
 ): Promise<Entretien> {
-  const client = opts.client ?? new Anthropic();
-  const response = await client.beta.messages.parse({
-    model: MODEL,
-    max_tokens: 16000,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    thinking: { type: "adaptive" },
-    output_config: { effort: "medium", format: zodOutputFormat(EntretienSchema) },
-    system: SYSTEM_ENTRETIEN,
-    messages: [{
-      role: "user",
-      content: `<cv>\n${MASTER.titre}\n${MASTER.accroche}\n${MASTER.competences.join("\n")}\n</cv>\n\n<faits>\n${FACTS}\n</faits>\n\n<offre>\n${page.slice(0, 15000)}\n</offre>${opts.categorie ? `\n\nAngle de candidature : ${PROFILS[opts.categorie].libelle}.` : ""}`,
-    }],
-  });
-  if (response.stop_reason === "refusal") throw new Error("Requête refusée par le modèle.");
-  if (!response.parsed_output) throw new Error(`Réponse illisible (stop_reason=${response.stop_reason}).`);
-  return response.parsed_output;
+  const { data } = await genererJson(EntretienSchema, SYSTEM_ENTRETIEN, [{
+    role: "user",
+    text: `<cv>\n${MASTER.titre}\n${MASTER.accroche}\n${MASTER.competences.join("\n")}\n</cv>\n\n<faits>\n${FACTS}\n</faits>\n\n<offre>\n${page.slice(0, 15000)}\n</offre>${opts.categorie ? `\n\nAngle de candidature : ${PROFILS[opts.categorie].libelle}.` : ""}`,
+  }]);
+  return data;
 }

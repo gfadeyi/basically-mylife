@@ -1,10 +1,7 @@
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import { genererJson, type Tour } from "./gemini.ts";
 import { FACTS, MASTER, MASTER_DESIGN_ID } from "./master.ts";
 import { PROFILS, type Categorie } from "./profiles.ts";
-
-const MODEL = "claude-opus-5-5";
 
 /** Ce que le modèle renvoie pour une offre. */
 const AdaptationSchema = z.object({
@@ -150,36 +147,21 @@ export class PlanInvalideError extends Error {}
  * Analyse une offre et renvoie le plan d'adaptation du CV, sans toucher à Canva.
  * @param categorie à passer si le tracker connaît déjà la catégorie de l'offre.
  */
-export async function planifierCv(
-  offre: string,
-  opts: { categorie?: Categorie; client?: Anthropic } = {},
-): Promise<PlanCv> {
-  const client = opts.client ?? new Anthropic();
-  const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: buildPrompt(offre, opts.categorie) }];
+export async function planifierCv(offre: string, opts: { categorie?: Categorie } = {}): Promise<PlanCv> {
+  const tours: Tour[] = [{ role: "user", text: buildPrompt(offre, opts.categorie) }];
 
   // Un essai, puis une correction si le plan sort des limites de mise en page.
   let adaptation: Adaptation | null = null;
   for (let essai = 1; essai <= 2; essai++) {
-    const response = await client.beta.messages.parse({
-      model: MODEL,
-      max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      thinking: { type: "adaptive" },
-      output_config: { effort: "high", format: zodOutputFormat(AdaptationSchema) },
-      system: SYSTEM,
-      messages,
-    });
-    if (response.stop_reason === "refusal") throw new PlanInvalideError("Requête refusée par le modèle.");
-    adaptation = response.parsed_output;
-    if (!adaptation) throw new PlanInvalideError(`Réponse illisible (stop_reason=${response.stop_reason}).`);
+    const { data, texte } = await genererJson(AdaptationSchema, SYSTEM, tours);
+    adaptation = data;
 
     const erreurs = verifierContraintes(adaptation);
     if (!erreurs.length) break;
     if (essai === 2) throw new PlanInvalideError(`Plan hors contraintes : ${erreurs.join(" ; ")}`);
-    messages.push(
-      { role: "assistant", content: response.content },
-      { role: "user", content: `Corrige ces points sans rien changer d'autre : ${erreurs.join(" ; ")}` },
+    tours.push(
+      { role: "model", text: texte },
+      { role: "user", text: `Corrige ces points sans rien changer d'autre : ${erreurs.join(" ; ")}` },
     );
   }
   if (!adaptation) throw new PlanInvalideError("Aucun plan produit.");
