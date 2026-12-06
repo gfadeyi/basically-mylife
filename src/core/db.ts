@@ -1,0 +1,68 @@
+import Dexie, { type Table } from "dexie";
+import type { ModuleDefinition } from "./module";
+
+/**
+ * Champs communs à tout enregistrement synchronisable.
+ * - id : UUID généré côté client (pas d'auto-incrément => fusion sans conflit d'identifiant)
+ * - updatedAt : horodatage ms, sert à la fusion "le plus récent gagne"
+ * - deleted : suppression logique (1) pour propager les suppressions lors d'une synchro
+ */
+export interface SyncFields {
+  id: string;
+  updatedAt: number;
+  deleted: 0 | 1;
+}
+
+export type Rec<T> = T & SyncFields;
+
+const SYNC_INDEXES = "id, updatedAt, deleted";
+
+/** Version du schéma : à incrémenter dès qu'un module ajoute/modifie une table. */
+export const SCHEMA_VERSION = 1;
+
+export const db = new Dexie("basically-mylife");
+
+/**
+ * Construit le schéma à partir des tables déclarées par chaque module.
+ * Appelé une fois dans main.tsx avant le premier rendu (évite un import circulaire db <-> modules).
+ */
+export function defineSchema(mods: ModuleDefinition[]): void {
+  const stores: Record<string, string> = {};
+  for (const m of mods) {
+    for (const [name, extra] of Object.entries(m.tables)) {
+      if (stores[name]) throw new Error(`Table "${name}" déclarée deux fois (module ${m.id})`);
+      stores[name] = extra ? `${SYNC_INDEXES}, ${extra}` : SYNC_INDEXES;
+    }
+  }
+  db.version(SCHEMA_VERSION).stores(stores);
+}
+
+export function table<T>(name: string): Table<Rec<T>, string> {
+  return db.table(name);
+}
+
+/** Crée ou met à jour un enregistrement en posant les champs de synchro. */
+export async function save<T extends object>(name: string, data: T & { id?: string }): Promise<Rec<T>> {
+  const rec = {
+    ...data,
+    id: data.id ?? crypto.randomUUID(),
+    updatedAt: Date.now(),
+    deleted: 0,
+  } as Rec<T>;
+  await table<T>(name).put(rec);
+  return rec;
+}
+
+export async function patch<T>(name: string, id: string, changes: Partial<T>): Promise<void> {
+  await table<T>(name).update(id, { ...changes, updatedAt: Date.now() } as never);
+}
+
+/** Suppression logique : l'enregistrement reste pour que la synchro propage la suppression. */
+export async function remove(name: string, id: string): Promise<void> {
+  await db.table(name).update(id, { deleted: 1, updatedAt: Date.now() });
+}
+
+/** Tous les enregistrements vivants d'une table. */
+export function alive<T>(name: string) {
+  return table<T>(name).where("deleted").equals(0);
+}

@@ -1,0 +1,61 @@
+{
+  "categorie": "technico_commercial",
+  "entreprise": "NeoParc Solutions",
+  "poste": "Technico-commercial IT",
+  "mots_cles_offre": [
+    "relation client",
+    "vente",
+    "conseil",
+    "devis",
+    "suivi commercial",
+    "support technique N1",
+    "diagnostic",
+    "prise en main à distance",
+    "postes de travail",
+    "serveurs",
+    "réseau",
+    "TCP/IP",
+    "Wi-Fi",
+    "Microsoft 365",
+    "Windows",
+    "CRM",
+    "HubSpot",
+    "Pack Office",
+    "anglais professionnel",
+    "2 jours école / 3 jours entreprise"
+  ],
+  "mots_cles_couverts": [
+    "relation client",
+    "vente",
+    "conseil",
+    "support technique N1",
+    "diagnostic",
+    "postes de travail",
+    "réseau",
+    "Windows",
+    "Pack Office",
+    "anglais",
+    "2 jours école / 3 jours entreprise"
+  ],
+  "mots_cles_absents": [
+    "devis",
+    "CRM / HubSpot",
+    "Microsoft 365",
+    "prise en main à distance",
+    "serveurs",
+    "TCP/IP",
+    "Wi-Fi"
+  ],
+  "titre": "Alternant Technico-commercial IT | Conseil client, vente & support technique N1 | 2 jours école / 3 jours entreprise",
+  "accroche": "Étudiant en Bachelor Informatique à l'ESGI Paris, je recherche une alternance de technico-commercial IT (2 jours école / 3 jours entreprise), disponible immédiatement. Vendeur en magasin chez Stradivarius et ancien téléconseiller (20 à 40 dossiers par jour sous SLA), je sais accueillir, qualifier une demande et conseiller un client. Formé aux postes de travail Windows / Linux et aux réseaux, j'assure aussi le diagnostic et le support de premier niveau.",
+  "competences": [
+    "Relation client & vente : accueil et conseil, vente en magasin, encaissement, traitement de 20 à 40 dossiers par jour sous SLA",
+    "Support technique N1 : diagnostic et résolution d'incidents, suivi de dossiers jusqu'à résolution, respect des SLA",
+    "Systèmes : Windows, Linux (Debian), Active Directory, PowerShell, configuration de postes",
+    "Réseaux : Cisco, VLAN, routage inter-VLAN, DHCP, DNS, Packet Tracer",
+    "Outils : Pack Office, Visual Studio Code, Figma, outils métier SIGMA, ENEDIS, SIMM, Saphir, Kélio",
+    "Développement : PHP, SQL/MySQL, HTML, CSS, JavaScript, Git",
+    "Langues : Anglais (B2), Allemand (niveau scolaire)"
+  ],
+  "remarques": "Ton expérience de vente chez Stradivarius et de téléconseiller couvre le cœur commercial du poste : appuie-toi dessus en entretien. Le CV ne mentionne ni devis, ni CRM, ni Microsoft 365 : si tu les as pratiqués, dis-le moi pour les ajouter aux faits."
+}

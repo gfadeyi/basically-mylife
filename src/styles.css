@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0a0b0f;
+  --color-panel: #12141b;
+  --color-panel-2: #181b24;
+  --color-line: #232733;
+  --color-muted: #8a90a2;
+  --color-text: #e8eaf0;
+  --color-lime: #c6f36b;
+  --color-sky: #7aa2ff;
+  --color-coral: #ff8a6b;
+  --color-violet: #b18cff;
+  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+}
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-ink text-text font-sans antialiased;
+    background-image: radial-gradient(1200px 600px at 10% -10%, #1a2030 0%, transparent 60%);
+  }
+  ::selection { background: color-mix(in oklab, var(--color-lime) 35%, transparent); }
+  * { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
+}
+
+@layer components {
+  .input {
+    @apply w-full rounded-lg border border-line bg-ink/60 px-3 py-2 text-sm outline-none
+      placeholder:text-muted/70 focus:border-[var(--accent)];
+  }
+  .btn, .btn-accent {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-panel-2 px-3 py-1.5
+      text-sm font-medium text-text transition hover:border-[var(--accent)] disabled:opacity-40;
+  }
+  .btn-accent {
+    @apply border-transparent bg-[var(--accent)] text-ink hover:brightness-110;
+  }
+  .chip {
+    @apply rounded-full border border-line px-2.5 py-0.5 text-xs text-muted transition hover:text-text;
+  }
+  .chip-on {
+    @apply border-[var(--accent)] text-[var(--accent)];
+  }
+}
