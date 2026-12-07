@@ -90,28 +90,28 @@ function OfferRow({ o }: { o: JobOffer }) {
   const [open, setOpen] = useState(false);
   const prepare = async () => { await applicationForOffer(o); setOpen(true); };
   return (
-    <li className="rounded-2xl border border-line bg-ink/40 p-4">
-      <div className="flex items-start gap-3">
+    <li className="rounded-xl border border-line bg-ink/40 p-4">
+      <div className="flex flex-wrap items-start gap-3">
         <div className={cx("grid size-10 shrink-0 place-items-center rounded-xl text-sm font-semibold",
-          o.score >= 60 ? "bg-lime/15 text-lime" : o.score >= 30 ? "bg-[#f5c45e]/15 text-[#f5c45e]" : "bg-panel-2 text-muted")}>
+          o.score >= 60 ? "bg-lime/15 text-lime" : o.score >= 30 ? "bg-amber/15 text-amber" : "bg-panel-2 text-muted")}>
           {o.score}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <ExtLink href={o.url} className="font-medium text-text">{o.title}</ExtLink>
+            <ExtLink href={o.url} className="font-semibold">{o.title}</ExtLink>
             <ProfileBadge id={o.profile} />
             <MatchBadge title={o.title} description={o.description} />
           </div>
-          <p className="mt-0.5 text-xs text-muted">
+          <p className="mt-0.5 text-sm text-muted">
             {[o.company, o.location, o.publishedAt && fmtDate(o.publishedAt)].filter(Boolean).join(" · ")}
           </p>
           {o.matchedKeywords.length > 0 && (
-            <p className="mt-2 flex flex-wrap gap-1">
-              {o.matchedKeywords.slice(0, 8).map((k) => <span key={k} className="rounded-md bg-white/5 px-1.5 py-0.5 text-[10px] text-muted">{k}</span>)}
+            <p className="mt-2 flex flex-wrap gap-1.5">
+              {o.matchedKeywords.slice(0, 5).map((k) => <span key={k} className="badge">{k}</span>)}
             </p>
           )}
         </div>
-        <div className="flex shrink-0 flex-col gap-1.5 sm:flex-row">
+        <div className="flex w-full flex-wrap gap-2 lg:w-auto lg:shrink-0">
           {o.url && <ExtLink href={o.url} className="btn">Postuler ↗</ExtLink>}
           {app
             ? <button className="btn-accent" onClick={() => setOpen((v) => !v)}>{open ? "Fermer" : app.cv_status === "cree" ? "CV prêt ✓" : "CV & message"}</button>

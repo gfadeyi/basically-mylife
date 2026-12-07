@@ -3,44 +3,91 @@
 @theme {
   --color-ink: #0a0b0f;
   --color-panel: #12141b;
-  --color-panel-2: #181b24;
-  --color-line: #232733;
-  --color-muted: #8a90a2;
-  --color-text: #e8eaf0;
+  --color-panel-2: #1a1d27;
+  --color-line: #262a36;
+  --color-muted: #a0a6b6; /* 7,5:1 sur panel : lisible même en petit */
+  --color-text: #eceef3;
   --color-lime: #c6f36b;
   --color-sky: #7aa2ff;
   --color-coral: #ff8a6b;
   --color-violet: #b18cff;
+  --color-amber: #f5c45e;
   --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  /* Une seule échelle de texte : 12 / 14 / 16 / 20 / 32 px. */
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.35;
+  --text-3xl: 2rem;
+  --text-3xl--line-height: 1.15;
 }
 
 @layer base {
-  html, body, #root { height: 100%; }
+  html, body, #root { min-height: 100%; }
   body {
     @apply bg-ink text-text font-sans antialiased;
-    background-image: radial-gradient(1200px 600px at 10% -10%, #1a2030 0%, transparent 60%);
+    /* sans répétition : sinon le halo recommence à chaque hauteur d'écran et laisse une ligne visible */
+    background-image: radial-gradient(1200px 600px at 10% -10%, #182030 0%, transparent 60%);
+    background-repeat: no-repeat;
   }
   ::selection { background: color-mix(in oklab, var(--color-lime) 35%, transparent); }
   * { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
+  :focus-visible { outline: 2px solid var(--accent, var(--color-text)); outline-offset: 2px; border-radius: 0.5rem; }
+  summary { cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
 }
 
 @layer components {
+  /* Carte : même rayon, même bordure, même marge intérieure partout. */
+  .card {
+    @apply flex min-h-0 flex-col rounded-2xl border border-line bg-panel p-5;
+  }
+  /* Sous-bloc dans une carte ou une fiche (CV, message, entretien). */
+  .panel {
+    @apply space-y-3 rounded-xl border border-line bg-ink/40 p-4 text-sm;
+  }
   .input {
-    @apply w-full rounded-lg border border-line bg-ink/60 px-3 py-2 text-sm outline-none
-      placeholder:text-muted/70 focus:border-[var(--accent)];
+    @apply w-full rounded-lg border border-line bg-ink/60 px-3 py-2 text-sm text-text outline-none
+      placeholder:text-muted/80 focus:border-[var(--accent)];
   }
-  .btn, .btn-accent {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-panel-2 px-3 py-1.5
-      text-sm font-medium text-text transition hover:border-[var(--accent)] disabled:opacity-40;
+  .label { @apply text-xs font-medium text-muted; }
+
+  /* Trois boutons : principal (accent), secondaire (contour), discret (texte). Taille réduite avec .btn-sm. */
+  .btn, .btn-accent, .btn-ghost {
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg border px-3.5 py-1.5
+      text-sm font-medium whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-40;
   }
-  .btn-accent {
-    @apply border-transparent bg-[var(--accent)] text-ink hover:brightness-110;
-  }
+  .btn { @apply border-line bg-panel-2 text-text hover:border-[var(--accent)]; }
+  .btn-accent { @apply border-transparent bg-[var(--accent)] text-ink hover:brightness-110; }
+  .btn-ghost { @apply border-transparent bg-transparent px-2 text-muted hover:text-text; }
+  .btn-sm { @apply min-h-7 px-2.5 py-1 text-xs; }
+
+  /* Filtres et navigation. */
   .chip {
-    @apply rounded-full border border-line px-2.5 py-0.5 text-xs text-muted transition hover:text-text;
+    @apply inline-flex items-center rounded-full border border-line px-3 py-1 text-xs whitespace-nowrap text-muted transition hover:text-text;
   }
-  .chip-on {
-    @apply border-[var(--accent)] text-[var(--accent)];
+  .chip-on { @apply border-[var(--accent)] text-[var(--accent)]; }
+
+  /* Onglets : une barre qui défile sur petit écran au lieu de passer à la ligne. */
+  .tabs { @apply -mx-1 flex min-w-0 gap-1 overflow-x-auto px-1 pb-1; }
+  .tab {
+    @apply shrink-0 rounded-lg px-3 py-1.5 text-sm whitespace-nowrap text-muted transition hover:text-text;
   }
+  .tab-on { @apply bg-[color-mix(in_oklab,var(--accent)_16%,transparent)] font-medium text-[var(--accent)]; }
+
+  /* Badge unique, teinté par --tint. */
+  .badge {
+    @apply inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap
+      text-[var(--tint,var(--color-muted))] bg-[color-mix(in_oklab,var(--tint,var(--color-muted))_16%,transparent)];
+  }
+
+  /* « Voir plus » : détails secondaires repliés. */
+  .more > summary {
+    @apply inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-text;
+  }
+  .more > summary::before { content: "+"; @apply inline-grid h-4 w-4 place-items-center text-[var(--accent)]; }
+  .more[open] > summary::before { content: "−"; }
 }

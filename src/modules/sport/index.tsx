@@ -21,9 +21,9 @@ function SportTile() {
   const labels = ["L", "M", "M", "J", "V", "S", "D"];
   return (
     <div className="flex flex-1 flex-col justify-between gap-3">
-      <p className="text-3xl font-semibold tabular-nums">
-        {week?.length ?? 0}
-        <span className="ml-1 text-sm font-normal text-muted">séance(s) cette semaine</span>
+      <p className="flex items-baseline gap-2">
+        <span className="text-3xl font-semibold tabular-nums">{week?.length ?? 0}</span>
+        <span className="text-sm text-muted">séance(s) cette semaine</span>
       </p>
       <div className="flex gap-1.5">
         {labels.map((l, i) => {
@@ -31,7 +31,7 @@ function SportTile() {
           d.setDate(d.getDate() + i);
           const on = days.has(todayKey(d));
           return (
-            <span key={i} className={`grid h-7 flex-1 place-items-center rounded-md text-xs ${on ? "bg-[var(--accent)] text-ink" : "bg-panel-2 text-muted"}`}>
+            <span key={i} className={`grid h-8 flex-1 place-items-center rounded-lg text-xs font-medium ${on ? "bg-[var(--accent)] text-ink" : "bg-panel-2 text-muted"}`}>
               {l}
             </span>
           );
