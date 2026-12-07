@@ -66,6 +66,7 @@ Le plus propre est un **sous-domaine dédié**, par exemple `app.<ton-domaine>` 
 1. Espace client IONOS → **Hébergement** → ton pack → **Domaines & SSL** (ou *Domaines*) → **Créer un sous-domaine** : `app`.
 2. Fais pointer ce sous-domaine vers un **nouveau dossier** de l'espace web, par exemple `/basically-mylife`.
 3. Active le **certificat SSL** sur ce sous-domaine (inclus dans les packs IONOS). L'appli force le HTTPS.
+   Variante : Cloudflare (gratuit) en proxy devant IONOS, en SSL *Flexible*. Le `.htaccess` en tient compte (en-tête `X-Forwarded-Proto`), donc pas de boucle de redirection.
 4. **Hébergement → SFTP & SSH** : note le *serveur* (ex. `access-xxxx.webspace-host.com`), l'*utilisateur*, et définis/retrouve le *mot de passe*. Le plus sûr : crée un **utilisateur SFTP séparé** pour cette appli si ton pack le permet.
 
 ### 4b. Déploiement automatique depuis GitHub (recommandé)
