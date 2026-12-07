@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { genererJson, type Tour } from "./gemini.ts";
-import { FACTS, MASTER, MASTER_DESIGN_ID } from "./master.ts";
+import { FACTS, LIGNE_COORDONNEES, MASTER, MASTER_DESIGN_ID, NOM } from "./master.ts";
 import { PROFILS, type Categorie } from "./profiles.ts";
 
 /** Ce que le modèle renvoie pour une offre. */
@@ -52,6 +52,8 @@ Règles :
 
 function buildPrompt(offre: string, categorie?: Categorie): string {
   return `<cv_modele>
+NOM: ${NOM}
+${LIGNE_COORDONNEES}
 TITRE: ${MASTER.titre}
 ACCROCHE: ${MASTER.accroche}
 COMPÉTENCES:

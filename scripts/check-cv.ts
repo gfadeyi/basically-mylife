@@ -1,7 +1,7 @@
 // Vérifie le CV complet à copier (sans réseau) : node --experimental-strip-types scripts/check-cv.ts
 import assert from "node:assert/strict";
 import { cvComplet, MARQUE_AJOUT, MARQUE_VERIFIER } from "../src/modules/career/cv-canva/apercu.ts";
-import { MASTER, SECTIONS } from "../src/modules/career/cv-canva/master.ts";
+import { LIGNE_COORDONNEES, MASTER, NOM, SECTIONS } from "../src/modules/career/cv-canva/master.ts";
 import { detecterAjouts, LIMITES, PlanInvalideError, planDepuisReponse, promptManuel, type PlanCv } from "../src/modules/career/cv-canva/plan.ts";
 
 const plan = {
@@ -25,8 +25,11 @@ for (const s of SECTIONS) for (const l of s.lignes) assert.ok(lignes.includes(l)
 const ajoutExp = lignes.indexOf(`${MARQUE_AJOUT} Téléconseiller Intelcia : support niveau 1`);
 assert.ok(ajoutExp > lignes.indexOf("EXPÉRIENCES PROFESSIONNELLES") && ajoutExp < lignes.indexOf("PROJETS"));
 assert.ok(lignes.includes(`${MARQUE_AJOUT} Outils : ServiceNow ${MARQUE_VERIFIER}`));
-// pas de coordonnées dans le texte (le fichier part dans le site public)
-assert.doesNotMatch(cv, /@|\d{2} \d{2} \d{2} \d{2}/);
+// le nom du modèle en tête, puis le rappel des coordonnées, sans téléphone ni e-mail (le fichier part dans le site public)
+assert.deepEqual(lignes.slice(0, 2), [NOM, LIGNE_COORDONNEES]);
+assert.doesNotMatch(cv, /@|\d{2} \d{2} \d{2} \d{2}|Vitry/);
+// formation : ni bac ni licence STAPS
+assert.doesNotMatch(cv, /STAPS|Baccalauréat/);
 // un ancien plan sans suggestions reste lisible
 assert.doesNotThrow(() => cvComplet({ adaptation: { ...plan.adaptation, suggestions: undefined } } as unknown as PlanCv));
 
@@ -42,6 +45,8 @@ const offre = "Alternance technicien support. Outils : ServiceNow, Active Direct
 const prompt = promptManuel(offre, "reseau_support");
 for (const attendu of [MASTER.titre, SECTIONS[0].lignes[0], offre, "Tu n'inventes rien", "480", "a_verifier", "UNIQUEMENT avec un objet JSON", "\"suggestions\""])
   assert.ok(prompt.includes(attendu), `prompt sans : ${attendu}`);
+assert.ok(prompt.includes(`NOM: ${NOM}\n${LIGNE_COORDONNEES}`));
+assert.doesNotMatch(prompt, /STAPS|Baccalauréat|@live|\d{2} \d{2} \d{2} \d{2}/);
 const reponse = {
   categorie: "reseau_support", entreprise: "ACME", poste: "Technicien support", mots_cles_offre: ["ServiceNow"],
   mots_cles_couverts: [], mots_cles_absents: ["ServiceNow"], titre: MASTER.titre, accroche: MASTER.accroche,

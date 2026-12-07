@@ -6,6 +6,10 @@
  */
 export const MASTER_DESIGN_ID = "DAHbCXog27Y";
 
+/** Nom tel qu'écrit sur le modèle. Les coordonnées (téléphone, e-mail, adresse) restent hors du code : ce fichier part dans le site public. */
+export const NOM = "GAËL FADEYI";
+export const LIGNE_COORDONNEES = "[Coordonnées : garde celles du modèle]";
+
 export const MASTER = {
   titre:
     "Alternant Technicien Support IT | Support utilisateurs, Systèmes Windows / Linux & Réseaux | 2 jours école / 3 jours entreprise",
@@ -27,7 +31,7 @@ export type SectionId = "experiences" | "projets" | "formation" | "centres_inter
 
 /**
  * Sections suivantes du CV modèle, dans l'ordre du design et au mot près (lues dans Canva le 07/12/2026).
- * Les coordonnées (nom, téléphone, e-mail, adresse) n'y sont volontairement pas : ce fichier part dans le site web public.
+ * Les coordonnées (téléphone, e-mail, adresse) n'y sont volontairement pas : ce fichier part dans le site web public.
  * Les lignes qui commencent par « - » sont les puces du modèle.
  */
 export const SECTIONS: readonly { id: SectionId; titre: string; lignes: readonly string[] }[] = [
@@ -66,8 +70,6 @@ export const SECTIONS: readonly { id: SectionId; titre: string; lignes: readonly
     lignes: [
       "Bachelor Informatique | ESGI Paris | 2025 – 2028 (2e année) : administration Windows avancée et PowerShell (Active Directory, GPO), langage C avancé, gestion de projets, développement web (HTML, CSS, PHP, MySQL), Git",
       "DUT GEA, option comptabilité | CNAM Amiens | 2021 – 2024",
-      "Licence STAPS | Université de Picardie Jules Verne, Amiens | 2016 – 2019",
-      "Baccalauréat Économique et Social | Institut Sévigné, Compiègne | 2016",
     ],
   },
   {
