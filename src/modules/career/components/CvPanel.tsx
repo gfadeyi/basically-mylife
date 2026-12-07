@@ -1,9 +1,12 @@
 import { useState } from "react";
 import type { Application } from "../types";
-import { cvPreview, cvText, prepareCvFor } from "../cv";
+import { applyCvResponse, cvPreview, cvPromptFor, cvText, isGeminiUnavailable, prepareCvFor, savePromptFile } from "../cv";
 import { MASTER_DESIGN_ID } from "../cv-canva/index.ts";
 import { PROFILES } from "../profiles";
+import { isDesktop } from "../../../core/platform";
 import { ExtLink } from "./ui";
+
+const SAVE_KEY = "cv-prompts-save";
 
 /** Bloc CV d'une candidature : aperçu des modifications, puis texte adapté à coller dans une copie du CV modèle Canva. */
 export function CvPanel({ app }: { app: Application }) {
@@ -45,6 +48,60 @@ export function CvPanel({ app }: { app: Application }) {
           {busy ? "Adaptation du CV… (≈ 30 s)" : app.kind === "spontanee" ? "Adapter mon CV à cette entreprise" : "Générer mon CV adapté à cette offre"}
         </button>
       )}
+      {error && <p className="text-coral" role="alert">{error}</p>}
+      {(!text || (error && isGeminiUnavailable(error))) && <ManualMode app={app} onDone={() => setError(null)} />}
+    </div>
+  );
+}
+
+/** Mode secours sans API : prompt à coller dans une IA du navigateur, puis réponse JSON collée ici. */
+function ManualMode({ app, onDone }: { app: Application; onDone: () => void }) {
+  const [reponse, setReponse] = useState("");
+  const [info, setInfo] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [save, setSave] = useState(() => localStorage.getItem(SAVE_KEY) === "1");
+  const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+  const copyPrompt = async () => {
+    setError(null); setInfo(null);
+    try {
+      const prompt = await cvPromptFor(app);
+      await navigator.clipboard.writeText(prompt);
+      let saved: string | null = null;
+      if (save) saved = await savePromptFile(app, prompt).catch((e) => { setError(`Prompt copié, mais pas enregistré : ${msg(e)}`); return null; });
+      setInfo(`Prompt copié : colle-le dans l'IA de ton navigateur, puis colle sa réponse ci-dessous.${saved ? ` Enregistré dans ${saved}` : ""}`);
+    } catch (e) { setError(msg(e)); }
+  };
+  const apply = async () => {
+    setError(null);
+    try { await applyCvResponse(app, reponse); setReponse(""); setInfo(null); onDone(); }
+    catch (e) { setError(msg(e)); }
+  };
+  const toggleSave = (v: boolean) => { setSave(v); localStorage.setItem(SAVE_KEY, v ? "1" : "0"); };
+
+  return (
+    <div className="space-y-2 border-t border-line pt-2">
+      <p className="text-muted">Sans API (quota ou surcharge) : passe par une IA dans ton navigateur.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className="btn" onClick={copyPrompt}>Copier le prompt (IA dans le navigateur)</button>
+        {isDesktop && (
+          <label className="flex items-center gap-1 text-muted">
+            <input type="checkbox" checked={save} onChange={(e) => toggleSave(e.target.checked)} />
+            Enregistrer aussi le prompt en .md (Documents\Basically myLife\cv-prompts)
+          </label>
+        )}
+      </div>
+      {info && <p className="text-muted" role="status">{info}</p>}
+      <label className="block space-y-1">
+        <span className="font-medium text-text">Coller la réponse de l'IA</span>
+        <textarea
+          className="h-28 w-full rounded-lg border border-line bg-black/20 p-2 font-mono text-[11px] text-text"
+          value={reponse}
+          onChange={(e) => setReponse(e.target.value)}
+          placeholder='{"categorie": "...", ...}'
+        />
+      </label>
+      <button type="button" className="btn-accent" disabled={!reponse.trim()} onClick={apply}>Valider la réponse</button>
       {error && <p className="text-coral" role="alert">{error}</p>}
     </div>
   );

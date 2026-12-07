@@ -171,7 +171,11 @@ export async function planifierCv(offre: string, opts: { categorie?: Categorie }
     );
   }
   if (!adaptation) throw new PlanInvalideError("Aucun plan produit.");
-  const a = adaptation;
+  return finaliserPlan(adaptation, offre);
+}
+
+/** Même suite pour Gemini et pour une réponse collée : contrôle anti-invention, puis plan. */
+function finaliserPlan(a: Adaptation, offre: string): PlanCv {
   // On ne se fie pas qu'au modèle : un mot absent du CV suffit à marquer la suggestion « à vérifier ».
   a.suggestions = a.suggestions.map((s) => ({ ...s, a_verifier: s.a_verifier || detecterAjouts(s.texte, offre).length > 0 }));
 
@@ -183,4 +187,32 @@ export async function planifierCv(offre: string, opts: { categorie?: Categorie }
     edits: construireEdits(a),
     alertes: detecterAjouts([a.titre, a.accroche, ...a.competences].join(" "), offre),
   };
+}
+
+/** Mode secours sans API : prompt complet à coller dans une IA du navigateur (mêmes règles que cv-adapt). */
+export function promptManuel(offre: string, categorie?: Categorie): string {
+  const { $schema: _, ...schema } = z.toJSONSchema(AdaptationSchema) as Record<string, unknown>;
+  return `${SYSTEM}
+
+${buildPrompt(offre, categorie)}
+
+Réponds UNIQUEMENT avec un objet JSON valide conforme au schéma ci-dessous : aucun texte avant ou après, pas de bloc de code.
+${JSON.stringify(schema, null, 2)}`;
+}
+
+/** Valide la réponse collée comme une réponse Gemini (schéma + limites), puis applique le même contrôle anti-invention. */
+export function planDepuisReponse(reponse: string, offre: string): PlanCv {
+  // Les IA du navigateur entourent souvent le JSON de texte ou de ```json : on garde du premier { au dernier }.
+  const debut = reponse.indexOf("{");
+  const fin = reponse.lastIndexOf("}");
+  if (debut < 0 || fin < debut) throw new PlanInvalideError("Aucun JSON trouvé dans la réponse collée.");
+  let brut: unknown;
+  try { brut = JSON.parse(reponse.slice(debut, fin + 1)); }
+  catch { throw new PlanInvalideError("JSON illisible : vérifie que la réponse est complète."); }
+  const r = AdaptationSchema.safeParse(brut);
+  if (!r.success)
+    throw new PlanInvalideError(`Format incorrect : ${r.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "racine"} ${i.message}`).join(" ; ")}`);
+  const erreurs = verifierContraintes(r.data);
+  if (erreurs.length) throw new PlanInvalideError(`Hors limites : ${erreurs.join(" ; ")}. Demande à l'IA de corriger ces points.`);
+  return finaliserPlan(r.data, offre);
 }
