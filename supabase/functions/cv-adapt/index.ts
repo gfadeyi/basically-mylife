@@ -2,7 +2,7 @@
 // POST { action: "plan", offre: string, categorie?: Categorie }           -> PlanCv (aucune action Canva)
 // POST { action: "kit", page: string, mode: "offre"|"spontanee", categorie?, url? } -> Kit (message, lettre, contacts…)
 // POST { action: "entretien", page: string, categorie? }                -> Entretien (pitch, questions, réponses)
-// Secrets : GEMINI_API_KEY, GEMINI_MODEL (facultatif, gemini-2.5-flash par défaut).
+// Secrets : GEMINI_API_KEY, GEMINI_MODEL (facultatif, gemini-3.5-flash-lite par défaut).
 // HYPOTHÈSE : la CLI Supabase embarque les imports relatifs hors de supabase/functions (à vérifier au 1er déploiement ;
 // sinon déplacer src/modules/career/cv-canva/ dans supabase/functions/_shared/ et l'importer depuis l'app par alias).
 import { planifierCv, PlanInvalideError, preparerEntretien, preparerKit, QuotaGeminiError } from "../../../src/modules/career/cv-canva/server.ts";

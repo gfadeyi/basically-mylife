@@ -17,7 +17,7 @@ const repondre = (status: number, corps: unknown) => {
 repondre(200, { candidates: [{ finishReason: "STOP", content: { parts: [{ text: "réflexion", thought: true }, { text: '{"titre":"Technicien"}' }] } }] });
 const ok = await genererJson(Schema, "sys", [{ role: "user", text: "offre" }]);
 assert.equal(ok.data.titre, "Technicien");
-assert.match(requete!.url, /gemini-2\.5-flash:generateContent$/);
+assert.match(requete!.url, /gemini-3\.5-flash-lite:generateContent$/);
 assert.equal(requete!.body.generationConfig.responseJsonSchema.$schema, undefined);
 assert.deepEqual(requete!.body.generationConfig.responseJsonSchema.required, ["titre"]);
 

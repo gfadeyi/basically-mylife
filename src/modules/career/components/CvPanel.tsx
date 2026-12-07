@@ -31,11 +31,11 @@ export function CvPanel({ app }: { app: Application }) {
       {preview && text ? (
         <>
           <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-black/20 p-2 font-sans text-[11px] leading-relaxed text-text">{preview}</pre>
-          <p className="font-medium text-text">Texte à coller dans le CV</p>
-          <pre className="max-h-72 select-all overflow-auto whitespace-pre-wrap rounded-lg bg-black/20 p-2 font-sans text-[11px] leading-relaxed text-text">{text}</pre>
-          <p className="text-muted">Dans Canva : ouvre le CV modèle, Fichier → Faire une copie, puis remplace le titre, l'accroche et les 7 lignes de compétences dans la copie. Le modèle reste intact.</p>
+          <p className="font-medium text-text">Texte à coller dans le CV <span className="font-normal text-muted">· CV complet, dans l'ordre du modèle</span></p>
+          <pre className="max-h-96 select-all overflow-auto whitespace-pre-wrap rounded-lg bg-black/20 p-2 font-sans text-[11px] leading-relaxed text-text">{text}</pre>
+          <p className="text-muted">Les lignes « [+ À ajouter si vrai] » sont des suggestions : garde-les seulement si c'est vrai, et vérifie celles marquées « à vérifier ». Dans Canva : ouvre le CV modèle, Fichier → Faire une copie, puis colle dans la copie. Le modèle reste intact.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-accent" onClick={copy}>{copied ? "Copié ✓" : "Copier le texte"}</button>
+            <button type="button" className="btn-accent" onClick={copy}>{copied ? "Copié ✓" : "Copier tout le CV"}</button>
             <ExtLink href={`https://www.canva.com/design/${MASTER_DESIGN_ID}/edit`} className="btn">Ouvrir le CV modèle ↗</ExtLink>
             <button type="button" className="btn" disabled={busy} onClick={plan}>{busy ? "Adaptation…" : "Refaire l'aperçu"}</button>
           </div>

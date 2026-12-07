@@ -23,23 +23,62 @@ export const MASTER = {
   ],
 } as const;
 
+export type SectionId = "experiences" | "projets" | "formation" | "centres_interet";
+
 /**
- * Faits vérifiables du CV (expériences, projets, formation). Le modèle d'IA n'a le droit
+ * Sections suivantes du CV modèle, dans l'ordre du design et au mot près (lues dans Canva le 07/12/2026).
+ * Les coordonnées (nom, téléphone, e-mail, adresse) n'y sont volontairement pas : ce fichier part dans le site web public.
+ * Les lignes qui commencent par « - » sont les puces du modèle.
+ */
+export const SECTIONS: readonly { id: SectionId; titre: string; lignes: readonly string[] }[] = [
+  {
+    id: "experiences",
+    titre: "EXPÉRIENCES PROFESSIONNELLES",
+    lignes: [
+      "Vendeur | Stradivarius | Paris, France | 04/2026 – Aujourd'hui",
+      "- Accueillir et conseiller les clients en magasin",
+      "- Réaliser le merchandising et la mise en valeur des produits",
+      "- Réaliser les encaissements, la mise en rayon et le réassort",
+      "Téléconseiller | Intelcia | Amiens, France | 03/2025 – 07/2025",
+      "- Assurer l'assistance et la résolution des demandes clients par téléphone",
+      "- Traiter 20 à 40 dossiers par jour avec les outils SIGMA, ENEDIS, SIMM, Saphir et Kélio, dans le respect des SLA",
+      "- Suivre les dossiers jusqu'à leur résolution et documenter les cas récurrents",
+      "Employé polyvalent | Carrefour | Venette, France | 10/2020 – 04/2025",
+      "- Gérer les stocks et assurer la mise en rayon des produits",
+      "- Conseiller les clients, réaliser les encaissements et assurer le service à la clientèle",
+      "Équipier polyvalent | McDonald's | Marly, France | 12/2019 – 08/2020",
+      "Employé de rayon | Carrefour | Vénissieux, France | 06/2019 – 09/2019",
+    ],
+  },
+  {
+    id: "projets",
+    titre: "PROJETS",
+    lignes: [
+      "Infrastructures & Réseaux : concevoir des topologies Cisco (VLAN, routage inter-VLAN, Port Security) sur Packet Tracer et matériel physique",
+      "Administration & Support : installer des parcs Windows et Linux, configurer DHCP et DNS, diagnostiquer la connectivité, assurer la maintenance matérielle",
+      "OSINT (cybersécurité) : réaliser un mini challenge en équipe, rechercher et analyser des informations en sources ouvertes",
+      "BibliOccaz (projet annuel) : développer un site de livres d'occasion en PHP/MySQL (catalogue, panier, commandes, points de fidélité, rôles utilisateurs, back-office), sécuriser le code et le mettre en ligne sur biblioccaz.fr (démonstration, hébergement IONOS, nom de domaine)",
+    ],
+  },
+  {
+    id: "formation",
+    titre: "FORMATION",
+    lignes: [
+      "Bachelor Informatique | ESGI Paris | 2025 – 2028 (2e année) : administration Windows avancée et PowerShell (Active Directory, GPO), langage C avancé, gestion de projets, développement web (HTML, CSS, PHP, MySQL), Git",
+      "DUT GEA, option comptabilité | CNAM Amiens | 2021 – 2024",
+      "Licence STAPS | Université de Picardie Jules Verne, Amiens | 2016 – 2019",
+      "Baccalauréat Économique et Social | Institut Sévigné, Compiègne | 2016",
+    ],
+  },
+  {
+    id: "centres_interet",
+    titre: "CENTRES D'INTÉRÊT",
+    lignes: ["Informatique et PC (association PC Masters), Basket-ball (tournoi Skolae), Musculation, Jeux vidéo"],
+  },
+];
+
+/**
+ * Faits vérifiables du CV (expériences, projets, formation, centres d'intérêt). Le modèle d'IA n'a le droit
  * de mettre en avant QUE ce qui figure ici ou dans MASTER : aucune compétence inventée.
  */
-export const FACTS = `
-EXPÉRIENCES
-- Vendeur, Stradivarius, Paris, 04/2026 – aujourd'hui : accueil et conseil clients, merchandising, encaissements, mise en rayon, réassort.
-- Téléconseiller, Intelcia, Amiens, 03/2025 – 07/2025 : assistance et résolution des demandes clients par téléphone, 20 à 40 dossiers/jour (SIGMA, ENEDIS, SIMM, Saphir, Kélio) sous SLA, suivi jusqu'à résolution, documentation des cas récurrents.
-- Employé polyvalent, Carrefour, Venette, 10/2020 – 04/2025 : gestion des stocks, mise en rayon, conseil client, encaissement.
-- Équipier polyvalent McDonald's (2019-2020), Employé de rayon Carrefour (2019).
-PROJETS
-- Infrastructures & Réseaux : topologies Cisco (VLAN, routage inter-VLAN, Port Security) sur Packet Tracer et matériel physique.
-- Administration & Support : parcs Windows et Linux, DHCP, DNS, diagnostic de connectivité, maintenance matérielle.
-- OSINT (cybersécurité) : mini challenge en équipe.
-- BibliOccaz (projet annuel) : site de livres d'occasion en PHP/MySQL (catalogue, panier, commandes, points de fidélité, rôles utilisateurs, back-office), code sécurisé, en ligne sur biblioccaz.fr (IONOS, nom de domaine).
-FORMATION
-- Bachelor Informatique, ESGI Paris, 2025 – 2028 (2e année) : Windows avancé et PowerShell (AD, GPO), langage C avancé, gestion de projets, développement web (HTML, CSS, PHP, MySQL), Git.
-- DUT GEA option comptabilité, CNAM Amiens (2021 – 2024). Licence STAPS UPJV (2016 – 2019). Bac ES (2016).
-CENTRES D'INTÉRÊT : association PC Masters, basket-ball, musculation, jeux vidéo.
-`.trim();
+export const FACTS = SECTIONS.map((s) => `${s.titre}\n${s.lignes.join("\n")}`).join("\n\n");

@@ -29,9 +29,12 @@ export function OffersPanel() {
     .filter((o) => !idfOnly || o.inIdf)
     .sort((a, b) => b.score - a.score || (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "")), [offers, tab, profile, idfOnly]);
 
+  const [runError, setRunError] = useState<string | null>(null);
   async function run() {
-    setRunning(true);
-    try { setResults(await runVeille()); } finally { setRunning(false); }
+    setRunning(true); setRunError(null);
+    try { setResults(await runVeille()); }
+    catch (e) { setResults(null); setRunError(e instanceof Error ? e.message : String(e)); }
+    finally { setRunning(false); }
   }
 
   return (
@@ -68,6 +71,8 @@ export function OffersPanel() {
             results.map((r) => r.error ? `${r.source} : erreur (${r.error})` : `${r.source} : ${r.added} nouvelle(s) sur ${r.fetched}`).join(" · ")}
         </p>
       )}
+
+      {runError && <p className="text-xs text-coral" role="alert">Veille impossible : {runError}</p>}
 
       {showSources && <SourcesEditor />}
 

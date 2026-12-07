@@ -4,7 +4,7 @@
 import { alive, patch, save, table } from "../../core/db";
 import { httpFetch, isDesktop } from "../../core/platform";
 import { supabase } from "../../core/supabase";
-import { apercu, type Entretien, type Kit, type PlanCv } from "./cv-canva/index.ts";
+import { apercu, cvComplet, type Entretien, type Kit, type PlanCv } from "./cv-canva/index.ts";
 import { classifyOffer } from "./classify";
 import { createApplication, T } from "./data";
 import { offerId } from "./offerId";
@@ -120,11 +120,8 @@ export async function prepareCvFor(app: Application): Promise<PlanCv> {
 
 export const cvPreview = (app: Application) => (app.cv_plan ? apercu(app.cv_plan as PlanCv) : null);
 
-/** Titre, accroche et 7 lignes de compétences adaptés, prêts à coller dans une copie du CV modèle Canva. */
-export const cvText = (app: Application) => {
-  const a = (app.cv_plan as PlanCv | undefined)?.adaptation;
-  return a ? [a.titre, "", a.accroche, "", ...a.competences].join("\n") : null;
-};
+/** Tout le CV adapté (sections du modèle + suggestions marquées), prêt à coller dans une copie du CV modèle Canva. */
+export const cvText = (app: Application) => (app.cv_plan ? cvComplet(app.cv_plan as PlanCv) : null);
 
 /** Offre trouvée par la veille -> candidature (sans rien générer : le CV est proposé ensuite). */
 export async function applicationForOffer(o: JobOffer): Promise<Application> {

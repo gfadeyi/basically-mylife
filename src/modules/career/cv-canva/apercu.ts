@@ -1,4 +1,5 @@
 import type { PlanCv } from "./plan.ts";
+import { SECTIONS } from "./master.ts";
 import { PROFILS } from "./profiles.ts";
 
 /** Aperçu lisible (Markdown) à montrer avant toute copie dans Canva. */
@@ -23,4 +24,31 @@ export function apercu(plan: PlanCv): string {
   }
   if (plan.alertes.length) lignes.push("", "## À vérifier (mots nouveaux)", ...plan.alertes.map((x) => `- ${x}`));
   return lignes.join("\n");
+}
+
+export const MARQUE_AJOUT = "[+ À ajouter si vrai]";
+export const MARQUE_VERIFIER = "(à vérifier : absent de ton CV)";
+
+/**
+ * Tout le CV adapté, section par section dans l'ordre du modèle Canva : titre, accroche et compétences adaptés,
+ * le reste recopié tel quel, et les suggestions de l'IA marquées pour que tu supprimes ce qui est en trop.
+ */
+export function cvComplet(plan: PlanCv): string {
+  const a = plan.adaptation;
+  const ajouts = (id: string) =>
+    (a.suggestions ?? []) // anciens plans : pas de suggestions
+      .filter((s) => s.section === id)
+      .map((s) => `${MARQUE_AJOUT} ${s.texte}${s.a_verifier ? ` ${MARQUE_VERIFIER}` : ""}`);
+  return [
+    "[Nom et coordonnées : garde ceux du modèle]",
+    a.titre,
+    "",
+    "PROFIL PROFESSIONNEL",
+    a.accroche,
+    "",
+    "COMPÉTENCES CLÉS",
+    ...a.competences,
+    ...ajouts("competences"),
+    ...SECTIONS.flatMap((s) => ["", s.titre, ...s.lignes, ...ajouts(s.id)]),
+  ].join("\n");
 }
