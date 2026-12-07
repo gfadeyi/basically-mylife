@@ -1,5 +1,5 @@
 import type { PlanCv } from "./plan.ts";
-import { SECTIONS } from "./master.ts";
+import { LIGNE_COORDONNEES, NOM, SECTIONS } from "./master.ts";
 import { PROFILS } from "./profiles.ts";
 
 /** Aperçu lisible (Markdown) à montrer avant toute copie dans Canva. */
@@ -40,7 +40,8 @@ export function cvComplet(plan: PlanCv): string {
       .filter((s) => s.section === id)
       .map((s) => `${MARQUE_AJOUT} ${s.texte}${s.a_verifier ? ` ${MARQUE_VERIFIER}` : ""}`);
   return [
-    "[Nom et coordonnées : garde ceux du modèle]",
+    NOM,
+    LIGNE_COORDONNEES,
     a.titre,
     "",
     "PROFIL PROFESSIONNEL",

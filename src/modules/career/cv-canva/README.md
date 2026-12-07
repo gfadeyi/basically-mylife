@@ -26,7 +26,7 @@ L'original n'est jamais modifié : chaque offre produit un texte adapté à coll
 
 | Fichier | Rôle | Où il tourne |
 |---|---|---|
-| `master.ts` | Textes exacts du CV Canva, toutes sections (sans les coordonnées : le fichier part dans le site public) | app + serveur |
+| `master.ts` | Textes exacts du CV Canva, toutes sections (nom compris, sans téléphone, e-mail ni adresse : le fichier part dans le site public) | app + serveur |
 | `profiles.ts` | Les 3 profils (`PROFILS`, indexé par id) | app + serveur |
 | `apercu.ts` | Aperçu Markdown d'un plan | app |
 | `plan.ts` | Appel à Gemini (sortie JSON structurée) + contrôles | serveur |
