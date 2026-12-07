@@ -85,7 +85,7 @@ automatique sur LinkedIn, interdite par ses conditions). Rien n'est inventé sur
 
 ## IA (Gemini, offre gratuite)
 Le CV adapté, le kit et la préparation d'entretien passent par la fonction `cv-adapt`, qui appelle l'API Gemini
-(`gemini-2.5-flash` par défaut). Secret Supabase : `GEMINI_API_KEY` (clé gratuite sur https://aistudio.google.com/apikey),
+(`gemini-3.5-flash-lite` par défaut). Secret Supabase : `GEMINI_API_KEY` (clé gratuite sur https://aistudio.google.com/apikey),
 et `GEMINI_MODEL` (facultatif) pour changer de modèle sans toucher au code.
 Si le quota gratuit est dépassé (HTTP 429), l'appli affiche un message clair : réessayer après le délai indiqué,
 ou le lendemain vers 9 h (heure de Paris) pour le quota du jour. Avec l'offre gratuite, Google peut utiliser les

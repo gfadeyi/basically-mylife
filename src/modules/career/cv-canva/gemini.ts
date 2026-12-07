@@ -2,7 +2,7 @@
 import { z } from "zod";
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
-const MODELE_DEFAUT = "gemini-2.5-flash";
+const MODELE_DEFAUT = "gemini-3.5-flash-lite";
 
 /** Quota gratuit dépassé (HTTP 429) : le message est fait pour être affiché tel quel dans l'appli. */
 export class QuotaGeminiError extends Error {}

@@ -53,7 +53,7 @@ const { data: plan } = await supabase.functions.invoke("cv-adapt", { body: { act
 
 ## Hypothèses à vérifier
 
-- Modèle : `gemini-2.5-flash` par défaut ; secret `GEMINI_MODEL` pour en changer si Google le retire de l'offre gratuite.
+- Modèle : `gemini-3.5-flash-lite` par défaut ; secret `GEMINI_MODEL` pour en changer si Google le retire de l'offre gratuite.
 - Création dans Canva (plus tard) : serveur MCP Canva (`https://mcp.canva.com/mcp`), jeton OAuth par utilisateur, accès validé par Canva.
 - La CLI Supabase embarque l'import relatif `../../../src/modules/career/cv-canva/` ; sinon, déplacer le dossier dans `supabase/functions/_shared/`.
 - Si tu modifies le CV modèle dans Canva, mets `master.ts` à jour : sinon les remplacements ne trouveront plus le texte.
