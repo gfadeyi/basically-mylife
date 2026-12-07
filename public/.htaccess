@@ -4,6 +4,8 @@
 # HTTPS obligatoire (la session et les identifiants transitent par le navigateur)
 RewriteEngine On
 RewriteCond %{HTTPS} !=on
+# Derrière Cloudflare en SSL Flexible, IONOS reçoit tout en HTTP : on se fie à l'en-tête du proxy, sinon boucle de redirection
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 # index.html jamais en cache : un nouveau déploiement est pris en compte au prochain chargement
