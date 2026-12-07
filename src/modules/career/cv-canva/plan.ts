@@ -14,6 +14,11 @@ const AdaptationSchema = z.object({
   titre: z.string(),
   accroche: z.string(),
   competences: z.array(z.string()),
+  suggestions: z.array(z.object({
+    section: z.enum(["competences", "experiences", "projets", "formation", "centres_interet"]),
+    texte: z.string(),
+    a_verifier: z.boolean(),
+  })),
   remarques: z.string(),
 });
 export type Adaptation = z.infer<typeof AdaptationSchema>;
@@ -42,6 +47,7 @@ Règles :
 - Le CV Canva est en positions fixes : un bloc qui gagne une ligne chevauche la section suivante. Donc titre ≤ 130 caractères, accroche ≤ 480 caractères, exactement 7 lignes de compétences au format « Libellé : éléments », chacune ≤ 115 caractères sauf une seule au plus qui peut aller jusqu'à 130.
 - Le rythme « 2 jours école / 3 jours entreprise » reste dans le titre et l'accroche.
 - Français, ton professionnel, pas de première personne dans le titre.
+- suggestions : 0 à 6 lignes à AJOUTER au CV pour cette offre, chacune rattachée à une section (competences, experiences, projets, formation, centres_interet). Elles reformulent ou mettent en avant ce que le candidat a déjà fait, avec le vocabulaire de l'offre ; pour experiences, commence par le poste concerné (ex. « Téléconseiller Intelcia : … »). Ne répète pas une ligne déjà présente. a_verifier = true dès qu'une suggestion s'appuie sur un outil, une tâche ou un fait absent du CV et des faits ; sinon false.
 - remarques : 1 à 3 phrases pour le candidat (points forts à appuyer en entretien, manques importants).`;
 
 function buildPrompt(offre: string, categorie?: Categorie): string {
@@ -86,13 +92,13 @@ const tokens = (s: string) =>
  * Repère ce qui pourrait être une invention : mots repris de l'offre mais absents du CV,
  * et noms propres / technos (majuscule ou chiffre) absents du CV.
  */
-function detecterAjouts(a: Adaptation, offre: string): string[] {
+export function detecterAjouts(texte: string, offre: string): string[] {
   const connus = new Set(
     tokens([MASTER.titre, MASTER.accroche, ...MASTER.competences, FACTS, JSON.stringify(PROFILS)].join(" ")).map(norm),
   );
   const offreMots = new Set(tokens(offre).map(norm));
   const alertes = new Set<string>();
-  for (const w of tokens([a.titre, a.accroche, ...a.competences].join(" "))) {
+  for (const w of tokens(texte)) {
     const n = norm(w);
     if (connus.has(n)) continue;
     if (offreMots.has(n)) alertes.add(`« ${w} » (repris de l'offre, absent du CV)`);
@@ -165,13 +171,16 @@ export async function planifierCv(offre: string, opts: { categorie?: Categorie }
     );
   }
   if (!adaptation) throw new PlanInvalideError("Aucun plan produit.");
+  const a = adaptation;
+  // On ne se fie pas qu'au modèle : un mot absent du CV suffit à marquer la suggestion « à vérifier ».
+  a.suggestions = a.suggestions.map((s) => ({ ...s, a_verifier: s.a_verifier || detecterAjouts(s.texte, offre).length > 0 }));
 
   const date = new Date().toISOString().slice(0, 10);
   return {
     source_design_id: MASTER_DESIGN_ID,
-    nom_copie: `CV ${adaptation.entreprise} - ${adaptation.poste} (${date})`,
-    adaptation,
-    edits: construireEdits(adaptation),
-    alertes: detecterAjouts(adaptation, offre),
+    nom_copie: `CV ${a.entreprise} - ${a.poste} (${date})`,
+    adaptation: a,
+    edits: construireEdits(a),
+    alertes: detecterAjouts([a.titre, a.accroche, ...a.competences].join(" "), offre),
   };
 }

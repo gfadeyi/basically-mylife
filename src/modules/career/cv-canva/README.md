@@ -11,7 +11,7 @@ L'original n'est jamais modifié : chaque offre produit un texte adapté à coll
    puis ajuste le **titre**, l'**accroche** et les **7 lignes de compétences** au vocabulaire de l'offre.
    Le plan est stocké dans `career_applications.cv_plan`, `cv_status = "apercu_pret"`.
 3. **Aperçu** : `apercu(plan)` montre avant/après, mots-clés couverts/absents et les mots à vérifier.
-4. **Texte à copier** : titre, accroche et 7 lignes adaptés, à coller dans une copie du CV modèle (Fichier → Faire une copie).
+4. **Texte à copier** (`cvComplet`) : tout le CV dans l'ordre du modèle (titre, profil, compétences adaptés ; expériences, projets, formation, centres d'intérêt recopiés tels quels), plus les suggestions de l'IA marquées « [+ À ajouter si vrai] » et « (à vérifier : absent de ton CV) ». À coller dans une copie du CV modèle (Fichier → Faire une copie).
    La création automatique dans Canva (copie + remplacements + PDF) viendra plus tard.
 
 ## Garde-fous
@@ -26,7 +26,7 @@ L'original n'est jamais modifié : chaque offre produit un texte adapté à coll
 
 | Fichier | Rôle | Où il tourne |
 |---|---|---|
-| `master.ts` | Textes exacts du CV Canva + faits vérifiables | app + serveur |
+| `master.ts` | Textes exacts du CV Canva, toutes sections (sans les coordonnées : le fichier part dans le site public) | app + serveur |
 | `profiles.ts` | Les 3 profils (`PROFILS`, indexé par id) | app + serveur |
 | `apercu.ts` | Aperçu Markdown d'un plan | app |
 | `plan.ts` | Appel à Gemini (sortie JSON structurée) + contrôles | serveur |

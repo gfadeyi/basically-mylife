@@ -92,7 +92,7 @@ ou le lendemain vers 9 h (heure de Paris) pour le quota du jour. Avec l'offre gr
 requêtes (donc le texte de ton CV et des offres) pour améliorer ses produits.
 
 ## CV dans Canva
-Pour l'instant, l'appli affiche le titre, l'accroche et les 7 lignes de compétences adaptés avec un bouton « Copier » :
+Pour l'instant, l'appli affiche tout le CV adapté (suggestions marquées « [+ À ajouter si vrai] ») avec un bouton « Copier tout le CV » :
 ouvre le CV modèle, Fichier -> Faire une copie, colle les textes, puis exporte le PDF depuis Canva.
 La création automatique dans Canva demandera un jeton OAuth du serveur MCP Canva (accès validé par Canva) :
 elle viendra plus tard.
