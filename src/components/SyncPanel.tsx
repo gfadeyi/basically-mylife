@@ -15,7 +15,7 @@ export function SyncBadge(props: { sync: ReturnType<typeof useSync>; onClick: ()
   const { state } = props.sync;
   const dot = state === "idle" ? "bg-lime" : state === "error" ? "bg-coral" : state === "syncing" ? "bg-sky animate-pulse" : "bg-muted";
   return (
-    <button className="btn" onClick={props.onClick}>
+    <button className="btn btn-sm shrink-0" onClick={props.onClick}>
       <span className={`h-2 w-2 rounded-full ${dot}`} />
       {LABEL[state]}
     </button>
@@ -57,7 +57,7 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
         </div>
 
         <section className="space-y-2">
-          <h3 className="text-xs uppercase tracking-widest text-muted">Cloud (Supabase)</h3>
+          <h3 className="text-sm font-semibold">Cloud (Supabase)</h3>
           {!supabase && (
             <p className="text-sm text-muted">
               Non configuré : les données restent sur cet appareil. Renseigne <code>.env</code> (voir docs/synchro-et-web.md) pour
@@ -89,7 +89,7 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-xs uppercase tracking-widest text-muted">Sauvegarde fichier</h3>
+          <h3 className="text-sm font-semibold">Sauvegarde fichier</h3>
           <p className="text-sm text-muted">Export/import JSON, fusionné sans doublons (la version la plus récente gagne).</p>
           <div className="flex gap-2">
             <button className="btn" onClick={downloadBackup}>Exporter</button>

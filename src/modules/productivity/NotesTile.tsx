@@ -34,14 +34,14 @@ export function NotesTile() {
   }
 
   return (
-    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,10rem)_1fr] gap-3">
-      <div className="flex min-h-0 flex-col gap-1 overflow-y-auto">
-        <button className="btn-accent mb-1" onClick={create}>+ Note</button>
+    <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 sm:grid-cols-[minmax(0,11rem)_1fr]">
+      <div className="flex max-h-40 min-h-0 flex-col gap-1 overflow-y-auto sm:max-h-none">
+        <button className="btn mb-1" onClick={create}>+ Nouvelle note</button>
         {notes?.map((n) => (
           <button
             key={n.id}
             onClick={() => setActiveId(n.id)}
-            className={`truncate rounded-md px-2 py-1.5 text-left text-sm transition ${
+            className={`truncate rounded-lg px-2.5 py-1.5 text-left text-sm transition ${
               n.id === active?.id ? "bg-panel-2 text-text" : "text-muted hover:text-text"
             }`}
           >
@@ -52,12 +52,13 @@ export function NotesTile() {
       {active ? (
         <div className="flex min-h-0 flex-col gap-2">
           <textarea
-            className="input min-h-0 flex-1 resize-none font-mono leading-relaxed"
+            aria-label="Contenu de la note"
+            className="input min-h-48 flex-1 resize-none text-base leading-relaxed"
             value={draft}
             onChange={(e) => onChange(e.target.value)}
             placeholder="Écris ici… (sauvegarde automatique, la 1re ligne sert de titre)"
           />
-          <button className="self-end text-xs text-muted hover:text-coral" onClick={() => remove("notes", active.id)}>
+          <button className="btn-ghost btn-sm self-end hover:text-coral" onClick={() => remove("notes", active.id)}>
             Supprimer la note
           </button>
         </div>

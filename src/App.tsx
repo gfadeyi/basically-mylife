@@ -3,7 +3,6 @@ import { modules } from "./modules/registry";
 import { Tile } from "./components/Tile";
 import { SyncBadge, SyncPanel } from "./components/SyncPanel";
 import { useSync } from "./components/useSync";
-import { isDesktop } from "./core/platform";
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#\/?/, "") || null;
@@ -43,21 +42,21 @@ export default function App() {
   const Page = current?.page;
 
   return (
-    <div className="mx-auto flex min-h-full max-w-[1500px] flex-col gap-6 px-5 py-6 md:px-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <a href="#/" className="flex items-center gap-2 text-xs uppercase tracking-[0.25em] text-muted hover:text-text">
+    <div className="mx-auto flex min-h-full max-w-[1440px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div className="min-w-0">
+          <a href="#/" className="flex items-center gap-2 text-sm font-medium text-muted hover:text-text">
             <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" className="h-5 w-5" />
-            Basically myLife{isDesktop && " · desktop"}
+            Basically myLife
           </a>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">
+          <h1 className="mt-1 flex items-baseline gap-3 text-3xl font-semibold tracking-tight">
             {greeting(now.getHours())}, yosh.
-            <span className="ml-3 font-mono text-xl text-muted tabular-nums">
+            <span className="text-xl font-medium text-muted tabular-nums">
               {now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
             </span>
           </h1>
         </div>
-        <nav className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Modules" className="flex flex-wrap items-center gap-2">
           <a href="#/" className={`chip ${!current ? "chip-on" : ""}`} style={{ "--accent": "var(--color-text)" } as CSSProperties}>
             Tout
           </a>
@@ -80,7 +79,7 @@ export default function App() {
           <Page />
         </main>
       ) : (
-        <main className="grid flex-1 grid-flow-dense auto-rows-[minmax(200px,auto)] grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <main className="grid flex-1 grid-flow-dense grid-cols-1 gap-4 md:auto-rows-[minmax(13rem,auto)] md:grid-cols-2 xl:grid-cols-4">
           {visible.flatMap((m) =>
             m.tiles.map((t) => (
               <Tile key={`${m.id}.${t.id}`} title={t.title} module={m.name} accent={m.accent} size={t.size}>

@@ -14,9 +14,9 @@ export function InterviewPanel({ app }: { app: Application }) {
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-ink/40 p-3 text-xs">
+    <section className="panel" aria-label="Préparer l'entretien">
       <div className="flex items-center justify-between gap-2">
-        <p className="font-medium text-text">Préparer l'entretien</p>
+        <h3 className="text-base font-semibold">Préparer l'entretien</h3>
         <button type="button" className={e ? "btn" : app.status === "entretien" ? "btn-accent" : "btn"} disabled={busy} onClick={run}>
           {busy ? "Préparation… (≈ 40 s)" : e ? "Refaire" : "Préparer"}
         </button>
@@ -24,27 +24,32 @@ export function InterviewPanel({ app }: { app: Application }) {
       {error && <p className="text-coral">{error}</p>}
       {e && (
         <div className="space-y-3">
-          <div><p className="mb-1 font-medium text-text">« Présentez-vous »</p><p className="whitespace-pre-wrap rounded-lg bg-black/20 p-2 leading-relaxed">{e.pitch}</p></div>
+          <div><p className="mb-1 font-medium">« Présentez-vous »</p><p className="whitespace-pre-wrap rounded-lg bg-black/25 p-3 leading-relaxed">{e.pitch}</p></div>
+          <details className="more">
+          <summary>Voir plus : questions probables, à demander, à réviser</summary>
+          <div className="mt-3 space-y-3">
           <div className="space-y-1.5">
-            <p className="font-medium text-text">Questions probables</p>
+            <p className="font-medium">Questions probables</p>
             {e.questions.map((q) => (
-              <details key={q.question} className="rounded-lg bg-black/20 p-2">
-                <summary className="cursor-pointer text-text">{q.question}</summary>
+              <details key={q.question} className="rounded-lg bg-black/25 p-3">
+                <summary>{q.question}</summary>
                 <p className="mt-1 text-muted">{q.pourquoi}</p>
                 <p className="mt-1 whitespace-pre-wrap leading-relaxed">{q.reponse}</p>
               </details>
             ))}
           </div>
           {e.questions_a_poser.length > 0 && (
-            <div><p className="mb-1 font-medium text-text">À demander au recruteur</p>
+            <div><p className="mb-1 font-medium">À demander au recruteur</p>
               <ul className="list-disc space-y-0.5 pl-4">{e.questions_a_poser.map((q) => <li key={q}>{q}</li>)}</ul></div>
           )}
           {e.a_reviser.length > 0 && (
-            <div><p className="mb-1 font-medium text-text">À réviser avant</p>
-              <ul className="space-y-0.5">{e.a_reviser.map((r) => <li key={r.sujet}><span className="text-text">{r.sujet}</span> <span className="text-muted">— {r.conseil}</span></li>)}</ul></div>
+            <div><p className="mb-1 font-medium">À réviser avant</p>
+              <ul className="space-y-0.5">{e.a_reviser.map((r) => <li key={r.sujet}><span className="font-medium">{r.sujet}</span> <span className="text-muted">: {r.conseil}</span></li>)}</ul></div>
           )}
+          </div>
+          </details>
         </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -32,40 +32,41 @@ export function useCareerStats() {
 export function StatsTile() {
   const s = useCareerStats();
   return (
-    <button onClick={open} className="flex h-full w-full flex-col text-left">
-      <p className="text-4xl font-semibold text-text">{s.active}<span className="ml-2 text-sm font-normal text-muted">en cours</span></p>
-      <div className="mt-auto grid grid-cols-3 gap-2 pt-4 text-center">
-        <Stat n={s.total} label="total" />
-        <Stat n={s.by.entretien} label="entretiens" tone="text-violet" />
-        <Stat n={`${s.responseRate}%`} label="réponses" tone="text-lime" />
+    <button onClick={open} className="flex h-full w-full flex-wrap content-center items-center justify-between gap-x-6 gap-y-4 text-left">
+      <p className="flex items-baseline gap-2">
+        <span className="text-3xl font-semibold tabular-nums">{s.active}</span>
+        <span className="text-sm text-muted">candidatures en cours</span>
+      </p>
+      <div className="flex gap-6">
+        <Stat n={s.total} label="au total" />
+        <Stat n={s.by.entretien} label="entretiens" />
+        <Stat n={`${s.responseRate} %`} label="de réponses" />
       </div>
     </button>
   );
 }
 
-const Stat = ({ n, label, tone = "text-text" }: { n: number | string; label: string; tone?: string }) => (
-  <div className="rounded-xl bg-white/5 py-2">
-    <p className={cx("text-lg font-semibold", tone)}>{n}</p>
-    <p className="text-[10px] text-muted">{label}</p>
-  </div>
+const Stat = ({ n, label }: { n: number | string; label: string }) => (
+  <p className="flex flex-col">
+    <span className="text-xl font-semibold tabular-nums">{n}</span>
+    <span className="text-xs text-muted">{label}</span>
+  </p>
 );
 
 export function FollowupsTile() {
   const { due } = useCareerStats();
   return (
     <div className="flex h-full flex-col">
-      {due.length === 0 ? <p className="m-auto text-sm text-muted">Rien à relancer 🎉</p> : (
-        <ul className="space-y-2 overflow-y-auto">
+      {due.length === 0 ? <p className="m-auto text-sm text-muted">Rien à relancer.</p> : (
+        <ul className="max-h-60 divide-y divide-line overflow-y-auto">
           {due.map((a) => (
-            <li key={a.id} className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2">
+            <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-text">{a.company}</p>
-                <p className={cx("text-[11px]", isDue(a) ? "text-[#f5c45e]" : "text-muted")}>{fmtDate(a.nextFollowupAt)} · {a.position}</p>
+                <p className="truncate text-sm font-medium">{a.company}</p>
+                <p className={cx("truncate text-xs", isDue(a) ? "text-amber" : "text-muted")}>{fmtDate(a.nextFollowupAt)} · {a.position}</p>
               </div>
-              <button onClick={() => openFollowupEmail(a)} title="Ouvre un e-mail de relance pré-écrit"
-                className="rounded-lg bg-white/5 px-2 py-1 text-[11px] text-text hover:bg-white/10">E-mail</button>
-              <button onClick={() => updateApplication(a.id, markFollowedUp(a))}
-                className="rounded-lg bg-[#f5c45e]/15 px-2 py-1 text-[11px] text-[#f5c45e] hover:bg-[#f5c45e]/25">Fait</button>
+              <button onClick={() => openFollowupEmail(a)} title="Ouvre un e-mail de relance pré-écrit" className="btn btn-sm">E-mail</button>
+              <button onClick={() => updateApplication(a.id, markFollowedUp(a))} className="btn btn-sm">Fait</button>
             </li>
           ))}
         </ul>
@@ -83,12 +84,12 @@ export function OffersTile() {
   const fresh = offers.filter((o) => o.status === "new" && o.inIdf && o.score > 0).sort((a, b) => rank(b) - rank(a));
   return (
     <button onClick={open} className="flex h-full w-full flex-col text-left">
-      <p className="mb-3 text-xs text-muted">Top 5 du jour · {fresh.length} nouvelle(s) en Île-de-France</p>
-      <ul className="space-y-1.5 overflow-hidden">
+      <p className="mb-3 text-sm text-muted">{fresh.length} nouvelle(s) en Île-de-France, les 5 meilleures :</p>
+      <ul className="space-y-2 overflow-hidden">
         {fresh.slice(0, 5).map((o) => (
-          <li key={o.id} className="flex items-center gap-2 text-sm">
-            <span className="w-8 shrink-0 text-xs font-semibold text-lime">{o.score}</span>
-            <span className="truncate text-text">{o.title}</span>
+          <li key={o.id} className="flex items-center gap-3 text-sm">
+            <span className="w-7 shrink-0 text-right font-semibold tabular-nums text-[var(--accent)]">{o.score}</span>
+            <span className="truncate">{o.title}</span>
             <span className="ml-auto shrink-0"><ProfileBadge id={o.profile} /></span>
           </li>
         ))}

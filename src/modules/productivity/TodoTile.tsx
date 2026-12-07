@@ -29,11 +29,11 @@ export function TodoTile() {
           {doneCount}
           <span className="text-muted">/{todays.length}</span>
         </p>
-        <p className="text-xs capitalize text-muted">
+        <p className="text-sm capitalize text-muted">
           {new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
         </p>
       </div>
-      <div className="h-1 overflow-hidden rounded-full bg-line">
+      <div className="h-1.5 overflow-hidden rounded-full bg-line">
         <div
           className="h-full bg-[var(--accent)] transition-all"
           style={{ width: `${todays.length ? (doneCount / todays.length) * 100 : 0}%` }}
@@ -41,14 +41,14 @@ export function TodoTile() {
       </div>
 
       {overdue.length > 0 && (
-        <button onClick={carryOver} className="rounded-lg border border-dashed border-coral/50 px-3 py-2 text-left text-xs text-coral">
+        <button onClick={carryOver} className="rounded-lg border border-dashed border-coral/50 px-3 py-2 text-left text-sm text-coral">
           {overdue.length} tâche(s) non faite(s) les jours précédents. Reporter à aujourd'hui
         </button>
       )}
 
       <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
         {todays.map((t) => (
-          <li key={t.id} className="group/item flex items-center gap-2 rounded-md px-1 py-1 hover:bg-panel-2">
+          <li key={t.id} className="group/item flex items-center gap-3 rounded-lg px-1.5 py-1.5 hover:bg-panel-2">
             <input
               type="checkbox"
               checked={!!t.done}
@@ -58,8 +58,8 @@ export function TodoTile() {
             <span className={`flex-1 text-sm ${t.done ? "text-muted line-through" : ""}`}>{t.text}</span>
             <button
               onClick={() => remove("todos", t.id)}
-              className="text-xs text-muted opacity-0 transition group-hover/item:opacity-100 hover:text-coral"
-              aria-label="Supprimer"
+              className="grid h-6 w-6 place-items-center rounded text-base text-muted opacity-0 transition group-hover/item:opacity-100 focus:opacity-100 hover:text-coral"
+              aria-label={`Supprimer « ${t.text} »`}
             >
               ×
             </button>

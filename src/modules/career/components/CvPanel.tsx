@@ -27,21 +27,28 @@ export function CvPanel({ app }: { app: Application }) {
     catch { setError("Copie impossible : sélectionne le texte à la main."); }
   };
 
+  const unavailable = !!error && isGeminiUnavailable(error);
+
   return (
-    <div className="space-y-2 rounded-xl border border-line bg-ink/40 p-3 text-xs">
-      <p className="font-medium text-text">CV <span className="font-normal text-muted">· angle {PROFILES[app.profile].cv.libelle}</span></p>
+    <section className="panel" aria-label="CV adapté">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="text-base font-semibold">CV adapté</h3>
+        <span className="text-xs text-muted">angle {PROFILES[app.profile].cv.libelle}</span>
+      </header>
       {app.cv_status === "cree" && app.cv_url && <ExtLink href={app.cv_url} className="btn">Ouvrir le CV adapté sur Canva ↗</ExtLink>}
       {preview && text ? (
         <>
-          <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-black/20 p-2 font-sans text-[11px] leading-relaxed text-text">{preview}</pre>
-          <p className="font-medium text-text">Texte à coller dans le CV <span className="font-normal text-muted">· CV complet, dans l'ordre du modèle</span></p>
-          <pre className="max-h-96 select-all overflow-auto whitespace-pre-wrap rounded-lg bg-black/20 p-2 font-sans text-[11px] leading-relaxed text-text">{text}</pre>
-          <p className="text-muted">Les lignes « [+ À ajouter si vrai] » sont des suggestions : garde-les seulement si c'est vrai, et vérifie celles marquées « à vérifier ». Dans Canva : ouvre le CV modèle, Fichier → Faire une copie, puis colle dans la copie. Le modèle reste intact.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-accent" onClick={copy}>{copied ? "Copié ✓" : "Copier tout le CV"}</button>
             <ExtLink href={`https://www.canva.com/design/${MASTER_DESIGN_ID}/edit`} className="btn">Ouvrir le CV modèle ↗</ExtLink>
-            <button type="button" className="btn" disabled={busy} onClick={plan}>{busy ? "Adaptation…" : "Refaire l'aperçu"}</button>
+            <button type="button" className="btn-ghost" disabled={busy} onClick={plan}>{busy ? "Adaptation…" : "Refaire l'aperçu"}</button>
           </div>
+          <p className="text-muted">Dans Canva : Fichier → Faire une copie, puis colle dans la copie. Garde les lignes « [+ À ajouter si vrai] » seulement si c'est vrai.</p>
+          <pre className="max-h-64 select-all overflow-auto whitespace-pre-wrap rounded-lg bg-black/25 p-3 font-sans text-sm leading-relaxed">{text}</pre>
+          <details className="more">
+            <summary>Voir plus : analyse de l'offre et modifications</summary>
+            <Apercu text={preview} />
+          </details>
         </>
       ) : (
         <button type="button" className="btn-accent" disabled={busy} onClick={plan}>
@@ -49,13 +56,31 @@ export function CvPanel({ app }: { app: Application }) {
         </button>
       )}
       {error && <p className="text-coral" role="alert">{error}</p>}
-      {(!text || (error && isGeminiUnavailable(error))) && <ManualMode app={app} onDone={() => setError(null)} />}
+      {(!text || unavailable) && <ManualMode key={String(unavailable)} app={app} open={unavailable} onDone={() => setError(null)} />}
+    </section>
+  );
+}
+
+/** Gras **…** dans une ligne de l'aperçu. */
+const inline = (line: string) => line.split(/\*\*(.+?)\*\*/).map((part, i) => (i % 2 ? <strong key={i} className="font-semibold">{part}</strong> : part));
+
+/** Affiche l'aperçu (Markdown simple produit par apercu()) sans balises visibles. */
+function Apercu({ text }: { text: string }) {
+  return (
+    <div className="mt-3 space-y-1.5 text-sm leading-relaxed">
+      {text.split("\n").map((l, i) => {
+        if (!l.trim() || l.startsWith("# ")) return null; // le titre répète l'entreprise et le poste
+        if (l.startsWith("## ")) return <h4 key={i} className="pt-2 font-semibold">{l.slice(3)}</h4>;
+        if (l.startsWith("> ")) return <p key={i} className="border-l-2 border-[var(--accent)] pl-3 text-muted">{l.slice(2)}</p>;
+        if (l.startsWith("- ")) return <p key={i} className="pl-3 text-muted">{inline(l.slice(2))}</p>;
+        return <p key={i}>{inline(l)}</p>;
+      })}
     </div>
   );
 }
 
 /** Mode secours sans API : prompt à coller dans une IA du navigateur, puis réponse JSON collée ici. */
-function ManualMode({ app, onDone }: { app: Application; onDone: () => void }) {
+function ManualMode({ app, open, onDone }: { app: Application; open: boolean; onDone: () => void }) {
   const [reponse, setReponse] = useState("");
   const [info, setInfo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,29 +105,32 @@ function ManualMode({ app, onDone }: { app: Application; onDone: () => void }) {
   const toggleSave = (v: boolean) => { setSave(v); localStorage.setItem(SAVE_KEY, v ? "1" : "0"); };
 
   return (
-    <div className="space-y-2 border-t border-line pt-2">
-      <p className="text-muted">Sans API (quota ou surcharge) : passe par une IA dans ton navigateur.</p>
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn" onClick={copyPrompt}>Copier le prompt (IA dans le navigateur)</button>
-        {isDesktop && (
-          <label className="flex items-center gap-1 text-muted">
-            <input type="checkbox" checked={save} onChange={(e) => toggleSave(e.target.checked)} />
-            Enregistrer aussi le prompt en .md (Documents\Basically myLife\cv-prompts)
-          </label>
-        )}
+    <details className="more border-t border-line pt-3" open={open}>
+      <summary>Sans API : passer par une IA dans ton navigateur</summary>
+      <div className="mt-3 space-y-3">
+        <p className="text-muted">Utile si Gemini est en quota ou surchargé : copie le prompt, colle-le dans l'IA de ton choix, puis colle sa réponse ici.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className="btn" onClick={copyPrompt}>Copier le prompt (IA dans le navigateur)</button>
+          {isDesktop && (
+            <label className="flex items-center gap-2 text-muted">
+              <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={save} onChange={(e) => toggleSave(e.target.checked)} />
+              Enregistrer aussi le prompt en .md (Documents\Basically myLife\cv-prompts)
+            </label>
+          )}
+        </div>
+        {info && <p className="text-muted" role="status">{info}</p>}
+        <label className="block space-y-1.5">
+          <span className="label">Coller la réponse de l'IA</span>
+          <textarea
+            className="input h-28 font-mono text-xs"
+            value={reponse}
+            onChange={(e) => setReponse(e.target.value)}
+            placeholder='{"categorie": "...", ...}'
+          />
+        </label>
+        <button type="button" className="btn-accent" disabled={!reponse.trim()} onClick={apply}>Valider la réponse</button>
+        {error && <p className="text-coral" role="alert">{error}</p>}
       </div>
-      {info && <p className="text-muted" role="status">{info}</p>}
-      <label className="block space-y-1">
-        <span className="font-medium text-text">Coller la réponse de l'IA</span>
-        <textarea
-          className="h-28 w-full rounded-lg border border-line bg-black/20 p-2 font-mono text-[11px] text-text"
-          value={reponse}
-          onChange={(e) => setReponse(e.target.value)}
-          placeholder='{"categorie": "...", ...}'
-        />
-      </label>
-      <button type="button" className="btn-accent" disabled={!reponse.trim()} onClick={apply}>Valider la réponse</button>
-      {error && <p className="text-coral" role="alert">{error}</p>}
-    </div>
+    </details>
   );
 }

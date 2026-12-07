@@ -15,6 +15,6 @@ export const productivity: ModuleDefinition = {
   tiles: [
     { id: "todo", title: "Todo du jour", size: "tall", component: TodoTile },
     { id: "notes", title: "Bloc-notes", size: "l", component: NotesTile },
-    { id: "shortcuts", title: "Raccourcis", size: "wide", component: ShortcutsTile },
+    { id: "shortcuts", title: "Raccourcis", size: "tall", component: ShortcutsTile },
   ],
 };

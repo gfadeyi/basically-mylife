@@ -28,31 +28,29 @@ export default function CareerPage() {
   const current = drawer.app ? apps.find((a) => a.id === drawer.app!.id) ?? null : null;
 
   return (
-    <div className="grid auto-rows-[minmax(9rem,auto)] grid-cols-1 gap-4 md:grid-cols-4">
-      <Card title="Alternance" className="md:col-span-1"><StatsTile /></Card>
+    <div className="grid grid-flow-dense grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <Card title="Alternance" className="md:col-span-2"><StatsTile /></Card>
 
-      <Card title="Répartition par profil" className="md:col-span-2">
-        <div className="space-y-2.5">
+      <Card title="Relances à faire"><FollowupsTile /></Card>
+
+      <Card title="Par profil">
+        <div className="space-y-3">
           {byProfile.map(({ p, n }) => (
-            <div key={p.id} className="flex items-center gap-3 text-sm">
-              <span className="w-60 shrink-0 truncate text-text">{p.label}</span>
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-white/5">
+            <div key={p.id} className="space-y-1 text-sm">
+              <p className="flex justify-between gap-3"><span className="truncate" title={p.label}>{p.short}</span><span className="tabular-nums text-muted">{n}</span></p>
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/5">
                 <div className="h-full rounded-full" style={{ background: p.color, width: `${total ? (n / total) * 100 : 0}%` }} />
               </div>
-              <span className="w-6 text-right text-muted">{n}</span>
             </div>
           ))}
         </div>
       </Card>
 
-      <Card title="Relances à faire" className="md:row-span-2"><FollowupsTile /></Card>
-
-      <Card className="md:col-span-3"
+      <Card className="md:col-span-2 xl:col-span-4"
         title={
-          <span className="flex gap-1">
+          <span className="tabs" role="tablist">
             {VIEWS.map(([v, label]) => (
-              <button key={v} onClick={() => setView(v)}
-                className={`rounded-full px-3 py-1 text-xs ${view === v ? "bg-[color-mix(in_oklab,var(--accent)_18%,transparent)] text-[var(--accent)]" : "text-muted hover:text-text"}`}>
+              <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`tab ${view === v ? "tab-on" : ""}`}>
                 {label}
               </button>
             ))}

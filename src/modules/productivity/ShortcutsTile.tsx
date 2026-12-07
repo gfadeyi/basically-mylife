@@ -72,13 +72,13 @@ export function ShortcutsTile() {
           if (!list.length) return null;
           return (
             <div key={cat.id} className="flex flex-wrap items-center gap-2">
-              <span className="w-14 shrink-0 text-[11px] uppercase tracking-widest text-muted">{cat.label}</span>
+              <span className="w-16 shrink-0 text-xs font-medium text-muted">{cat.label}</span>
               {list.map((s) => (
                 <span key={s.id} className="relative">
                   <button
                     onClick={() => openExternal(s.url)}
                     title={s.url}
-                    className="flex items-center gap-2 rounded-lg border border-line bg-panel-2 px-2.5 py-1.5 text-sm transition hover:-translate-y-px hover:border-[var(--accent)]"
+                    className="btn"
                   >
                     <img
                       src={favicon(s.url)}
@@ -93,7 +93,7 @@ export function ShortcutsTile() {
                     <button
                       onClick={() => remove("shortcuts", s.id)}
                       aria-label={`Supprimer ${s.label}`}
-                      className="absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-coral text-[10px] text-ink"
+                      className="absolute -right-1.5 -top-1.5 grid h-4 w-4 place-items-center rounded-full bg-coral text-xs leading-none text-ink"
                     >
                       ×
                     </button>
@@ -105,7 +105,7 @@ export function ShortcutsTile() {
         })}
       </div>
       {editing ? (
-        <form onSubmit={add} className="flex gap-2">
+        <form onSubmit={add} className="flex flex-wrap gap-2">
           <input className="input" placeholder="Nom" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
           <input className="input" placeholder="URL" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
           <select className="input w-32" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as ShortcutCategory })}>
@@ -117,7 +117,7 @@ export function ShortcutsTile() {
           <button type="button" className="btn" onClick={() => setEditing(false)}>OK</button>
         </form>
       ) : (
-        <button className="btn self-start" onClick={() => setEditing(true)}>Modifier</button>
+        <button className="btn-ghost btn-sm self-start" onClick={() => setEditing(true)}>Modifier les raccourcis</button>
       )}
     </div>
   );

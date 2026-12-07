@@ -10,8 +10,8 @@ export const career: ModuleDefinition = {
   accent: "var(--color-sky)",
   tables: TABLES,
   tiles: [
-    { id: "career-stats", title: "Alternance", size: "s", component: StatsTile },
-    { id: "career-followups", title: "Relances", size: "tall", component: FollowupsTile },
+    { id: "career-stats", title: "Alternance", size: "wide", component: StatsTile },
+    { id: "career-followups", title: "Relances", size: "wide", component: FollowupsTile },
     { id: "career-offers", title: "Veille offres", size: "wide", component: OffersTile },
   ],
   page: CareerPage,
