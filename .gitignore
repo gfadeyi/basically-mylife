@@ -6,3 +6,4 @@ src-tauri/gen
 *.tsbuildinfo
 src-tauri/ci.conf.json
 supabase/.temp/
+cv-prompts/

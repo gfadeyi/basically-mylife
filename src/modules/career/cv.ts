@@ -4,7 +4,7 @@
 import { alive, patch, save, table } from "../../core/db";
 import { httpFetch, isDesktop } from "../../core/platform";
 import { supabase } from "../../core/supabase";
-import { apercu, cvComplet, type Entretien, type Kit, type PlanCv } from "./cv-canva/index.ts";
+import { apercu, cvComplet, planDepuisReponse, promptManuel, type Entretien, type Kit, type PlanCv } from "./cv-canva/index.ts";
 import { classifyOffer } from "./classify";
 import { createApplication, T } from "./data";
 import { offerId } from "./offerId";
@@ -92,22 +92,27 @@ const offerText = (o: Pick<JobOffer, "title" | "company" | "location" | "descrip
 export async function prepareCv(app: Application, offer: JobOffer, detected = true): Promise<PlanCv> {
   try {
     const plan = await invoke<PlanCv>("cv-adapt", { action: "plan", offre: offerText(offer), categorie: detected ? app.profile : undefined });
-    const a = plan.adaptation;
-    const fill: Partial<Application> = {};
-    if (!detected) fill.profile = a.categorie as ProfileId;
-    if (app.company === "À préciser" && a.entreprise) fill.company = a.entreprise;
-    if (offer.title.length < 8 || !offer.url) fill.position = a.poste || app.position;
-    await patch<Application>(T.apps, app.id, { ...fill, cv_plan: plan, cv_status: "apercu_pret" });
-    if (!detected) await patch<JobOffer>(T.offers, offer.id, { profile: a.categorie as ProfileId });
-    return plan;
+    return await savePlan(app, offer, detected, plan);
   } catch (e) {
     await patch<Application>(T.apps, app.id, { cv_status: "erreur" });
     throw e;
   }
 }
 
-/** Relance l'adaptation pour une candidature existante (bouton dans la fiche). */
-export async function prepareCvFor(app: Application): Promise<PlanCv> {
+/** Range le plan dans la candidature (même suite pour Gemini et pour une réponse collée). */
+async function savePlan(app: Application, offer: JobOffer, detected: boolean, plan: PlanCv): Promise<PlanCv> {
+  const a = plan.adaptation;
+  const fill: Partial<Application> = {};
+  if (!detected) fill.profile = a.categorie as ProfileId;
+  if (app.company === "À préciser" && a.entreprise) fill.company = a.entreprise;
+  if (offer.title.length < 8 || !offer.url) fill.position = a.poste || app.position;
+  await patch<Application>(T.apps, app.id, { ...fill, cv_plan: plan, cv_status: "apercu_pret" });
+  if (!detected && offer.id) await patch<JobOffer>(T.offers, offer.id, { profile: a.categorie as ProfileId });
+  return plan;
+}
+
+/** Offre liée à la candidature (ou notes à défaut) et si sa catégorie est déjà connue. */
+async function offerFor(app: Application): Promise<{ offer: JobOffer; detected: boolean }> {
   const offer = app.offerId ? await table<JobOffer>(T.offers).get(app.offerId) : undefined;
   const fallback: JobOffer = {
     id: "", sourceId: LINK_SOURCE, externalId: "", title: app.position, company: app.company, location: app.location,
@@ -115,8 +120,37 @@ export async function prepareCvFor(app: Application): Promise<PlanCv> {
   };
   const o = offer ?? fallback;
   if (!o.description?.trim()) throw new Error("Pas de description d'offre : ajoute-la via « Ajouter une offre par lien » ou dans les notes.");
-  return prepareCv(app, o, !!offer?.profile || !offer);
+  return { offer: o, detected: !!offer?.profile || !offer };
 }
+
+/** Relance l'adaptation pour une candidature existante (bouton dans la fiche). */
+export async function prepareCvFor(app: Application): Promise<PlanCv> {
+  const { offer, detected } = await offerFor(app);
+  return prepareCv(app, offer, detected);
+}
+
+/** Mode secours sans API : prompt à coller dans une IA du navigateur. */
+export async function cvPromptFor(app: Application): Promise<string> {
+  const { offer, detected } = await offerFor(app);
+  return promptManuel(offerText(offer), detected ? app.profile : undefined);
+}
+
+/** Mode secours : valide la réponse collée (mêmes contrôles que Gemini) et la range comme un plan normal. */
+export async function applyCvResponse(app: Application, reponse: string): Promise<PlanCv> {
+  const { offer, detected } = await offerFor(app);
+  return savePlan(app, offer, detected, planDepuisReponse(reponse, offerText(offer)));
+}
+
+/** .exe seulement : garde une copie du prompt en .md dans Documents\Basically myLife\cv-prompts. Renvoie le chemin. */
+export async function savePromptFile(app: Application, prompt: string): Promise<string | null> {
+  if (!isDesktop) return null;
+  const { invoke: tauriInvoke } = await import("@tauri-apps/api/core");
+  const nom = `${new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")} ${app.company} - ${app.position}`;
+  return tauriInvoke<string>("enregistrer_prompt", { nom, contenu: prompt });
+}
+
+/** Erreurs où le mode secours (IA du navigateur) prend le relais : quota ou surcharge de Gemini. */
+export const isGeminiUnavailable = (message: string) => /quota|trop de demandes|surcharg/i.test(message);
 
 export const cvPreview = (app: Application) => (app.cv_plan ? apercu(app.cv_plan as PlanCv) : null);
 
