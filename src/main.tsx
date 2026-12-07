@@ -3,10 +3,18 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { defineSchema } from "./core/db";
+import { isDesktop } from "./core/platform";
 import { modules } from "./modules/registry";
 import "./styles.css";
 
+declare const __BUILD_ID__: string; // posé par vite.config.ts (define)
+
 defineSchema(modules);
+
+// Version web installable (PWA) : le service worker met l'appli en cache. Jamais dans le .exe ni en dev.
+if (import.meta.env.PROD && !isDesktop && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => void navigator.serviceWorker.register(`./sw.js?v=${__BUILD_ID__}`));
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
