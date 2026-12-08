@@ -4,6 +4,7 @@ import { db } from "../core/db";
 import { PREFS_TABLE, setPrefs, type Prefs, type Theme } from "../core/prefs";
 import { pieger } from "../modules/productivity/focusEvent";
 import { modules } from "../modules/registry";
+import { OBLIGATOIRES_PROPRIO, type Role } from "../core/modulesActifs";
 
 // Accueil vu sur cet appareil : ne revient pas, même avant que la synchro ait rapatrié les réglages.
 const VU = "bml:accueil";
@@ -28,7 +29,7 @@ export function useAccueil(p: Pick<Prefs, "name" | "accueil">, syncPret: boolean
 }
 
 /** Premier lancement : prénom, thème et repères. Tout se change ensuite dans Réglages. */
-export function Accueil({ themeActuel }: { themeActuel: Theme }) {
+export function Accueil({ themeActuel, role }: { themeActuel: Theme; role: Role | null }) {
   const [name, setName] = useState("");
   const [theme, setTheme] = useState<Theme>(themeActuel);
   const [off, setOff] = useState<string[]>([]);
@@ -64,7 +65,7 @@ export function Accueil({ themeActuel }: { themeActuel: Theme }) {
         <fieldset className="flex flex-col gap-2">
           <legend className="label mb-1">Ce qui t'intéresse (modifiable dans Mon profil)</legend>
           <div className="flex flex-wrap gap-2">
-            {modules.map((m) => {
+            {modules.filter((m) => !(role === "owner" && OBLIGATOIRES_PROPRIO.includes(m.id))).map((m) => {
               const on = !off.includes(m.id);
               return (
                 <label key={m.id} className={`chip cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--accent)] ${on ? "chip-on" : ""}`}>

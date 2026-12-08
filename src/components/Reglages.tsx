@@ -6,7 +6,7 @@ import { ACCENTS, accentOf, setPrefs, usePrefs, type Theme } from "../core/prefs
 
 const THEMES: { id: Theme; label: string }[] = [{ id: "sombre", label: "Sombre" }, { id: "clair", label: "Clair" }, { id: "auto", label: "Comme le système" }];
 
-/** Page Réglages (#/reglages) : prénom, thème, animations, couleur de chaque module. Tout est synchronisé. */
+/** Page Réglages (#/reglages) : thème, animations, couleur de chaque module. Tout est synchronisé. */
 export function Reglages() {
   const p = usePrefs();
   return (

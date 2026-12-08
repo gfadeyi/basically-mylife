@@ -113,7 +113,7 @@ export default function App() {
   useEntretienDonnees();
   const prefs = usePrefs();
   useApplyPrefs(prefs);
-  const profil = useProfil(sync.session?.user.id);
+  const profil = useProfil(sync.session?.user.id, sync.ready);
   // modules désactivés : ni page, ni tuile, ni palette, ni service (leurs données restent, intactes)
   const actifs = useMemo(() => modulesActifs(modules, prefs.modulesOff, profil.role), [prefs.modulesOff, profil.role]);
   const allTiles = useMemo(() => tuilesDe(actifs), [actifs]);
@@ -193,6 +193,10 @@ export default function App() {
         <main className="flex-1"><Donnees /></main>
       ) : special === "nouveautes" ? (
         <main className="flex-1"><Nouveautes onSeen={seen} /></main>
+      ) : !current && modules.some((m) => m.id === head) ? (
+        <main className="flex-1">
+          <p className="card max-w-xl text-sm">Le module « {modules.find((m) => m.id === head)!.name} » est retiré de ton affichage. Ses données sont intactes : <a className="underline" href="#/profil">remets-le dans Mon profil</a>.</p>
+        </main>
       ) : special === "profil" ? (
         <main className="flex-1"><MonProfil profil={profil} session={sync.session} /></main>
       ) : special === "reglages" ? (
@@ -256,7 +260,7 @@ export default function App() {
       {syncOpen && <SyncPanel sync={sync} onClose={() => setSyncOpen(false)} />}
       {palette && <Palette commandes={COMMANDES} actions={actions} onClose={() => setPalette(false)} />}
       {aide && <AideRaccourcis onClose={() => setAide(false)} />}
-      {accueillir && <Accueil themeActuel={prefs.theme} />}
+      {accueillir && <Accueil themeActuel={prefs.theme} role={profil.role} />}
     </div>
   );
 }

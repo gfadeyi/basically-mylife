@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
-import { seConnecter, supabaseSimule } from "./supabase-simule";
+import { ID, json, seConnecter, supabaseSimule } from "./supabase-simule";
 
 const nav = (page: Page) => page.getByRole("navigation", { name: "Navigation principale" }).or(page.locator("header")).first();
 const module = (page: Page, nom: string) => page.locator(`a[href="#/${nom}"]`).filter({ visible: true });
@@ -35,10 +35,10 @@ test("modules au choix (sans compte) : retirés partout, gardés au rechargement
 });
 
 test("propriétaire : ses modules principaux restent actifs ; nom visible enregistré sur le serveur", async ({ page }) => {
-  let envoye: unknown = null;
+  let envoye: unknown = null, rien = true;
   await supabaseSimule(page, () => ({ status: 200, body: { ok: true } }), { display_name: "", role: "owner" });
   await page.route("**/rest/v1/profiles**", (r) => {
-    if (r.request().method() === "PATCH") { envoye = r.request().postDataJSON(); return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*" }, body: "" }); }
+    if (r.request().method() === "PATCH") { envoye = r.request().postDataJSON(); return r.fulfill(json(rien ? [] : [{ user_id: ID }])); }
     return r.fallback();
   });
   await seConnecter(page);
@@ -55,8 +55,17 @@ test("propriétaire : ses modules principaux restent actifs ; nom visible enregi
   const f = page.getByRole("form", { name: "Nom visible des autres" });
   await f.getByRole("textbox").fill("  Sam B.  ");
   await f.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.getByRole("status")).toHaveText("Nom enregistré.");
+  await expect(page.getByRole("region", { name: "Toi" }).getByRole("status")).toHaveText(/Enregistrement impossible/); // 0 ligne écrite : pas de faux succès
+  rien = false;
+  await f.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("region", { name: "Toi" }).getByRole("status")).toHaveText("Nom enregistré.");
   expect(envoye).toEqual({ display_name: "Sam B." });
+  // rôle gardé sur l'appareil : connu dès l'ouverture suivante
+  expect(await page.evaluate(() => localStorage.getItem("bml:role"))).toBe("owner");
+  // déconnexion : plus de rôle, modules de nouveau libres
+  await page.getByRole("button", { name: /Synchronisé|Synchronisation|Cloud/ }).first().click();
+  await page.getByRole("button", { name: "Déconnexion" }).click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("bml:role"))).toBeNull();
 });
 
 test.describe("premier lancement", () => {
@@ -73,4 +82,13 @@ test.describe("premier lancement", () => {
     await expect(module(page, "career")).toHaveCount(0);
     await expect(module(page, "sport").first()).toBeVisible();
   });
+});
+
+test("lien vers un module retiré : explication et lien vers Mon profil", async ({ page }) => {
+  await page.goto("#/profil");
+  await page.getByRole("region", { name: "Modules affichés" }).getByRole("checkbox", { name: "Sport" }).click();
+  await page.goto("#/sport/seance");
+  await expect(page.getByRole("main")).toContainText("Le module « Sport » est retiré de ton affichage");
+  await page.getByRole("link", { name: "remets-le dans Mon profil" }).click();
+  await expect(page.getByRole("region", { name: "Modules affichés" })).toBeVisible();
 });

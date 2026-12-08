@@ -21,6 +21,7 @@ export async function resumeDuJour(off: string[] | undefined, jour = todayKey())
 /** Envoie le résumé à l'heure choisie, une fois par jour et par appareil, tant que l'appli est ouverte. */
 export function useResumeQuotidien() {
   const { resume, modulesOff } = usePrefs();
+  const coupes = (modulesOff ?? []).join(","); // valeur stable : le tableau change à chaque lecture des réglages
   useEffect(() => {
     if (!resume) return;
     let enCours = false;
@@ -32,14 +33,14 @@ export function useResumeQuotidien() {
         // non autorisées (encore à la question, bloquées) : pas marqué envoyé, réessayé ensuite
         if ((await etatNotifications().catch(() => "unsupported")) !== "granted") return;
         localStorage.setItem(ENVOYE, jour); // marqué avant l'envoi : deux onglets ne l'envoient pas deux fois
-        const texte = await resumeDuJour(modulesOff, jour);
+        const texte = await resumeDuJour(coupes ? coupes.split(",") : [], jour);
         systemNotify("Ta journée", texte ?? "Rien de prévu aujourd'hui. Bonne journée !");
       } catch { /* sans stockage : pas de résumé plutôt qu'un résumé répété */ } finally { enCours = false; }
     };
     void verifier();
     const id = window.setInterval(verifier, 30_000);
     return () => window.clearInterval(id);
-  }, [resume, modulesOff]);
+  }, [resume, coupes]);
 }
 
 const ETATS: Record<EtatNotifications, string> = {
