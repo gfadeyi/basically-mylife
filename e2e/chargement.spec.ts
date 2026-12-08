@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 
-test("pages des modules chargées à la demande puis préchargées : utilisables hors ligne sans avoir été ouvertes", async ({ page, context }) => {
+// En développement, sans service worker : vérifie le préchargement lui-même. Le cache du service worker (build de
+// production) a été vérifié avec vite preview : voir la PR.
+test("pages des modules chargées à la demande puis préchargées : ouvrables hors ligne sans avoir été ouvertes", async ({ page, context }) => {
   const pages: string[] = [];
   let enVol = 0;
   page.on("request", (r) => { enVol++; const m = /\/(\w+Page)\.tsx/.exec(r.url()); if (m) pages.push(m[1]); });
@@ -52,4 +54,14 @@ test("fichier introuvable en ligne (après un déploiement) : écran d'erreur, p
   await page.route("**/src/modules/sport/SportPage.tsx*", (r) => r.fulfill({ status: 404, body: "" }));
   await page.goto("#/sport");
   await expect(page.getByRole("alert").filter({ hasText: "Cet écran a rencontré un problème" })).toBeVisible();
+});
+
+test("préchargement raté alors qu'on est en ligne (portail captif) : la page se charge quand même ensuite", async ({ page }) => {
+  await page.route("**/src/modules/sport/SportPage.tsx*", (r) => r.fulfill({ status: 503, body: "" }));
+  await page.goto("#/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.waitForTimeout(3500); // le préchargement (2 s) échoue
+  await page.unroute("**/src/modules/sport/SportPage.tsx*");
+  await page.evaluate(() => { location.hash = "#/sport"; });
+  await expect(page.getByRole("tablist", { name: "Sport" })).toBeVisible();
 });

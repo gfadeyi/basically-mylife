@@ -118,7 +118,7 @@ export default function App() {
   const sync = useSync();
   useEntretienDonnees();
   // pages des modules préchargées une fois l'appli affichée (cache hors ligne, déploiement pendant l'usage)
-  useEffect(() => { const t = window.setTimeout(prechargerTout, 2000); return () => window.clearTimeout(t); }, []);
+  useEffect(() => { const t = window.setTimeout(() => void prechargerTout(), 2000); return () => window.clearTimeout(t); }, []);
   const prefs = usePrefs();
   useApplyPrefs(prefs);
   const profil = useProfil(sync.session?.user.id, sync.ready);

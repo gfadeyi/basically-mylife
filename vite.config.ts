@@ -27,9 +27,10 @@ export default defineConfig({
         // bibliothèques à part : elles changent rarement, donc restent en cache d'un déploiement à l'autre
         codeSplitting: {
           groups: [
-            { name: "react", test: /node_modules[\/](react|react-dom|scheduler)[\/]/ },
-            { name: "supabase", test: /node_modules[\/](@supabase|iceberg-js|tslib)[\/]/ },
-            { name: "donnees", test: /node_modules[\/](dexie|dexie-react-hooks|zod)[\/]/ },
+            // [\\/] : séparateur de chemin Windows ou Unix
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: "supabase", test: /node_modules[\\/](@supabase|iceberg-js|tslib)[\\/]/ },
+            { name: "donnees", test: /node_modules[\\/](dexie|dexie-react-hooks|zod)[\\/]/ },
           ],
         },
       },
