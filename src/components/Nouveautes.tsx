@@ -3,6 +3,14 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-bureau", date: "2026-12-08", titre: "Appli PC : barre système et raccourci",
+    points: [
+      "L'appli PC a son icône dans la barre système ; fermer la fenêtre l'y range, « Quitter » la ferme.",
+      "Win + Alt + J, depuis n'importe quelle appli : ouvre la recherche.",
+      "Réglages : « Lancer avec Windows », discrètement dans la barre système.",
+    ],
+  },
+  {
     id: "2026-12-infos", date: "2026-12-08", titre: "Météo et prochains passages",
     points: [
       "Tuile Météo : ta ville, maintenant et sur 5 jours (Open-Meteo, sans compte).",
