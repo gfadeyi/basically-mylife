@@ -10,6 +10,9 @@
     "opener:default",
     "process:allow-restart",
     "updater:default",
+    "autostart:allow-enable",
+    "autostart:allow-disable",
+    "autostart:allow-is-enabled",
     {
       "identifier": "http:default",
       "allow": [

@@ -1,0 +1,64 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+// Simule l'appli PC : un faux pont Tauri (invoke + rappels) dans la page, avant le chargement de l'appli.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    const rappels = new Map<number, (x: unknown) => void>();
+    let n = 1, auto = false;
+    const ecoutes: { event: string; handler: number }[] = [];
+    w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
+    w.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+      transformCallback: (cb: (x: unknown) => void) => { const id = n++; rappels.set(id, cb); return id; },
+      unregisterCallback: (id: number) => rappels.delete(id),
+      invoke: async (cmd: string, args: Record<string, unknown>) => {
+        if (cmd === "plugin:event|listen") { ecoutes.push({ event: String(args.event), handler: Number(args.handler) }); return n++; }
+        if (cmd === "plugin:autostart|is_enabled") return auto;
+        if (cmd === "plugin:autostart|enable") { auto = true; return null; }
+        if (cmd === "plugin:autostart|disable") { auto = false; return null; }
+        return null; // mises à jour, etc. : rien
+      },
+    };
+    // ce que ferait Rust (raccourci global, menu de la barre système)
+    w.__emettre = (event: string) => { for (const e of ecoutes) if (e.event === event) rappels.get(e.handler)?.({ event, id: 1, payload: null }); };
+    w.__auto = () => auto;
+  });
+});
+
+test("raccourci global : l'événement « palette » ouvre la recherche", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /^Bonjour/ })).toBeVisible();
+  await expect.poll(async () => {
+    await page.evaluate(() => (window as unknown as { __emettre: (e: string) => void }).__emettre("palette"));
+    return page.getByRole("combobox").count();
+  }).toBeGreaterThan(0);
+  // deux émissions de suite : la recherche reste ouverte (pas de bascule)
+  await page.evaluate(() => (window as unknown as { __emettre: (e: string) => void }).__emettre("palette"));
+  await expect(page.getByRole("combobox")).toBeVisible();
+});
+
+test("réglages : lancer avec Windows", async ({ page }) => {
+  await page.goto("#/reglages");
+  const c = page.getByRole("checkbox", { name: /Lancer avec Windows/ });
+  await expect(c).toBeEnabled();
+  await expect(c).not.toBeChecked();
+  await c.click(); // case pilotée par la réponse du système : on clique puis on attend l'état
+  await expect(c).toBeChecked();
+  expect(await page.evaluate(() => (window as unknown as { __auto: () => boolean }).__auto())).toBe(true);
+  await c.click();
+  await expect(c).not.toBeChecked();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await page.waitForFunction(() => window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2);
+  const r = await new AxeBuilder({ page }).include('[aria-label="Appli PC"]').withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+});
+
+test("navigateur : pas de réglage PC", async ({ browser }) => {
+  const page = await browser.newPage(); // sans le faux pont
+  await page.goto("http://localhost:1420/#/reglages");
+  await expect(page.getByRole("heading", { name: "Profil et apparence" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Appli PC" })).toHaveCount(0);
+  await page.close();
+});
