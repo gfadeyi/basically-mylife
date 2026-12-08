@@ -44,7 +44,10 @@ export function verifierMaj(): Promise<void> {
     try {
       if (isDesktop) {
         const { check } = await import("@tauri-apps/plugin-updater");
-        update = await check();
+        const trouve = await check();
+        if (etat.statut === "installation") { void trouve?.close(); return; } // une installation a démarré entre-temps : elle a sa propre version
+        void update?.close();
+        update = trouve;
         changer(update
           ? { statut: "disponible", nouvelle: { version: update.version, notes: update.body ?? "" } }
           : { statut: "a-jour", nouvelle: undefined });
@@ -54,7 +57,7 @@ export function verifierMaj(): Promise<void> {
       }
     } catch (e) {
       // une mise à jour déjà trouvée reste proposée : seule la dernière vérification a échoué
-      changer({ statut: etat.nouvelle ? "disponible" : "erreur", erreurVerif: messageMaj(e) });
+      if (etat.statut !== "installation") changer({ statut: etat.nouvelle ? "disponible" : "erreur", erreurVerif: messageMaj(e) });
     } finally {
       changer({ verifieLe: Date.now() });
       enCours = null;
@@ -65,17 +68,22 @@ export function verifierMaj(): Promise<void> {
 /** .exe : télécharge, installe puis redémarre. Web : recharge la page (la nouvelle version vient du réseau). */
 export async function installerMaj() {
   if (!isDesktop) { window.location.reload(); return; }
-  if (!update || etat.statut === "installation") return;
+  const ancien = update;
+  if (!ancien || etat.statut === "installation") return;
   changer({ statut: "installation", progres: 0, erreur: undefined });
   let total = 0, fait = 0;
   try {
     // relit latest.json : la version trouvée plus tôt a pu être remplacée (et son installeur retiré) depuis
     const { check } = await import("@tauri-apps/plugin-updater");
     const frais = await check();
-    if (!frais) { update = null; changer({ statut: "a-jour", nouvelle: undefined, progres: null }); return; }
+    void ancien.close();
     update = frais;
-    changer({ nouvelle: { version: frais.version, notes: frais.body ?? "" } });
-    await update.downloadAndInstall((e) => {
+    if (!frais) { changer({ statut: "a-jour", nouvelle: undefined, progres: null }); return; }
+    if (frais.version !== ancien.version) { // une version plus récente est sortie : on la montre avant de l'installer
+      changer({ statut: "disponible", nouvelle: { version: frais.version, notes: frais.body ?? "" }, progres: null });
+      return;
+    }
+    await frais.downloadAndInstall((e) => {
       if (e.event === "Started") total = e.data.contentLength ?? 0;
       if (e.event === "Progress") {
         fait += e.data.chunkLength;

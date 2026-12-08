@@ -163,7 +163,7 @@ jobs:
             echo "::warning::Secrets IONOS absents : latest.json non publié, pas de mise à jour auto."; exit 0
           fi
           sudo apt-get install -y -qq lftp > /dev/null
-          CO="set sftp:auto-confirm yes; set net:max-retries 3; open -u \"$USER\",\"$PASS\" sftp://$HOST"
+          CO="set cmd:fail-exit yes; set sftp:auto-confirm yes; set net:max-retries 3; open -u \"$USER\",\"$PASS\" sftp://$HOST"
           EXE="basically-mylife_${VERSION}_x64-setup.exe"
           # 1) le nouvel installeur, 2) latest.json en dernier : l'appli ne voit jamais une version
           # dont le fichier n'est pas encore en ligne.
