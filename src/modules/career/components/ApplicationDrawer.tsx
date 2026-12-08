@@ -72,7 +72,7 @@ export function ApplicationDrawer({ app, open, onClose }: { app: Application | n
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" onClick={onClose}>
+    <div data-overlay className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm" onClick={onClose}>
       <aside onClick={(e) => e.stopPropagation()} aria-label={app ? `Candidature ${app.company}` : "Nouvelle candidature"}
         className="flex h-full w-full max-w-xl flex-col gap-5 overflow-y-auto border-l border-line bg-panel p-5 sm:p-6">
         <header className="flex items-start justify-between gap-4">

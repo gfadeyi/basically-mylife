@@ -95,8 +95,17 @@ test("palette Ctrl+K : aller à un onglet, ajouter une tâche ; raccourcis g et 
   await expect(pal).toBeHidden();
 
   await page.keyboard.press("g");
+  await page.keyboard.press("x");
+  await page.keyboard.press("s");
+  await expect(page).not.toHaveURL(/#\/sport$/); // « g » désarmé par une autre touche
+  await page.keyboard.press("g");
   await page.keyboard.press("s");
   await expect(page).toHaveURL(/#\/sport$/);
+  // une fenêtre ouverte bloque les raccourcis
+  await page.keyboard.press("?");
+  await page.keyboard.press("Control+K");
+  await expect(page.getByRole("dialog", { name: "Palette de commandes" })).toBeHidden();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Raccourcis clavier" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -117,8 +126,12 @@ test("accessibilité de la palette et de l'aide", async ({ page }) => {
   await page.goto("#/");
   await expect(page.getByText(/^Bonjour/)).toBeVisible(); // appli montée avant les raccourcis
   await page.keyboard.press("Control+K");
-  await page.getByRole("combobox").fill("sport");
+  await page.getByRole("combobox").fill("z");
+  await expect(page.getByText("Rien ne correspond.")).toBeVisible();
   let r = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+  await page.getByRole("combobox").fill("sport");
+  r = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
   await page.keyboard.press("Escape");
   await page.keyboard.press("?");

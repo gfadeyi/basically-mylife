@@ -6,7 +6,7 @@ import { useSync } from "./components/useSync";
 import { Reglages } from "./components/Reglages";
 import { accentOf, appliquerTheme, arrange, deplacer, setPrefs, usePrefs, type Prefs } from "./core/prefs";
 import type { ModuleDefinition, TileDefinition, TileSize } from "./core/module";
-import { ALLER, dansUnChamp, filtrer, type Commande } from "./core/commands";
+import { ALLER, dansUnChamp, fenetreOuverte, filtrer, type Commande } from "./core/commands";
 import { AideRaccourcis, Palette } from "./components/Palette";
 import { Nouveautes, nonVues } from "./components/Nouveautes";
 
@@ -27,12 +27,18 @@ function useRaccourcis(open: { palette: () => void; aide: () => void }) {
   useEffect(() => {
     let g = 0;
     const on = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); open.palette(); return; }
-      if (e.ctrlKey || e.metaKey || e.altKey || dansUnChamp(e.target) || document.querySelector('[aria-modal="true"]')) return;
+      const ctrlK = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k";
+      // Ctrl+K referme aussi la palette (elle gère sa propre touche) ; ailleurs, une fenêtre ouverte bloque tout
+      if (ctrlK && document.querySelector('[aria-label="Palette de commandes"]')) return;
+      if (fenetreOuverte()) return;
+      if (ctrlK) { e.preventDefault(); open.palette(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey || dansUnChamp(e.target)) return;
+      const armed = Date.now() - g < 1200;
+      g = 0; // n'importe quelle autre touche désarme « g »
       if (e.key === "/") { e.preventDefault(); open.palette(); }
       else if (e.key === "?") { e.preventDefault(); open.aide(); }
       else if (e.key === "g") g = Date.now();
-      else if (Date.now() - g < 1200 && ALLER[e.key]) { e.preventDefault(); g = 0; window.location.hash = ALLER[e.key].href.slice(1); }
+      else if (armed && ALLER[e.key]) { e.preventDefault(); window.location.hash = ALLER[e.key].href.slice(1); }
     };
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);

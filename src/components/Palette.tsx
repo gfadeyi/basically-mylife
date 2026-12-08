@@ -5,6 +5,7 @@ import { ALLER, filtrer, type Commande } from "../core/commands";
 export function Palette({ commandes, actions, onClose }: { commandes: Commande[]; actions: (q: string) => Commande[]; onClose: () => void }) {
   const [q, setQ] = useState("");
   const [i, setI] = useState(0);
+  const [err, setErr] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const list = useMemo(() => [...filtrer(commandes, q), ...actions(q)].slice(0, 50), [q, commandes, actions]);
   const active = Math.min(i, Math.max(0, list.length - 1));
@@ -18,9 +19,13 @@ export function Palette({ commandes, actions, onClose }: { commandes: Commande[]
 
   async function lancer(c?: Commande) {
     if (!c) return;
-    onClose();
-    if (c.href) window.location.hash = c.href.replace(/^#/, "");
-    await c.run?.();
+    try {
+      if (c.href) window.location.hash = c.href.replace(/^#/, "");
+      await c.run?.();
+      onClose(); // fermée seulement si l'action a réussi : le texte tapé n'est pas perdu
+    } catch {
+      setErr("L'action n'a pas pu être faite. Réessaie.");
+    }
   }
 
   return (
@@ -34,7 +39,7 @@ export function Palette({ commandes, actions, onClose }: { commandes: Commande[]
             if (e.key === "ArrowDown") { e.preventDefault(); setI((active + 1) % Math.max(1, list.length)); }
             else if (e.key === "ArrowUp") { e.preventDefault(); setI((active - 1 + list.length) % Math.max(1, list.length)); }
             else if (e.key === "Enter") { e.preventDefault(); void lancer(list[active]); }
-            else if (e.key === "Escape") { e.preventDefault(); onClose(); }
+            else if (e.key === "Escape" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k")) { e.preventDefault(); e.stopPropagation(); onClose(); }
             else if (e.key === "Tab") e.preventDefault(); // le focus reste dans la palette
           }} />
         <ul id="cmd-list" role="listbox" aria-label="Résultats" className="max-h-[50vh] overflow-y-auto p-1.5">
@@ -45,8 +50,9 @@ export function Palette({ commandes, actions, onClose }: { commandes: Commande[]
               <span className="shrink-0 text-xs text-muted">{c.group}</span>
             </li>
           ))}
-          {list.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted">Rien ne correspond.</li>}
         </ul>
+        {list.length === 0 && <p className="px-3 pb-6 pt-4 text-center text-sm text-muted">Rien ne correspond.</p>}
+        {err && <p role="alert" className="px-4 pb-2 text-sm text-coral">{err}</p>}
         <p className="border-t border-line px-4 py-2 text-xs text-muted">↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer · <kbd>?</kbd> tous les raccourcis</p>
       </div>
     </div>
@@ -66,7 +72,10 @@ export function AideRaccourcis({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     btn.current?.focus();
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "Tab") { e.preventDefault(); btn.current?.focus(); } // seul élément focalisable : le focus reste dans l'aide
+    };
     window.addEventListener("keydown", esc);
     return () => { window.removeEventListener("keydown", esc); before?.focus?.(); };
   }, [onClose]);

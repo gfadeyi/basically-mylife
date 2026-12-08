@@ -26,11 +26,12 @@ export const NOUVEAUTES: { id: string; date: string; titre: string; points: stri
 
 export const DERNIERE = NOUVEAUTES[0].id;
 const KEY = "bml:nouveautes-vues";
-export const nonVues = () => localStorage.getItem(KEY) !== DERNIERE;
+// stockage bloqué (navigation privée stricte) : on considère tout vu plutôt que de planter
+export const nonVues = () => { try { return localStorage.getItem(KEY) !== DERNIERE; } catch { return false; } };
 
 /** Page Nouveautés (#/nouveautes). L'ouvrir marque tout comme vu sur cet appareil. */
 export function Nouveautes({ onSeen }: { onSeen: () => void }) {
-  useEffect(() => { localStorage.setItem(KEY, DERNIERE); onSeen(); }, [onSeen]);
+  useEffect(() => { try { localStorage.setItem(KEY, DERNIERE); } catch { /* rien à retenir */ } onSeen(); }, [onSeen]);
   return (
     <section className="card mx-auto w-full max-w-2xl gap-6" aria-label="Nouveautés">
       <h2 className="text-xl font-semibold">Nouveautés</h2>

@@ -28,6 +28,10 @@ export const ALLER: Record<string, { href: string; label: string }> = {
   n: { href: "#/nouveautes", label: "Nouveautés" },
 };
 
+/** Une fenêtre, un tiroir ou la séance en cours est ouvert : les raccourcis ne doivent ni naviguer ni ouvrir la palette dessous. */
+export const fenetreOuverte = () =>
+  !!document.querySelector('[aria-modal="true"], dialog[open], [role="dialog"], [data-overlay]');
+
 /** Vrai si la touche est tapée dans un champ : les raccourcis à une lettre ne doivent pas s'y déclencher. */
 export const dansUnChamp = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));

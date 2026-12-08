@@ -94,7 +94,7 @@ function Live({ log, onFinished }: { log: Log; onFinished: (l: R<Log>) => void }
   const doneN = log.exercises.reduce((n, e) => n + e.sets.filter((s) => s.done && !s.warmup).length, 0);
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-ink" role="region" aria-label="Séance en cours">
+    <div data-overlay className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-ink" role="region" aria-label="Séance en cours">
       <header className="sticky top-0 z-10 border-b border-line bg-ink/95 px-4 py-3 backdrop-blur sm:px-6">
         <div className="mx-auto flex max-w-3xl flex-col gap-2">
           <div className="flex items-center gap-3">
