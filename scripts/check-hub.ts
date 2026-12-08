@@ -57,6 +57,10 @@ console.log("check-hub : OK");
   assert.ok(resumeDu("08:00", null, "2026-12-08", at(9, 0)));
   assert.ok(!resumeDu("08:00", "2026-12-08", "2026-12-08", at(9, 0))); // déjà envoyé aujourd'hui
   assert.ok(!resumeDu("", null, "2026-12-08", at(9, 0))); // désactivé
+  assert.ok(!resumeDu("08:00", null, "2026-12-08", at(14, 0), at(14, 0).getTime())); // activé après l'heure : pas aujourd'hui
+  assert.ok(!resumeDu("18:00", null, "2026-12-08", at(17, 59), at(14, 1).getTime()));
+  assert.ok(resumeDu("18:00", null, "2026-12-08", at(18, 0), at(14, 1).getTime())); // réglé sur 18 h : envoyé à 18 h
+  assert.ok(resumeDu("08:00", null, "2026-12-09", new Date(2026, 11, 9, 8, 0), at(14, 0).getTime())); // lendemain : normal
   assert.equal(composerResume([null, "a", " ", "b"]), "a\nb"); assert.equal(composerResume([null]), null);
   assert.equal(pluriel(1, "tâche"), "1 tâche"); assert.equal(pluriel(2, "tâche"), "2 tâches");
   const J = "2026-12-08"; // un mardi

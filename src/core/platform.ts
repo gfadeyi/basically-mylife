@@ -32,7 +32,7 @@ export type EtatNotifications = "granted" | "denied" | "default" | "unsupported"
 export async function etatNotifications(): Promise<EtatNotifications> {
   if (isDesktop) {
     const n = await import("@tauri-apps/plugin-notification");
-    return (await n.isPermissionGranted()) ? "granted" : "default";
+    return (await n.isPermissionGranted()) ? "granted" : "denied"; // refusé dans Windows : à réactiver dans ses réglages
   }
   return "Notification" in window ? Notification.permission : "unsupported";
 }

@@ -6,7 +6,10 @@ import { composerResume, resumeDu } from "../core/resume";
 
 // Jour du dernier résumé envoyé, propre à cet appareil (chaque appareil autorisé reçoit le sien).
 const ENVOYE = "bml:resume-envoye";
-const lireEnvoye = () => { try { return localStorage.getItem(ENVOYE); } catch { return null; } };
+// Moment du dernier réglage sur cet appareil (activation ou heure changée).
+const DEPUIS = "bml:resume-depuis";
+const lire = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
+const regle = () => { try { localStorage.setItem(DEPUIS, String(Date.now())); } catch { /* rien */ } };
 
 /** Texte du résumé du jour, assemblé à partir des modules ; null si rien à signaler. */
 export async function resumeDuJour(jour = todayKey()): Promise<string | null> {
@@ -22,9 +25,11 @@ export function useResumeQuotidien() {
     let enCours = false;
     const verifier = async () => {
       const now = new Date(), jour = todayKey(now);
-      if (enCours || !resumeDu(resume, lireEnvoye(), jour, now)) return;
+      if (enCours || !resumeDu(resume, lire(ENVOYE), jour, now, Number(lire(DEPUIS)) || null)) return;
       enCours = true;
       try {
+        // non autorisées (encore à la question, bloquées) : pas marqué envoyé, réessayé ensuite
+        if ((await etatNotifications().catch(() => "unsupported")) !== "granted") return;
         localStorage.setItem(ENVOYE, jour); // marqué avant l'envoi : deux onglets ne l'envoient pas deux fois
         const texte = await resumeDuJour(jour);
         systemNotify("Ta journée", texte ?? "Rien de prévu aujourd'hui. Bonne journée !");
@@ -70,13 +75,14 @@ export function ReglagesNotifications() {
           <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={!!p.resume}
             onChange={(e) => {
               const on = e.target.checked; // lu tout de suite : setPrefs relit plus tard, quand React a déjà remis la case contrôlée
+              if (on) regle();
               void setPrefs(() => ({ resume: on ? "08:00" : "" }));
               if (on && etat === "default") void autoriser();
             }} />
           Résumé du jour à
         </label>
         <input type="time" className="input w-auto py-1" aria-label="Heure du résumé du jour" value={p.resume || "08:00"} disabled={!p.resume}
-          onChange={(e) => { const v = e.target.value; if (/^\d{2}:\d{2}$/.test(v)) void setPrefs(() => ({ resume: v })); }} />
+          onChange={(e) => { const v = e.target.value; if (/^\d{2}:\d{2}$/.test(v)) { regle(); void setPrefs(() => ({ resume: v })); } }} />
       </div>
       <p className="text-xs text-muted">Tâches et habitudes du jour, échéances d'aujourd'hui et de demain. Envoyé une fois par jour, quand l'appli est ouverte (ou dans la barre système sur PC).</p>
       {apercu && <pre className="whitespace-pre-wrap rounded-lg bg-panel-2/60 p-3 font-sans text-sm" aria-label="Aperçu du résumé">{apercu}</pre>}

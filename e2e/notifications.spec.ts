@@ -22,7 +22,9 @@ async function ajouterTache(page: Page, texte: string) {
   await expect(page.getByText(texte)).toBeVisible();
 }
 
-test("résumé du jour : envoyé à l'heure choisie, une seule fois par jour", async ({ page }) => {
+test("résumé du jour : pas tout de suite si l'heure est passée, puis à l'heure choisie, une seule fois", async ({ page }) => {
+  const dix = new Date(); dix.setHours(10, 0, 0, 0);
+  await page.clock.install({ time: dix }); // même chemin quelle que soit l'heure du test
   await simuler(page, "granted");
   await ajouterTache(page, "Préparer l'oral");
   await page.goto("#/reglages");
@@ -32,12 +34,36 @@ test("résumé du jour : envoyé à l'heure choisie, une seule fois par jour", a
   await c.click(); // case pilotée par les réglages enregistrés : on clique puis on attend
   await expect(c).toBeChecked();
   await expect(r.getByLabel("Heure du résumé du jour")).toHaveValue("08:00");
-  await r.getByLabel("Heure du résumé du jour").fill("00:00"); // déjà passée : envoyé tout de suite
+  await page.clock.fastForward("01:00");
+  expect(await notifs(page)).toEqual([]); // activé à 10 h pour 8 h : rien aujourd'hui
+  await r.getByLabel("Heure du résumé du jour").fill("10:05");
+  await page.clock.fastForward("02:00");
+  expect(await notifs(page)).toEqual([]); // 10:03 : pas encore
+  await page.clock.fastForward("03:00");
   await expect.poll(() => notifs(page)).toEqual([{ title: "Ta journée", body: "Productivité : 1 tâche aujourd'hui" }]);
+  await page.clock.fastForward("02:00");
+  expect(await notifs(page)).toHaveLength(1); // une seule fois
   await page.reload();
   await expect(page.getByRole("region", { name: "Notifications" })).toBeVisible();
-  await page.waitForTimeout(1500);
+  await page.clock.fastForward("01:00");
   expect(await notifs(page)).toEqual([]); // nouvelle page, même jour : rien de plus
+});
+
+test("résumé non autorisé : pas marqué envoyé, part dès l'autorisation", async ({ page }) => {
+  const dix = new Date(); dix.setHours(10, 0, 0, 0);
+  await page.clock.install({ time: dix });
+  await simuler(page, "denied");
+  await page.goto("#/reglages");
+  const r = page.getByRole("region", { name: "Notifications" });
+  await r.getByLabel("Heure du résumé du jour").waitFor();
+  await r.getByRole("checkbox", { name: /Résumé du jour à/ }).click();
+  await r.getByLabel("Heure du résumé du jour").fill("10:01");
+  await page.clock.fastForward("02:00");
+  expect(await notifs(page)).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("bml:resume-envoye"))).toBeNull();
+  await page.evaluate(() => { (window as unknown as { Notification: { permission: string } }).Notification.permission = "granted"; });
+  await page.clock.fastForward("01:00");
+  await expect.poll(() => notifs(page)).toHaveLength(1);
 });
 
 test("résumé : aperçu à la demande, et rien de prévu", async ({ page }) => {
