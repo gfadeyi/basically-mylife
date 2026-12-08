@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { addDays, interviewSoon, isDue, markFollowedUp, statusChange, today } from "../src/modules/career/automation.ts";
 import { cvMatch, pertinence } from "../src/modules/career/match.ts";
+import { EXEMPLE } from "../src/modules/career/cv-canva/exemple.ts";
 import { COLUMNS, STATUSES, type Application } from "../src/modules/career/types.ts";
 
 const app = (p: Partial<Application>) => ({ company: "X", position: "Support", profile: "dev", status: "a_postuler", events: [], createdAt: "", ...p }) as Application;
@@ -36,10 +37,14 @@ for (const s of STATUSES) assert.equal(COLUMNS.filter((c) => c.statuses.includes
 
 // pertinence : moyenne veille / CV, bornée à 0-100 ; sans compétence repérée, la note de la veille seule
 const offre = { score: 80, title: "Technicien support", description: "Windows, Active Directory, GLPI" };
-const cv = cvMatch(offre).score!;
-assert.equal(pertinence(offre), Math.round((80 + cv) / 2));
-assert.equal(pertinence({ score: 45, title: "Poste", description: "" }), 45);
-for (const s of [0, 100]) { const p = pertinence({ ...offre, score: s }); assert.ok(p >= 0 && p <= 100); }
+const cv = cvMatch(offre, EXEMPLE).score!;
+assert.ok(cvMatch(offre, EXEMPLE).covered.includes("Active Directory"));
+assert.equal(pertinence(offre, EXEMPLE), Math.round((80 + cv) / 2));
+assert.equal(pertinence({ score: 45, title: "Poste", description: "" }, EXEMPLE), 45);
+for (const s of [0, 100]) { const p = pertinence({ ...offre, score: s }, EXEMPLE); assert.ok(p >= 0 && p <= 100); }
+// sans CV modèle : pas de score CV, la note de la veille seule
+assert.equal(cvMatch(offre, null).score, null);
+assert.equal(pertinence(offre, null), 80);
 
 console.log("check-carriere : OK");
 

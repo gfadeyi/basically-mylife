@@ -12,6 +12,7 @@ import { StatsPanel } from "./StatsPanel";
 import { ReseauPanel } from "./ReseauPanel";
 import { EcolesPanel } from "./EcolesPanel";
 import { ModelesPanel } from "./ModelesPanel";
+import { MonCvPanel } from "./MonCvPanel";
 import { EntretiensPanel } from "./EntretiensPanel";
 import { ParcoursPanel } from "./ParcoursPanel";
 
@@ -28,6 +29,7 @@ export const TABS = [
   { id: "stats", label: "Statistiques", C: StatsPanel },
   { id: "reseau", label: "Contacts et entreprises", C: ReseauPanel },
   { id: "ecoles", label: "Écoles", C: EcolesPanel },
+  { id: "moncv", label: "Mon CV", C: MonCvPanel },
   { id: "modeles", label: "Modèles", C: ModelesPanel },
   { id: "entretiens", label: "Entretiens", C: EntretiensPanel },
   { id: "parcours", label: "Parcours", C: ParcoursPanel },

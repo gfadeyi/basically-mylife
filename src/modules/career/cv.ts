@@ -4,9 +4,9 @@
 import { alive, patch, save, table, getVivant } from "../../core/db";
 import { httpFetch, isDesktop } from "../../core/platform";
 import { supabase } from "../../core/supabase";
-import { apercu, cvComplet, planDepuisReponse, promptManuel, type Entretien, type Kit, type PlanCv } from "./cv-canva/index.ts";
+import { apercu, cvComplet, planCompatible, planDepuisReponse, promptManuel, type Entretien, type Kit, type ModeleCv, type PlanCv } from "./cv-canva/index.ts";
 import { classifyOffer } from "./classify";
-import { createApplication, T } from "./data";
+import { createApplication, lireModeleCv, T } from "./data";
 import { offerId } from "./offerId";
 import type { ProfileId } from "./profiles";
 import type { Application, JobOffer } from "./types";
@@ -31,6 +31,13 @@ async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> 
     throw new Error(detail ?? error.message);
   }
   return data as T;
+}
+
+/** CV modèle du compte : indispensable pour toute demande à l'IA (aucun CV n'est écrit en dur). */
+async function modeleRequis(): Promise<ModeleCv> {
+  const m = await lireModeleCv();
+  if (!m) throw new Error("Renseigne d'abord ton CV modèle : Carrière → Mon CV.");
+  return m;
 }
 
 /** Lit l'offre derrière un lien : en local dans le .exe (pas de CORS), via la fonction « offre-lien » sur le web. */
@@ -90,8 +97,9 @@ const offerText = (o: Pick<JobOffer, "title" | "company" | "location" | "descrip
  * Si le profil n'avait pas été détecté, l'IA le choisit et complète entreprise / poste.
  */
 export async function prepareCv(app: Application, offer: JobOffer, detected = true): Promise<PlanCv> {
+  const modele = await modeleRequis(); // prérequis manquant : pas un échec de génération
   try {
-    const plan = await invoke<PlanCv>("cv-adapt", { action: "plan", offre: offerText(offer), categorie: detected ? app.profile : undefined });
+    const plan = await invoke<PlanCv>("cv-adapt", { action: "plan", offre: offerText(offer), categorie: detected ? app.profile : undefined, modele });
     return await savePlan(app, offer, detected, plan);
   } catch (e) {
     await patch<Application>(T.apps, app.id, { cv_status: "erreur" });
@@ -132,13 +140,13 @@ export async function prepareCvFor(app: Application): Promise<PlanCv> {
 /** Mode secours sans API : prompt à coller dans une IA du navigateur. */
 export async function cvPromptFor(app: Application): Promise<string> {
   const { offer, detected } = await offerFor(app);
-  return promptManuel(offerText(offer), detected ? app.profile : undefined);
+  return promptManuel(offerText(offer), await modeleRequis(), detected ? app.profile : undefined);
 }
 
 /** Mode secours : valide la réponse collée (mêmes contrôles que Gemini) et la range comme un plan normal. */
 export async function applyCvResponse(app: Application, reponse: string): Promise<PlanCv> {
   const { offer, detected } = await offerFor(app);
-  return savePlan(app, offer, detected, planDepuisReponse(reponse, offerText(offer)));
+  return savePlan(app, offer, detected, planDepuisReponse(reponse, offerText(offer), await modeleRequis()));
 }
 
 /** .exe seulement : garde une copie du prompt en .md dans Documents\Basically myLife\cv-prompts. Renvoie le chemin. */
@@ -155,7 +163,8 @@ export const isGeminiUnavailable = (message: string) => /quota|trop de demandes|
 export const cvPreview = (app: Application) => (app.cv_plan ? apercu(app.cv_plan as PlanCv) : null);
 
 /** Tout le CV adapté (sections du modèle + suggestions marquées), prêt à coller dans une copie du CV modèle Canva. */
-export const cvText = (app: Application) => (app.cv_plan ? cvComplet(app.cv_plan as PlanCv) : null);
+export const cvText = (app: Application, m: ModeleCv | null | undefined) =>
+  app.cv_plan && m && planCompatible(app.cv_plan as PlanCv, m) ? cvComplet(app.cv_plan as PlanCv, m) : null;
 
 /** Offre trouvée par la veille -> candidature (sans rien générer : le CV est proposé ensuite). */
 export async function applicationForOffer(o: JobOffer): Promise<Application> {
@@ -215,7 +224,7 @@ export async function prepareKit(app: Application): Promise<Kit> {
   const spontaneous = app.kind === "spontanee";
   const kit = await invoke<Kit>("cv-adapt", {
     action: "kit", page, mode: spontaneous ? "spontanee" : "offre", url: app.url,
-    categorie: spontaneous && !offer?.profile ? undefined : app.profile,
+    categorie: spontaneous && !offer?.profile ? undefined : app.profile, modele: await modeleRequis(),
   });
   const fill: Partial<Application> = { kit };
   if (kit.entreprise && (app.company === "À préciser" || spontaneous)) fill.company = kit.entreprise;
@@ -237,7 +246,7 @@ export async function prepareInterview(app: Application): Promise<Entretien> {
   const offer = app.offerId ? await getVivant<JobOffer>(T.offers, app.offerId) : undefined;
   const page = offer ? offerText(offer) : [app.position, app.company, app.notes].filter(Boolean).join("\n");
   if (page.length < 40) throw new Error("Pas assez d'infos sur l'offre pour préparer l'entretien.");
-  const entretien = await invoke<Entretien>("cv-adapt", { action: "entretien", page, categorie: app.profile });
+  const entretien = await invoke<Entretien>("cv-adapt", { action: "entretien", page, categorie: app.profile, modele: await modeleRequis() });
   await patch<Application>(T.apps, app.id, { entretien });
   return entretien;
 }

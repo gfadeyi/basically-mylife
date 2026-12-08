@@ -1,6 +1,5 @@
-// Profils / angles de candidature. Source de vérité partagée avec le module CV Canva (cv-canva/).
-// Le contenu du CV (titre, accroche, 7 lignes de compétences) vient de cv-canva/ (aucune copie ici).
-import { PROFILS, type Categorie, type Profil as CvProfile } from "./cv-canva/index.ts";
+// Profils / angles de candidature. Le contenu du CV de chaque angle est dans le CV modèle du compte (Mon CV).
+import type { Categorie } from "./cv-canva/index.ts";
 
 export type ProfileId = Categorie;
 
@@ -10,13 +9,11 @@ export interface Profile {
   short: string;
   color: string;         // couleur du badge (variables du thème)
   keywords: string[];    // mots-clés (sans accents, minuscules) pour classer une offre
-  cv: CvProfile;         // titre, accroche et compétences du CV pour cet angle
 }
 
 export const PROFILES: Record<ProfileId, Profile> = {
   dev: {
     id: "dev",
-    cv: PROFILS.dev,
     label: "Développement web / full-stack",
     short: "Dev",
     color: "var(--color-sky)",
@@ -26,7 +23,6 @@ export const PROFILES: Record<ProfileId, Profile> = {
   },
   reseau_support: {
     id: "reseau_support",
-    cv: PROFILS.reseau_support,
     label: "Réseau & système / support IT",
     short: "Réseau/Support",
     color: "var(--color-lime)",
@@ -37,7 +33,6 @@ export const PROFILES: Record<ProfileId, Profile> = {
   },
   technico_commercial: {
     id: "technico_commercial",
-    cv: PROFILS.technico_commercial,
     label: "Technico-commercial / vente IT",
     short: "Techno-co",
     color: "var(--color-coral)",

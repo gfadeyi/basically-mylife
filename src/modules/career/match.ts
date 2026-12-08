@@ -1,6 +1,6 @@
 // Correspondance CV <-> offre, calculée en local (sans IA) : part des compétences demandées par l'offre
-// qui figurent réellement dans ton CV (master.ts + FACTS). Sert à trier les offres et à voir ce qui manque.
-import { FACTS, MASTER } from "./cv-canva/index.ts";
+// qui figurent réellement dans ton CV modèle (Mon CV). Sert à trier les offres et à voir ce qui manque.
+import { faits, type ModeleCv } from "./cv-canva/modele.ts";
 import { normalize } from "./classify.ts";
 
 /** Compétence affichée -> variantes cherchées (sans accents, minuscules). */
@@ -47,12 +47,20 @@ const SKILLS: Record<string, string[]> = {
   "Permis B": ["permis b", "vehicule"],
 };
 
-const CV = ` ${normalize([MASTER.titre, MASTER.accroche, ...MASTER.competences, FACTS].join(" ")).replace(/\s+/g, " ")} `;
+const textes = new WeakMap<ModeleCv, string>(); // un texte par modèle, pas un par offre
+const texteCv = (m: ModeleCv) => {
+  let t = textes.get(m);
+  if (t === undefined) textes.set(m, (t = ` ${normalize([m.titre, m.accroche, ...m.competences, faits(m)].join(" ")).replace(/\s+/g, " ")} `));
+  return t;
+};
 const has = (text: string, variants: string[]) => variants.some((v) => text.includes(v));
 
 export interface CvMatch { score: number | null; covered: string[]; missing: string[] }
 
-export function cvMatch(o: { title?: string; description?: string }): CvMatch {
+/** Sans CV modèle : pas de score (null). */
+export function cvMatch(o: { title?: string; description?: string }, m: ModeleCv | null): CvMatch {
+  if (!m) return { score: null, covered: [], missing: [] };
+  const CV = texteCv(m);
   const text = ` ${normalize(`${o.title ?? ""} ${o.description ?? ""}`).replace(/[,.;:()\n]/g, " ").replace(/\s+/g, " ")} `;
   const covered: string[] = [], missing: string[] = [];
   for (const [label, variants] of Object.entries(SKILLS)) {
@@ -64,7 +72,7 @@ export function cvMatch(o: { title?: string; description?: string }): CvMatch {
 }
 
 /** Pertinence 0-100 d'une offre : moitié classement de la veille (profil, IDF, alternance), moitié correspondance avec le CV. */
-export function pertinence(o: { score: number; title?: string; description?: string }): number {
-  const cv = cvMatch(o).score;
+export function pertinence(o: { score: number; title?: string; description?: string }, m: ModeleCv | null): number {
+  const cv = cvMatch(o, m).score;
   return cv === null ? o.score : Math.round((o.score + cv) / 2);
 }

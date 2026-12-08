@@ -1,8 +1,8 @@
 import { useState } from "react";
 import type { Application } from "../types";
 import { applyCvResponse, cvPreview, cvPromptFor, cvText, isGeminiUnavailable, prepareCvFor, savePromptFile } from "../cv";
-import { MASTER_DESIGN_ID } from "../cv-canva/index.ts";
 import { PROFILES } from "../profiles";
+import { useModeleCv } from "../data";
 import { isDesktop } from "../../../core/platform";
 import { ExtLink } from "./ui";
 
@@ -13,8 +13,9 @@ export function CvPanel({ app }: { app: Application }) {
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const modele = useModeleCv();
   const preview = cvPreview(app);
-  const text = cvText(app);
+  const text = cvText(app, modele);
 
   const plan = async () => {
     setBusy(true); setError(null);
@@ -33,14 +34,14 @@ export function CvPanel({ app }: { app: Application }) {
     <section className="panel" aria-label="CV adapté">
       <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="text-base font-semibold">CV adapté</h3>
-        <span className="text-xs text-muted">angle {PROFILES[app.profile].cv.libelle}</span>
+        <span className="text-xs text-muted">angle {PROFILES[app.profile].label}</span>
       </header>
       {app.cv_status === "cree" && app.cv_url && <ExtLink href={app.cv_url} className="btn">Ouvrir le CV adapté sur Canva ↗</ExtLink>}
       {preview && text ? (
         <>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-accent" onClick={copy}>{copied ? "Copié ✓" : "Copier tout le CV"}</button>
-            <ExtLink href={`https://www.canva.com/design/${MASTER_DESIGN_ID}/edit`} className="btn">Ouvrir le CV modèle ↗</ExtLink>
+            {modele?.designId && <ExtLink href={`https://www.canva.com/design/${modele.designId}/edit`} className="btn">Ouvrir le CV modèle ↗</ExtLink>}
             <button type="button" className="btn-ghost" disabled={busy} onClick={plan}>{busy ? "Adaptation…" : "Refaire l'aperçu"}</button>
           </div>
           <p className="text-muted">Dans Canva : Fichier → Faire une copie, puis colle dans la copie. Garde les lignes « [+ À ajouter si vrai] » seulement si c'est vrai.</p>
@@ -55,8 +56,10 @@ export function CvPanel({ app }: { app: Application }) {
           {busy ? "Adaptation du CV… (≈ 30 s)" : app.kind === "spontanee" ? "Adapter mon CV à cette entreprise" : "Générer mon CV adapté à cette offre"}
         </button>
       )}
+      {!!app.cv_plan && !!modele && !text && <p className="text-sm text-muted" role="note">Cet aperçu a été fait avec une autre version de ton CV modèle : refais-le pour obtenir le texte à copier.</p>}
+      {modele === null && <p className="text-sm text-muted">Pas encore de CV modèle : <a className="underline" href="#/career/moncv">renseigne-le dans Mon CV</a> (ou importe ton fichier).</p>}
       {error && <p className="text-coral" role="alert">{error}</p>}
-      {(!text || unavailable) && <ManualMode key={String(unavailable)} app={app} open={unavailable} onDone={() => setError(null)} />}
+      {modele !== undefined && (!text || unavailable) && <ManualMode key={String(unavailable)} app={app} open={unavailable} onDone={() => setError(null)} />}
     </section>
   );
 }

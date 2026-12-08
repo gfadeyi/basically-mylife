@@ -14,6 +14,7 @@ import { ADAPTERS } from "../../../src/modules/career/veille/adapters.ts";
 import { classifyOffer } from "../../../src/modules/career/classify.ts";
 import { offerId } from "../../../src/modules/career/offerId.ts";
 import { cvMatch } from "../../../src/modules/career/match.ts";
+import { ModeleCvSchema, type ModeleCv } from "../../../src/modules/career/cv-canva/modele.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -121,9 +122,14 @@ async function sendDigests(admin: Admin, onlyUser: string | null) {
   }
   const out = [];
   for (const [userId, offers] of byUser) {
-    const top = offers.map((o) => ({ o, m: cvMatch(o) }))
+    // CV modèle du compte (Carrière → Mon CV) : sans lui, pas de score CV
+    const { data: cv } = await admin.from("records").select("data").eq("user_id", userId).eq("table_name", "career_settings").eq("id", "cv-modele").eq("deleted", 0).maybeSingle();
+    const lu = ModeleCvSchema.safeParse(cv?.data);
+    const modele: ModeleCv | null = lu.success ? lu.data : null;
+    const top = offers.map((o) => ({ o, m: cvMatch(o, modele) }))
       .sort((a, b) => (b.o.score + (b.m.score ?? 50)) - (a.o.score + (a.m.score ?? 50))).slice(0, 5);
-    const to = Deno.env.get("DIGEST_TO") ?? (await admin.auth.admin.getUserById(userId)).data.user?.email;
+    // l'adresse du compte d'abord : DIGEST_TO ne doit pas recevoir les offres des autres comptes
+    const to = (await admin.auth.admin.getUserById(userId)).data.user?.email ?? Deno.env.get("DIGEST_TO");
     if (!to || !top.length) continue;
     const rows = top.map(({ o, m }) => `<li style="margin-bottom:12px"><a href="${esc(o.url)}"><b>${esc(o.title)}</b></a><br>
       ${esc([o.company, o.location].filter(Boolean).join(" · "))}<br>
