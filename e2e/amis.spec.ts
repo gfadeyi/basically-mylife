@@ -18,6 +18,7 @@ test("amis : code, demandes, partage des totaux et classement de la semaine", as
     { de: LOU, vers: ID, accepte: false }, // demande reçue
     { de: ID, vers: NOA, accepte: false }, // demande envoyée
   ];
+  let echec = true; // premier envoi refusé par le serveur
   let partages: { user_id: string; stats: Record<string, number> }[] = [{ user_id: ALEX, stats: { seances: 3, etude_min: 40, taches: 0, habitudes: 1 } }];
   await supabaseSimule(page, () => ({ status: 200, body: {} }), { display_name: "Sam", role: "user", code_ami: "A1B2C3D4E5" });
   await page.route("**/rest/v1/profiles**", (r) => r.request().url().includes("user_id=eq") ? r.fallback()
@@ -30,8 +31,9 @@ test("amis : code, demandes, partage des totaux et classement de la semaine", as
   });
   await page.route("**/rest/v1/partages**", (r) => {
     const q = r.request(); appels.push({ m: q.method(), url: q.url(), corps: q.postDataJSON() });
+    if (q.method() === "POST" && echec) return r.fulfill(json({ message: "refusé" }, 400));
     if (q.method() === "POST") { const c = q.postDataJSON(); partages = [...partages.filter((p) => p.user_id !== ID), { user_id: ID, stats: c.stats }]; return r.fulfill(vide); }
-    if (q.method() === "DELETE") { partages = partages.filter((p) => p.user_id !== ID); return r.fulfill(vide); }
+    if (q.method() === "DELETE") { if (!q.url().includes("semaine=neq")) partages = partages.filter((p) => p.user_id !== ID); return r.fulfill(vide); }
     return r.fulfill(json(partages));
   });
   await page.route("**/rest/v1/rpc/demander_ami", (r) => { appels.push({ m: "RPC", url: "", corps: r.request().postDataJSON() }); return r.fulfill(json(r.request().postDataJSON().p_code.toUpperCase() === "FFFFFFFFFF" ? "envoye" : "introuvable")); });
@@ -66,11 +68,15 @@ test("amis : code, demandes, partage des totaux et classement de la semaine", as
   await expect(cl.getByRole("listitem")).toHaveCount(1);
   await expect(cl).toContainText("1 ami(s) ne partage(nt) pas");
   await cl.getByRole("checkbox", { name: /Partager mes totaux/ }).click();
+  await expect(page.getByRole("region", { name: "Ajouter un ami" }).getByRole("alert")).toContainText("l'envoi a échoué"); // pas de faux succès
+  echec = false;
+  await cl.getByRole("checkbox", { name: /Partager mes totaux/ }).click(); // décoche
+  await cl.getByRole("checkbox", { name: /Partager mes totaux/ }).click(); // recoche
   await expect(cl.getByRole("checkbox", { name: /Partager mes totaux/ })).toBeChecked();
   await expect(cl.getByRole("listitem")).toHaveCount(2);
   await expect(cl.getByRole("listitem").first()).toContainText("Alex");
   await expect(cl.getByRole("listitem").nth(1)).toContainText("Sam (toi)");
-  const envoi = appels.find((a) => a.m === "POST" && a.url.includes("partages"))!.corps as { semaine: string; stats: Record<string, number> };
+  const envoi = appels.filter((a) => a.m === "POST" && a.url.includes("partages")).at(-1)!.corps as { semaine: string; stats: Record<string, number> };
   expect(envoi.semaine).toMatch(/^\d{4}-W\d{2}$/);
   expect(Object.keys(envoi.stats).sort()).toEqual(["etude_min", "habitudes", "seances", "taches"]); // 4 nombres, rien d'autre
   await cl.getByRole("radiogroup", { name: "Classer par" }).getByText("Minutes d'étude", { exact: true }).click();
@@ -82,6 +88,7 @@ test("amis : code, demandes, partage des totaux et classement de la semaine", as
   // arrêt : tout est effacé du serveur
   await cl.getByRole("checkbox", { name: /Partager mes totaux/ }).click();
   await expect(page.getByRole("region", { name: "Ajouter un ami" }).getByRole("status")).toContainText("tes totaux ont été effacés");
-  expect(appels.some((x) => x.m === "DELETE" && x.url.includes("partages") && x.url.includes(`user_id=eq.${ID}`))).toBe(true);
+  expect(appels.some((x) => x.m === "DELETE" && x.url.includes("partages") && x.url.includes(`user_id=eq.${ID}`) && !x.url.includes("semaine"))).toBe(true);
+  expect(appels.some((x) => x.m === "DELETE" && x.url.includes("semaine=neq."))).toBe(true); // semaines passées effacées à chaque envoi
   await expect(cl.getByRole("listitem")).toHaveCount(1);
 });

@@ -26,6 +26,8 @@ create policy "amis : accepter" on public.amis for update using (vers = auth.uid
 drop policy if exists "amis : retirer" on public.amis;
 create policy "amis : retirer" on public.amis for delete using (auth.uid() in (de, vers));
 -- on ne crée une demande que par demander_ami() (avec le code ami) : pas d'insertion directe
+-- une seule ligne par paire, quel que soit le sens (deux demandes croisées simultanées)
+create unique index if not exists amis_paire on public.amis (least(de, vers), greatest(de, vers));
 revoke insert, update on public.amis from anon, authenticated;
 grant select, delete on public.amis to authenticated;
 grant update (accepte) on public.amis to authenticated;
@@ -55,6 +57,7 @@ begin
   if found then return 'accepte'; end if;
   insert into public.amis (de, vers) values (moi, cible);
   return 'envoye';
+exception when unique_violation then return 'deja'; -- demande croisée arrivée au même moment
 end $$;
 revoke execute on function public.demander_ami(text) from public, anon;
 grant execute on function public.demander_ami(text) to authenticated;
@@ -77,6 +80,8 @@ create table if not exists public.partages (
 );
 alter table public.partages enable row level security;
 drop policy if exists "partages : moi et mes amis" on public.partages;
-create policy "partages : moi et mes amis" on public.partages for select using (user_id = auth.uid() or public.sont_amis(user_id));
+-- les amis ne voient que la semaine en cours (et la précédente, pour les fuseaux et le lundi matin) : pas d'historique
+create policy "partages : moi et mes amis" on public.partages for select using (user_id = auth.uid()
+  or (public.sont_amis(user_id) and semaine >= to_char(now() - interval '7 days', 'IYYY-"W"IW')));
 drop policy if exists "partages : les miens" on public.partages;
 create policy "partages : les miens" on public.partages for all using (user_id = auth.uid()) with check (user_id = auth.uid());

@@ -1,5 +1,5 @@
 // Amis et partage des totaux de la semaine (tables amis / partages, voir supabase/social.sql).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { alive, onLocalChange } from "./db";
 import { supabase } from "./supabase";
 import { todayKey } from "./platform";
@@ -16,15 +16,26 @@ export async function mesStats(jour = todayKey()): Promise<Stats> {
   return statsSemaine({ seances, pomodoros, todos, habitudes }, jour);
 }
 
-/** Publie les totaux de la semaine (une ligne par semaine, remplacée). */
-export async function publier(userId: string): Promise<void> {
-  if (!supabase) return;
-  const jour = todayKey();
-  await supabase.from("partages").upsert({ user_id: userId, semaine: semaineIso(jour), stats: await mesStats(jour), updated_at: new Date().toISOString() });
+let enCours: Promise<unknown> = Promise.resolve(); // dernier envoi : l'arrêt du partage l'attend avant d'effacer
+
+/** Publie les totaux de la semaine (une seule ligne : les semaines passées sont effacées). Lève une erreur en cas d'échec. */
+export function publier(userId: string, encore: () => boolean = () => true): Promise<void> {
+  const envoi = (async () => {
+    if (!supabase) return;
+    const jour = todayKey(), semaine = semaineIso(jour);
+    const stats = await mesStats(jour);
+    if (!encore()) return; // partage coupé pendant le calcul
+    const { error } = await supabase.from("partages").upsert({ user_id: userId, semaine, stats, updated_at: new Date().toISOString() });
+    if (error) throw new Error(error.message);
+    await supabase.from("partages").delete().eq("user_id", userId).neq("semaine", semaine);
+  })();
+  enCours = envoi.catch(() => {});
+  return envoi;
 }
-/** Arrêt du partage : tout ce qui a été publié est effacé. */
+/** Arrêt du partage (après avoir coupé la publication automatique) : tout ce qui a été publié est effacé. */
 export async function retirerPartage(userId: string): Promise<boolean> {
   if (!supabase) return true;
+  await enCours; // un envoi parti juste avant ne doit pas recréer la ligne après l'effacement
   const { error } = await supabase.from("partages").delete().eq("user_id", userId);
   return !error;
 }
@@ -34,10 +45,11 @@ export function usePartageAuto(userId: string | undefined, actif: boolean) {
   useEffect(() => {
     if (!userId || !actif) return;
     let t: ReturnType<typeof setTimeout> | undefined;
-    const envoyer = () => { void publier(userId).catch(() => { /* hors ligne : la prochaine modification renverra */ }); };
+    let vivant = true;
+    const envoyer = () => { void publier(userId, () => vivant).catch(() => { /* hors ligne : la prochaine modification renverra */ }); };
     envoyer();
     const off = onLocalChange(() => { clearTimeout(t); t = setTimeout(envoyer, 30_000); });
-    return () => { off(); clearTimeout(t); };
+    return () => { vivant = false; off(); clearTimeout(t); };
   }, [userId, actif]);
 }
 
@@ -55,14 +67,18 @@ export interface Social {
 export function useSocial(userId: string | undefined) {
   const [s, setS] = useState<Social | null>(null);
   const [erreur, setErreur] = useState("");
+  const demande = useRef(0);
+  useEffect(() => { setS(null); setErreur(""); }, [userId]); // autre compte : rien de l'ancien
   const charger = useCallback(async () => {
     if (!supabase || !userId) return;
+    const n = ++demande.current;
     const [moi, liens, profils, parts] = await Promise.all([
       supabase.from("profiles").select("code_ami").eq("user_id", userId).maybeSingle(),
       supabase.from("amis").select("de, vers, accepte"),
       supabase.from("profiles").select("user_id, display_name"),
       supabase.from("partages").select("user_id, stats").eq("semaine", semaineIso(todayKey())),
     ]);
+    if (n !== demande.current) return; // réponse dépassée (autre compte ou rechargement plus récent)
     const err = moi.error ?? liens.error ?? profils.error ?? parts.error;
     if (err) { setErreur(/code_ami|amis|partages|PGRST205|42P01|42703/.test(`${err.code} ${err.message}`) ? "Le social n'est pas encore installé sur le serveur (supabase/social.sql)." : "Lecture impossible : vérifie la connexion."); return; }
     const noms = new Map((profils.data ?? []).map((p: { user_id: string; display_name: string }) => [p.user_id, p.display_name || "Sans nom"]));

@@ -37,9 +37,15 @@ function Contenu({ uid, nom }: { uid: string; nom: string }) {
     void action(async () => { const r = await demanderAmi(c); if (r.ok) setCode(""); return r; }, "");
   }
   async function partager(on: boolean) {
-    if (on) { await setPrefs(() => ({ partage: true })); await publier(uid).catch(() => {}); await recharger(); return; }
+    if (on) {
+      await setPrefs(() => ({ partage: true }));
+      try { await publier(uid); setMsg(null); }
+      catch { setMsg({ ok: false, t: "Partage activé, mais l'envoi a échoué : il sera retenté à ta prochaine modification." }); }
+      await recharger();
+      return;
+    }
+    await setPrefs(() => ({ partage: false })); // d'abord : coupe la publication automatique
     const efface = await retirerPartage(uid);
-    await setPrefs(() => ({ partage: false }));
     setMsg(efface ? { ok: true, t: "Partage arrêté : tes totaux ont été effacés du serveur." } : { ok: false, t: "Partage arrêté, mais l'effacement a échoué : réessaie une fois connecté." });
     await recharger();
   }
@@ -50,6 +56,7 @@ function Contenu({ uid, nom }: { uid: string; nom: string }) {
 
   if (erreur && !social) return <p className="card max-w-xl text-sm" role="alert">{erreur}</p>;
   if (!social) return <p className="card max-w-xl text-sm text-muted">Chargement…</p>;
+  const alerte = erreur && <p className="card text-sm text-coral lg:col-span-2" role="alert">{erreur} Les listes affichées peuvent dater.</p>;
 
   const dansLeClassement = [
     ...(p.partage && moi ? [{ id: uid, nom: `${nom || "Toi"} (toi)`, stats: moi }] : []),
@@ -68,6 +75,7 @@ function Contenu({ uid, nom }: { uid: string; nom: string }) {
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {alerte}
       <section className="card gap-3" aria-label="Ajouter un ami">
         <h2 className="text-base font-semibold">Ajouter un ami</h2>
         <p className="text-sm">Ton code ami : <code className="font-semibold tracking-wider">{social.code}</code>

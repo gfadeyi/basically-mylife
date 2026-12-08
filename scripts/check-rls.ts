@@ -161,15 +161,16 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   assert.notEqual(cA, cB);
   const demande = async (c: string) => (await db.query<{ r: string }>("select public.demander_ami($1) r", [c])).rows[0].r;
   const stats = '{"seances": 3, "etude_min": 120}';
+  const SEM = (await db.query<{ s: string }>(`select to_char(now(), 'IYYY-"W"IW') s`)).rows[0].s; // semaine en cours
 
   // sans amitié : rien de l'autre n'est visible
   await en(db, B);
-  await db.query("insert into partages (semaine, stats) values ('2026-W50', $1)", [stats]);
+  await db.query("insert into partages (semaine, stats) values ($1, $2)", [SEM, stats]);
   await en(db, A);
   assert.equal((await db.query("select * from partages")).rows.length, 0);
   assert.equal((await db.query("select * from profiles where user_id = $1", [B])).rows.length, 0);
   await refuse(db.query("insert into amis (de, vers, accepte) values ($1, $2, true)", [A, B])); // pas de raccourci
-  await refuse(db.query("insert into partages (user_id, semaine, stats) values ($1, '2026-W50', $2)", [B, stats]));
+  await refuse(db.query("insert into partages (user_id, semaine, stats) values ($1, $2, $3)", [B, SEM, stats]));
   await refuse(db.query("insert into partages (semaine, stats) values ('2026-W50', '{\"x\": \"texte\"}')"), /check constraint/);
   await refuse(db.query("insert into partages (semaine, stats) values ('2026-W50', '{\"x\": -1}')"), /check constraint/);
   await refuse(db.query("insert into partages (semaine, stats) values ('semaine', $1)", [stats]), /check constraint/);
@@ -201,6 +202,11 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   assert.equal((await db.query("select * from partages")).rows.length, 1);
   // demande croisée : déjà amis
   assert.equal(await demande(cA), "deja");
+  // pas d'historique : une ancienne semaine de B reste invisible pour A
+  await db.query("insert into partages (semaine, stats) values ('2020-W01', $1)", [stats]);
+  await en(db, A);
+  assert.equal((await db.query("select * from partages where semaine = '2020-W01'")).rows.length, 0);
+  await en(db, B);
   // retirer l'ami : plus rien de visible
   await en(db, A);
   await db.query("delete from amis");
@@ -211,6 +217,9 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   await en(db, A);
   assert.equal(await demande(cB), "accepte");
   assert.equal((await db.query("select * from partages")).rows.length, 1);
+  // une seule ligne par paire, même en insérant directement dans les deux sens (serveur)
+  await db.exec("reset role");
+  await refuse(db.query("insert into amis (de, vers) values ($1, $2), ($2, $1)", [O, B]), /duplicate key|unique/);
   console.log("check-rls (social : amis, partages) : OK");
 }
 

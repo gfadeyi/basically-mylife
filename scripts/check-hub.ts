@@ -1,6 +1,7 @@
 // Vérifie la disposition des tuiles : node --experimental-strip-types scripts/check-hub.ts
 import assert from "node:assert/strict";
 import { classement, semaineIso, statsSemaine } from "../src/core/stats.ts";
+import { addDays } from "../src/modules/productivity/taches.ts";
 import { arrange, deplacer } from "../src/core/layout.ts";
 
 const tiles = ["a.1", "a.2", "b.1", "c.1"].map((key) => ({ key }));
@@ -112,6 +113,10 @@ console.log("check-hub : OK");
   assert.equal(semaineIso("2026-01-01"), "2026-W01"); // jeudi
   assert.equal(semaineIso("2027-01-01"), "2026-W53"); // vendredi : semaine de l'année d'avant
   assert.equal(semaineIso("2024-12-30"), "2025-W01"); // lundi : semaine de l'année d'après
+  assert.equal(semaineIso("2026-03-30"), "2026-W14"); // heure d'été
+  assert.equal(semaineIso("2026-07-01"), "2026-W27");
+  for (let k = 0, j = "2026-01-05"; k < 60; k++, j = addDays(j, 7)) // 60 lundis de suite : numéros consécutifs
+    assert.equal(semaineIso(j), k < 52 ? `2026-W${String(k + 2).padStart(2, "0")}` : semaineIso(j));
   const st = statsSemaine({
     seances: [{ day: "2026-12-07", endedAt: 1 }, { day: "2026-12-13", endedAt: 1 }, { day: "2026-12-08" }, { day: "2026-12-14", endedAt: 1 }],
     pomodoros: [{ day: "2026-12-09", minutes: 25 }, { day: "2026-12-10", minutes: 24.6 }, { day: "2026-12-06", minutes: 50 }],

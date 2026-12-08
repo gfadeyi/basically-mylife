@@ -12,10 +12,10 @@ export type Stats = Record<Metrique, number>;
 
 /** Semaine ISO d'un jour « AAAA-MM-JJ » : « 2026-W50 » (la semaine appartient à l'année de son jeudi). */
 export function semaineIso(jour: string): string {
-  const jeudi = new Date(`${addDays(lundi(jour), 3)}T12:00:00`);
-  const premier = new Date(jeudi.getFullYear(), 0, 1, 12);
-  const n = Math.floor((jeudi.getTime() - premier.getTime()) / 86_400_000 / 7) + 1;
-  return `${jeudi.getFullYear()}-W${String(n).padStart(2, "0")}`;
+  const [a, m, j] = addDays(lundi(jour), 3).split("-").map(Number);
+  // en UTC : un jour fait toujours 24 h (l'heure d'été décalait la division d'une semaine)
+  const n = Math.floor((Date.UTC(a, m - 1, j) - Date.UTC(a, 0, 1)) / 86_400_000 / 7) + 1;
+  return `${a}-W${String(n).padStart(2, "0")}`;
 }
 
 interface Donnees {
