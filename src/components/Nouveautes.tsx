@@ -3,6 +3,10 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-erreurs", date: "2026-12-08", titre: "Écran d'erreur et journal",
+    points: ["Si un écran plante, un message s'affiche à sa place (le reste de l'appli continue) et l'erreur est notée dans Données → Journal des erreurs, sur cet appareil uniquement."],
+  },
+  {
     id: "2026-12-defis", date: "2026-12-08", titre: "Défis entre amis",
     points: ["Page Amis : lance un défi de la semaine (séances, étude, tâches ou habitudes) avec tes amis et suivez votre progression."],
   },

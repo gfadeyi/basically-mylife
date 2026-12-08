@@ -18,6 +18,7 @@ import { modulesActifs, useProfil } from "./core/profil";
 import { MonProfil } from "./components/MonProfil";
 import { Admin } from "./components/Admin";
 import { Amis } from "./components/Amis";
+import { Erreur, Plantage } from "./components/Erreur";
 import { usePartageAuto } from "./core/social";
 
 /** Pages et onglets des modules actifs, pour la palette. */
@@ -194,6 +195,8 @@ export default function App() {
       <SignedOutBanner sync={sync} onClick={() => setSyncOpen(true)} />
       <OfflineBanner />
 
+      {/* écran d'erreur : un écran qui plante laisse la navigation en place ; changer d'écran repart d'un écran neuf */}
+      <Erreur key={head} zone={head || "accueil"}>
       {special === "donnees" ? (
         <main className="flex-1"><Donnees /></main>
       ) : special === "nouveautes" ? (
@@ -219,6 +222,8 @@ export default function App() {
             ))}
           </div>
         </main>
+      ) : import.meta.env.DEV && head === "__plantage" ? (
+        <main className="flex-1"><Plantage /></main>
       ) : Page ? (
         <main style={{ "--accent": accentOf(current, prefs) } as CSSProperties} className="flex-1">
           <Page />
@@ -249,6 +254,7 @@ export default function App() {
           </div>
         </main>
       )}
+      </Erreur>
 
       {/* Barre du bas sur téléphone, comme une appli : accès direct sans remonter en haut */}
       <nav aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">

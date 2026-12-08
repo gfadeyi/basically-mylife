@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { modules } from "../modules/registry";
 import { downloadBackup, importBackup } from "../core/sync";
 import { JOURS_CORBEILLE, joursRestants, libelle } from "../core/corbeille";
 import { elementsCorbeille, fusionner, purger, mesSauvegardes, restaurer, sauvegarder, telecharger } from "../core/donnees";
+import { lireJournal, texteJournal, viderJournal } from "../core/erreurs";
 
 const MODULE_DE: Record<string, string> = Object.fromEntries([
   ["hub_settings", "Réglages"],
@@ -86,6 +87,8 @@ export function Donnees() {
         </ul>
       </section>
 
+      <JournalErreurs />
+
       <section className="card gap-4" aria-label="Export et import">
         <h2 className="text-base font-semibold">Export et import</h2>
         <p className="text-sm text-muted">Un fichier JSON avec toutes tes données, à garder où tu veux. L'import fusionne sans doublons : la version la plus récente de chaque élément gagne.</p>
@@ -102,3 +105,44 @@ export function Donnees() {
     </div>
   );
 }
+
+declare const __BUILD_ID__: string;
+
+/** Journal des erreurs de cet appareil : lisible, copiable pour signaler un problème, effaçable. */
+function JournalErreurs() {
+  const [j, setJ] = useState(lireJournal);
+  const [copie, setCopie] = useState("");
+  useEffect(() => {
+    const maj = () => setJ(lireJournal());
+    window.addEventListener("bml:erreur", maj);
+    return () => window.removeEventListener("bml:erreur", maj);
+  }, []);
+  async function copier() {
+    try { await navigator.clipboard.writeText(texteJournal(j, __BUILD_ID__)); setCopie("Journal copié."); }
+    catch { setCopie("Copie impossible : sélectionne le texte à la main."); }
+  }
+  return (
+    <section className="card gap-3" aria-label="Journal des erreurs">
+      <h2 className="text-base font-semibold">Journal des erreurs</h2>
+      <p className="text-sm text-muted">Les erreurs de l'appli sur cet appareil (30 au plus). Gardé ici uniquement, jamais envoyé : copie-le si tu veux signaler un problème.</p>
+      {j.length ? (
+        <>
+          <ul className="flex max-h-60 flex-col gap-2 overflow-auto text-sm">
+            {j.map((e) => (
+              <li key={`${e.at}-${e.message}`} className="rounded-lg bg-panel-2/60 p-2">
+                <span className="text-xs text-muted">{new Date(e.at).toLocaleString("fr-FR")} · {e.zone} · {e.route}</span>
+                <span className="block break-words font-mono text-xs">{e.message}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn" onClick={() => void copier()}>Copier le journal</button>
+            <button className="btn" onClick={() => { viderJournal(); setJ([]); setCopie(""); }}>Vider le journal</button>
+          </div>
+          {copie && <p className="text-sm text-muted" role="status">{copie}</p>}
+        </>
+      ) : <p className="text-sm text-muted">Aucune erreur enregistrée.</p>}
+    </section>
+  );
+}
+
