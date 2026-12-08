@@ -125,3 +125,9 @@ test("accessibilité de la palette et de l'aide", async ({ page }) => {
   r = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze();
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
+
+test("palette ouvrable sans clavier (bouton Rechercher)", async ({ page }) => {
+  await page.goto("#/");
+  await page.getByRole("button", { name: /Palette de commandes/ }).click();
+  await expect(page.getByRole("dialog", { name: "Palette de commandes" })).toBeVisible();
+});

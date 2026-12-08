@@ -151,8 +151,8 @@ export default function App() {
           ))}
           {modules.map((m) => m.badge && <m.badge key={`badge-${m.id}`} />)}
           {nouveau && <a href="#/nouveautes" className="chip chip-on" style={{ "--accent": "var(--color-lime)" } as CSSProperties}>Nouveautés</a>}
-          <button className="chip max-md:hidden" onClick={() => setPalette(true)} aria-label="Palette de commandes (Ctrl + K)" title="Ctrl + K">
-            Rechercher <kbd className="ml-1.5 font-sans text-muted">Ctrl K</kbd>
+          <button className="chip" onClick={() => setPalette(true)} aria-label="Palette de commandes (Ctrl + K)" title="Ctrl + K">
+            Rechercher <kbd className="ml-1.5 font-sans text-muted max-md:hidden">Ctrl K</kbd>
           </button>
           <SyncBadge sync={sync} onClick={() => setSyncOpen(true)} />
           <a href="#/reglages" className={`chip ${special === "reglages" ? "chip-on" : ""}`} aria-label="Réglages" title="Réglages">
