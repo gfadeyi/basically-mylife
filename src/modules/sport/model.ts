@@ -99,6 +99,7 @@ export interface LogSet {
 }
 
 export interface LogExercise {
+  id?: string; // clé stable pendant la séance
   planId?: string;
   name: string;
   target?: { sets: number; reps: string; load?: number; rpe?: number };
@@ -106,6 +107,7 @@ export interface LogExercise {
 }
 
 export interface Log {
+  id?: string; // posé au démarrage : terminer deux fois réécrit le même enregistrement
   day: string; // AAAA-MM-JJ
   programId?: string;
   sessionId?: string;
@@ -238,8 +240,10 @@ const BIG_LIFTS = ["developpe couche", "squat", "souleve de terre"];
  * -2 ou moins : +5 kg (gros mouvements) / +2,5 ; -1 ou dans la cible : +2,5 ; +1 : garder ; +2 ou échec : -5 %.
  */
 export function nextLoad(ex: LogExercise): { load?: number; reason: string } {
-  const work = ex.sets.filter((s) => s.done && !s.warmup && s.load);
-  if (!work.length) return { load: ex.target?.load, reason: "Pas de série faite : charge inchangée." };
+  const done = ex.sets.filter((s) => s.done && !s.warmup);
+  if (!done.length) return { load: ex.target?.load, reason: "Pas de série faite : charge inchangée." };
+  const work = done.filter((s) => s.load);
+  if (!work.length) return { load: undefined, reason: "Poids du corps : ajoute une rep par série quand c'est facile." };
   const load = Math.max(...work.map((s) => s.load!));
   const top = work.filter((s) => s.load === load);
   const rpes = top.map(setRpe).filter((r): r is number => r != null);
@@ -248,7 +252,8 @@ export function nextLoad(ex: LogExercise): { load?: number; reason: string } {
   const real = rpes.length ? Math.max(...rpes) : 10;
   const gap = real - (ex.target?.rpe ?? 8);
   const big = BIG_LIFTS.some((b) => norm(ex.name).includes(b));
-  if (failed || gap >= 2) return { load: Math.round((load * 0.95) / 2.5) * 2.5, reason: "Trop dur ou reps manquées : −5 %." };
+  // −5 % au 2,5 kg le plus proche, mais toujours en dessous (petites charges : pas d'au moins 0,5 kg)
+  if (failed || gap >= 2) return { load: Math.max(0, Math.min(Math.round((load * 0.95) / 2.5) * 2.5, load - (load >= 20 ? 2.5 : 0.5))), reason: "Trop dur ou reps manquées : −5 %." };
   if (gap >= 1) return { load, reason: "Un peu dur : on garde la charge." };
   if (gap <= -2) return { load: load + (big ? 5 : 2.5), reason: `Facile : +${big ? 5 : 2.5} kg.` };
   return { load: load + 2.5, reason: "Dans la cible : +2,5 kg." };

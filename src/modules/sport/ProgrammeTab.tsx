@@ -3,6 +3,7 @@ import { patch, remove, save } from "../../core/db";
 import { activate, deleteProgram, duplicateProgram, newId, setExercises, useActiveProgram, useCustomExercises, usePrograms, useSessions, type R } from "./data";
 import { setCurrent, startLog, useCurrent } from "./current";
 import { ImportDialog } from "./ImportDialog";
+import { num, parseRest } from "./importer";
 import {
   KIND_LABEL, LIBRARY, T, WEEKDAYS, findExercise, weekdayOf, type BlockKind, type PlanExercise, type Program, type Session,
 } from "./model";
@@ -245,10 +246,10 @@ export function ExerciseForm(props: { initial?: PlanExercise; onSave: (e: PlanEx
     props.onSave({
       id: i?.id ?? newId(),
       name: f.name.trim(),
-      sets: Math.max(1, Number(f.sets) || 1),
+      sets: Math.max(1, Math.round(num(f.sets) ?? 1)),
       reps: f.reps.trim() || "10",
-      load: f.load.trim() ? Number(f.load.replace(",", ".")) : undefined,
-      rest: f.rest.trim() ? Number(f.rest) : undefined,
+      load: num(f.load),
+      rest: parseRest(f.rest),
       kind: f.kind === "normal" ? undefined : (f.kind as BlockKind),
       group: f.group.trim().toUpperCase() || undefined,
       warmup: f.warmup || undefined,

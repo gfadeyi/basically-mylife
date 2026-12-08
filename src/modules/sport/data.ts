@@ -32,14 +32,15 @@ export const newId = () => crypto.randomUUID();
 export async function activate(id: string) {
   const all = await alive<Program>(T.programs).toArray();
   for (const p of all) {
-    if (p.id === id && p.active !== 1) await patch<Program>(T.programs, p.id, { active: 1, archived: false, startedOn: p.startedOn ?? todayKey() });
+    // le rappel de deload compte les semaines depuis l'activation
+    if (p.id === id && p.active !== 1) await patch<Program>(T.programs, p.id, { active: 1, archived: false, startedOn: todayKey() });
     else if (p.id !== id && p.active === 1) await patch<Program>(T.programs, p.id, { active: 0 });
   }
 }
 
 /** Enregistre un programme importé (ou un modèle) et le rend actif. */
 export async function createProgram(d: DraftProgram, makeActive = true): Promise<string> {
-  const p = await save<Program>(T.programs, { name: d.name, active: 0, startedOn: todayKey() });
+  const p = await save<Program>(T.programs, { name: d.name, active: 0 });
   for (const [i, s] of d.sessions.entries()) {
     await save<Session>(T.sessions, {
       programId: p.id,
@@ -74,6 +75,12 @@ export function lastFor(logs: R<Log>[] | undefined, name: string, before?: numbe
     if (ex) return { log: l, ex };
   }
   return null;
+}
+
+/** Supprime une séance de l'historique et sa coche dans « Semaine d'entraînement ». */
+export async function deleteLog(id: string) {
+  for (const w of await alive<{ logId?: string }>(T.workouts).filter((x) => x.logId === id).toArray()) await remove(T.workouts, w.id);
+  await remove(T.logs, id);
 }
 
 /** Supprime un programme et ses séances (suppression logique : synchronisée). */

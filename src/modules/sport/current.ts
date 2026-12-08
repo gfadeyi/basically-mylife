@@ -22,6 +22,9 @@ function read(): Log | null {
   return cache.log;
 }
 
+/** État le plus récent (un champ qui perd le focus enregistre juste avant le clic suivant). */
+export const getCurrent = read;
+
 export function setCurrent(log: Log | null) {
   if (log) localStorage.setItem(KEY, JSON.stringify(log));
   else localStorage.removeItem(KEY);
@@ -44,6 +47,7 @@ export function useCurrent(): Log | null {
 /** Prépare le journal d'une séance prévue : séries de chauffe calculées puis séries de travail. */
 export function startLog(s: R<Session>): Log {
   const exercises: LogExercise[] = s.exercises.map((e) => ({
+    id: crypto.randomUUID(),
     planId: e.id,
     name: e.name,
     target: { sets: e.sets, reps: e.reps, load: e.load, rpe: e.rpe ?? 8 },
@@ -52,15 +56,16 @@ export function startLog(s: R<Session>): Log {
       ...Array.from({ length: e.sets }, () => ({ load: e.load, reps: Number(/\d+/.exec(e.reps)?.[0]) || undefined, done: false })),
     ],
   }));
-  return { day: todayKey(), programId: s.programId, sessionId: s.id, name: s.name, startedAt: Date.now(), exercises };
+  return { id: crypto.randomUUID(), day: todayKey(), programId: s.programId, sessionId: s.id, name: s.name, startedAt: Date.now(), exercises };
 }
 
-export const freeLog = (): Log => ({ day: todayKey(), name: "Séance libre", startedAt: Date.now(), exercises: [] });
+export const freeLog = (): Log => ({ id: crypto.randomUUID(), day: todayKey(), name: "Séance libre", startedAt: Date.now(), exercises: [] });
 
 /** Termine : enregistre le journal et coche le jour dans la tuile « Semaine d'entraînement ». */
 export async function finishLog(log: Log): Promise<R<Log>> {
   const saved = await save<Log>(T.logs, { ...log, endedAt: Date.now() });
-  await save(T.workouts, { day: log.day, label: log.name, at: Date.now(), logId: saved.id });
+  // id dérivé : terminer deux fois (double appui) réécrit les mêmes lignes au lieu d'en créer
+  await save(T.workouts, { id: `${saved.id}-w`, day: log.day, label: log.name, at: Date.now(), logId: saved.id });
   setCurrent(null);
   return saved;
 }

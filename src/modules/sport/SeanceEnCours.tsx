@@ -1,15 +1,32 @@
 import { useEffect, useState } from "react";
 import { table } from "../../core/db";
-import { finishLog, setCurrent, useCurrent } from "./current";
+import { finishLog, getCurrent, setCurrent, useCurrent } from "./current";
 import { lastFor, setExercises, useCustomExercises, useLogs, type R } from "./data";
 import { ExerciseForm } from "./ProgrammeTab";
 import {
   FEELING_LABEL, T, deloadAdvice, exportLog, findExercise, nextLoad, type Feeling, type Log, type LogExercise, type LogSet, type Program, type Session,
 } from "./model";
 import { todayKey } from "../../core/platform";
+import { num } from "./importer";
 
 const FEELINGS: Feeling[] = ["facile", "ok", "dur", "echec"];
 const kg = (n?: number) => (n == null ? "PDC" : `${String(n).replace(".", ",")} kg`);
+/** Champ numérique : on garde le texte tapé (« 62, ») et on n'enregistre le nombre qu'en quittant le champ. */
+function NumField(props: { value?: number; onCommit: (v?: number) => void; className: string; label: string; decimal?: boolean; placeholder?: string }) {
+  const [raw, setRaw] = useState<string | null>(null);
+  const shown = raw ?? (props.value == null ? "" : String(props.value).replace(".", ","));
+  const commit = () => {
+    if (raw == null) return;
+    const v = num(raw);
+    if (v !== props.value) props.onCommit(v);
+    setRaw(null);
+  };
+  return (
+    <input className={props.className} inputMode={props.decimal ? "decimal" : "numeric"} value={shown} placeholder={props.placeholder} aria-label={props.label}
+      onChange={(e) => setRaw(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+  );
+}
+
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 function useNow(active: boolean) {
@@ -44,6 +61,7 @@ function Live({ log, onFinished }: { log: Log; onFinished: (l: R<Log>) => void }
   const [restEnd, setRestEnd] = useState<number | null>(null);
   const [restTotal, setRestTotal] = useState(0);
   const [adding, setAdding] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const now = useNow(true);
   const left = restEnd ? Math.max(0, Math.ceil((restEnd - now) / 1000)) : 0;
 
@@ -54,9 +72,12 @@ function Live({ log, onFinished }: { log: Log; onFinished: (l: R<Log>) => void }
     }
   }, [left, restEnd]);
 
-  const update = (i: number, ex: LogExercise) => setCurrent({ ...log, exercises: log.exercises.map((e, j) => (j === i ? ex : e)) });
-  const setSet = (i: number, k: number, s: Partial<LogSet>) =>
-    update(i, { ...log.exercises[i], sets: log.exercises[i].sets.map((x, j) => (j === k ? { ...x, ...s } : x)) });
+  const fresh = () => getCurrent() ?? log;
+  const update = (i: number, ex: LogExercise) => { const cur = fresh(); setCurrent({ ...cur, exercises: cur.exercises.map((e, j) => (j === i ? ex : e)) }); };
+  const setSet = (i: number, k: number, s: Partial<LogSet>) => {
+    const ex = fresh().exercises[i];
+    update(i, { ...ex, sets: ex.sets.map((x, j) => (j === k ? { ...x, ...s } : x)) });
+  };
 
   async function rest(i: number) {
     const plan = log.sessionId ? (await table<Session>(T.sessions).get(log.sessionId))?.exercises.find((e) => e.id === log.exercises[i].planId) : undefined;
@@ -83,19 +104,16 @@ function Live({ log, onFinished }: { log: Log; onFinished: (l: R<Log>) => void }
                 {mmss(Math.floor((now - log.startedAt) / 1000))} · {doneN}/{total} séries
               </p>
             </div>
-            <button className="btn-accent shrink-0" onClick={async () => onFinished(await finishLog(log))}>Terminer</button>
+            <button className="btn-accent shrink-0" disabled={finishing}
+              onClick={async () => { setFinishing(true); try { onFinished(await finishLog(fresh())); } finally { setFinishing(false); } }}>
+              Terminer
+            </button>
           </div>
           <div className="flex items-center gap-1">
             <label className="mr-auto flex items-center gap-2 text-sm text-muted">
               Sommeil
-              <input
-                className="input w-16 py-1"
-                inputMode="decimal"
-                placeholder="h"
-                value={log.sleep ?? ""}
-                onChange={(e) => setCurrent({ ...log, sleep: e.target.value ? Number(e.target.value.replace(",", ".")) : undefined })}
-                aria-label="Heures de sommeil la nuit dernière"
-              />
+              <NumField className="input w-16 py-1" decimal placeholder="h" value={log.sleep} label="Heures de sommeil la nuit dernière"
+                onCommit={(v) => setCurrent({ ...log, sleep: v })} />
             </label>
             <a className="btn-ghost btn-sm" href="#/sport">Réduire</a>
             <button className="btn-ghost btn-sm" onClick={() => confirm("Abandonner cette séance ? Rien ne sera enregistré.") && (setCurrent(null), (location.hash = "#/sport"))}>
@@ -107,9 +125,9 @@ function Live({ log, onFinished }: { log: Log; onFinished: (l: R<Log>) => void }
 
       <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-4 pb-32 sm:px-6">
         {log.exercises.map((ex, i) => (
-          <ExerciseBlock key={i} ex={ex} prev={lastFor(logs, ex.name, log.startedAt)?.ex} cues={findExercise(ex.name, custom)?.cues}
+          <ExerciseBlock key={ex.id ?? i} ex={ex} prev={lastFor(logs, ex.name, log.startedAt)?.ex} cues={findExercise(ex.name, custom)?.cues}
             onSet={(k, s) => setSet(i, k, s)}
-            onCheck={(k) => { const was = ex.sets[k].done; setSet(i, k, { done: !was }); if (!was && !ex.sets[k].warmup) void rest(i); }}
+            onCheck={(k) => { const was = fresh().exercises[i].sets[k].done; setSet(i, k, { done: !was }); if (!was && !ex.sets[k].warmup) void rest(i); }}
             onAddSet={() => update(i, { ...ex, sets: [...ex.sets, { ...ex.sets.filter((s) => !s.warmup).at(-1), done: false, note: undefined, feeling: undefined, rpe: undefined }] })}
             onRemove={() => setCurrent({ ...log, exercises: log.exercises.filter((_, j) => j !== i) })}
           />
@@ -118,7 +136,7 @@ function Live({ log, onFinished }: { log: Log; onFinished: (l: R<Log>) => void }
           <ExerciseForm
             onCancel={() => setAdding(false)}
             onSave={(e) => {
-              setCurrent({ ...log, exercises: [...log.exercises, { name: e.name, target: { sets: e.sets, reps: e.reps, load: e.load, rpe: 8 }, sets: Array.from({ length: e.sets }, () => ({ load: e.load, reps: Number(/\d+/.exec(e.reps)?.[0]) || undefined, done: false })) }] });
+              setCurrent({ ...log, exercises: [...log.exercises, { id: crypto.randomUUID(), name: e.name, target: { sets: e.sets, reps: e.reps, load: e.load, rpe: 8 }, sets: Array.from({ length: e.sets }, () => ({ load: e.load, reps: Number(/\d+/.exec(e.reps)?.[0]) || undefined, done: false })) }] });
               setAdding(false);
             }}
           />
@@ -177,13 +195,13 @@ function ExerciseBlock(props: {
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <span className={`w-14 shrink-0 text-sm ${s.warmup ? "text-muted" : "font-medium"}`}>{label}</span>
                 <label className="flex items-center gap-1 text-xs sm:text-sm">
-                  <input className="input w-16 px-1 py-1 text-center sm:w-20" inputMode="decimal" value={s.load ?? ""} aria-label={`${label} : charge en kg`}
-                    onChange={(e) => props.onSet(k, { load: e.target.value ? Number(e.target.value.replace(",", ".")) : undefined })} />
+                  <NumField className="input w-16 px-1 py-1 text-center sm:w-20" decimal value={s.load} label={`${label} : charge en kg`}
+                    onCommit={(v) => props.onSet(k, { load: v })} />
                   <span className="text-muted">kg</span>
                 </label>
                 <label className="flex items-center gap-1 text-xs sm:text-sm">
-                  <input className="input w-12 px-1 py-1 text-center sm:w-16" inputMode="numeric" value={s.reps ?? ""} aria-label={`${label} : répétitions`}
-                    onChange={(e) => props.onSet(k, { reps: e.target.value ? Number(e.target.value) : undefined })} />
+                  <NumField className="input w-12 px-1 py-1 text-center sm:w-16" value={s.reps} label={`${label} : répétitions`}
+                    onCommit={(v) => props.onSet(k, { reps: v })} />
                   <span className="text-muted">reps</span>
                 </label>
                 <button

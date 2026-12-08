@@ -12,13 +12,13 @@ export interface DraftProgram { name: string; sessions: DraftSession[] }
 const DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"];
 
 /** "lundi", "Lun.", "1" (= lundi), "J3" -> 0..6 ; undefined si rien de reconnaissable. */
-export function parseWeekday(s: unknown): number | undefined {
+export function parseWeekday(s: unknown, bareDigit = true): number | undefined {
   if (typeof s === "number") return s >= 1 && s <= 7 ? s - 1 : undefined;
   if (typeof s !== "string") return undefined;
   const n = norm(s);
   const i = DAYS.findIndex((d) => n.includes(d) || n === d.slice(0, 3) || n.startsWith(d.slice(0, 3) + "."));
   if (i >= 0) return i;
-  const num = /^(?:j|jour\s*)?(\d)$/.exec(n);
+  const num = (bareDigit ? /^(?:j|jour\s*)?(\d)$/ : /^(?:j|jour\s*)(\d)$/).exec(n);
   return num && +num[1] >= 1 && +num[1] <= 7 ? +num[1] - 1 : undefined;
 }
 
@@ -28,10 +28,11 @@ export function spreadDays(n: number): number[] {
   return map[n] ?? Array.from({ length: n }, (_, i) => i % 7);
 }
 
-const num = (s: unknown) => {
+export const num = (s: unknown) => {
   if (typeof s === "number") return s;
   const m = /-?\d+(?:[.,]\d+)?/.exec(String(s ?? ""));
-  return m ? Number(m[0].replace(",", ".")) : undefined;
+  const v = m ? Number(m[0].replace(",", ".")) : undefined;
+  return v != null && Number.isFinite(v) ? v : undefined;
 };
 
 /** "90", "90 s", "2 min", "1'30", "1:30" -> secondes. */
@@ -188,9 +189,12 @@ function fromText(text: string): DraftProgram {
   let blockKind: BlockKind | undefined;
   let blockGroup: string | undefined;
   let groupN = 0;
+  let afterBlank = true;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim().replace(/\*\*/g, "");
-    if (!line) { blockGroup = undefined; blockKind = undefined; continue; }
+    if (!line) { blockGroup = undefined; blockKind = undefined; afterBlank = true; continue; }
+    const wasBlank = afterBlank;
+    afterBlank = false;
     const m = EX_LINE.exec(line);
     if (!m) {
       const head = line.replace(/^#+\s*/, "").replace(/[:：]$/, "").trim();
@@ -201,7 +205,13 @@ function fromText(text: string): DraftProgram {
         continue;
       }
       if (!title && !sessions.length && /programme|program|plan/i.test(head)) { title = head; continue; }
-      const wd = parseWeekday(head.split(/[\s(–—:-]+/).find((w) => parseWeekday(w) != null) ?? "");
+      const wd = parseWeekday(head.split(/[\s(–—:-]+/).find((w) => parseWeekday(w, false) != null) ?? "", false);
+      const last = current?.exercises.at(-1);
+      // une ligne de texte collée sous un exercice est une consigne, pas une nouvelle séance
+      if (last && !wasBlank && wd == null && !/^#|[:：]$/.test(line)) {
+        last.notes = last.notes ? `${last.notes} ${head}` : head;
+        continue;
+      }
       current = { name: head.replace(/\((lun|mar|mer|jeu|ven|sam|dim)[^)]*\)/i, "").trim() || head, weekday: wd ?? -1, explicit: wd != null, exercises: [] };
       sessions.push(current);
       blockKind = undefined;

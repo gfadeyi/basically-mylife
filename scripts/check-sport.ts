@@ -109,4 +109,25 @@ assert.throws(() => parseProgram("bonjour"), /Aucun exercice/);
 // Modèles : chaque séance a des exercices et un jour valide
 for (const t of TEMPLATES) for (const s of t.sessions) assert.ok(s.exercises.length && s.weekday >= 0 && s.weekday <= 6);
 
+// Retours de revue : petites charges toujours en baisse, poids du corps, consignes, « Séance 1/2/3 »
+const light = (load: number) => nextLoad({ name: "Élévations latérales", target: { sets: 1, reps: "12", rpe: 8 }, sets: [{ load, reps: 12, done: true, feeling: "echec" }] }).load!;
+assert.ok(light(4) < 4 && light(1.5) < 1.5 && light(60) === 57.5);
+assert.match(nextLoad({ name: "Tractions", sets: [{ reps: 8, done: true, feeling: "ok" }] }).reason, /Poids du corps/);
+const notes = parseProgram(`Push (lundi)
+Développé couché 4x6
+Contrôler la descente
+Dips 3x10`);
+assert.equal(notes.sessions.length, 1);
+assert.equal(notes.sessions[0].exercises[0].notes, "Contrôler la descente");
+assert.equal(notes.sessions[0].exercises.length, 2);
+const numbered = parseProgram(`Séance 1
+Squat 3x5
+
+Séance 2
+Dips 3x10
+
+Séance 3
+Tractions 3x8`);
+assert.deepEqual(numbered.sessions.map((s) => s.weekday), [0, 2, 4]);
+
 console.log("check-sport : OK");

@@ -1,11 +1,10 @@
 import { useEffect, useState } from "react";
-import { remove } from "../../core/db";
-import { useLogs, type R } from "./data";
+import { deleteLog, useLogs, type R } from "./data";
 import { useCurrent, freeLog, setCurrent } from "./current";
 import { BibliothequeTab } from "./BibliothequeTab";
 import { ProgrammeTab } from "./ProgrammeTab";
 import { Retour, SeanceEnCours } from "./SeanceEnCours";
-import { T, parseDay, type Log } from "./model";
+import { parseDay, type Log } from "./model";
 
 const TABS = [
   { id: "programme", label: "Mon programme", C: ProgrammeTab },
@@ -69,7 +68,7 @@ function HistoriqueTab() {
                 {l.endedAt ? ` · ${Math.round((l.endedAt - l.startedAt) / 60000)} min` : ""}
               </span>
             </button>
-            <button className="btn-ghost btn-sm hover:text-coral" onClick={() => confirm("Supprimer cette séance de l'historique ?") && remove(T.logs, l.id)} aria-label={`Supprimer ${l.name} du ${l.day}`}>
+            <button className="btn-ghost btn-sm hover:text-coral" onClick={() => confirm("Supprimer cette séance de l'historique ?") && deleteLog(l.id)} aria-label={`Supprimer ${l.name} du ${l.day}`}>
               Supprimer
             </button>
           </li>
