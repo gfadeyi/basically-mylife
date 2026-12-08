@@ -169,7 +169,7 @@ export const sport: ModuleDefinition = {
   accent: "var(--color-coral)",
   tables: { sport_workouts: "day", ...TABLES },
   tiles: [
-    { id: "today", title: "Séance du jour", size: "tall", component: TodayTile },
+    { id: "today", title: "Séance du jour", size: "tall", component: TodayTile, today: true },
     { id: "week", title: "Semaine d'entraînement", size: "tall", component: SportTile },
   ],
   page: SportPage,

@@ -71,7 +71,7 @@ export function UpdateBanner() {
   return (
     <div
       style={{ "--accent": "var(--color-lime)" } as CSSProperties}
-      className="fixed bottom-5 right-5 z-40 w-[min(360px,calc(100vw-2.5rem))] space-y-3 rounded-2xl border border-line bg-panel p-4 shadow-2xl"
+      className="fixed bottom-5 right-5 z-40 max-md:bottom-24 w-[min(360px,calc(100vw-2.5rem))] space-y-3 rounded-2xl border border-line bg-panel p-4 shadow-2xl"
     >
       <div className="flex items-start justify-between gap-3">
         <div>

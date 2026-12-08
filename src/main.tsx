@@ -5,11 +5,13 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { defineSchema } from "./core/db";
 import { isDesktop } from "./core/platform";
 import { modules } from "./modules/registry";
+import { appliquerTheme, prefsEnCache } from "./core/prefs";
 import "./styles.css";
 
 declare const __BUILD_ID__: string; // posé par vite.config.ts (define)
 
 defineSchema(modules);
+appliquerTheme(prefsEnCache()); // thème choisi appliqué avant le premier rendu
 
 // Version web installable (PWA) : le service worker met l'appli en cache. Jamais dans le .exe ni en dev.
 if (import.meta.env.PROD && !isDesktop && "serviceWorker" in navigator) {

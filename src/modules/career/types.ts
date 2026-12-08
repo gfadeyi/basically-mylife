@@ -87,11 +87,11 @@ export interface JobSource {
 export const STATUSES: { id: ApplicationStatus; label: string; color: string }[] = [
   { id: "a_postuler", label: "À postuler", color: "var(--color-muted)" },
   { id: "postule", label: "Postulé", color: "var(--color-sky)" },
-  { id: "relance", label: "Relancé", color: "#f5c45e" },
+  { id: "relance", label: "Relancé", color: "var(--color-amber)" },
   { id: "entretien", label: "Entretien", color: "var(--color-violet)" },
   { id: "offre", label: "Offre reçue", color: "var(--color-lime)" },
   { id: "refuse", label: "Refusé", color: "var(--color-coral)" },
-  { id: "abandonne", label: "Abandonné", color: "#5d6375" },
+  { id: "abandonne", label: "Abandonné", color: "var(--color-slate)" },
 ];
 export const statusLabel = (s: ApplicationStatus) => STATUSES.find((x) => x.id === s)?.label ?? s;
 

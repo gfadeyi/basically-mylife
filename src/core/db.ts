@@ -18,7 +18,7 @@ export type Rec<T> = T & SyncFields;
 const SYNC_INDEXES = "id, updatedAt, deleted";
 
 /** Version du schéma : à incrémenter dès qu'un module ajoute/modifie une table. */
-export const SCHEMA_VERSION = 8; // 2 : tables École ; 3 : programme sport, journal, corps, nutrition, cardio ; 4 : matières et notes ; 5 : emploi du temps, réglages école, absences, projets ; 6 : Pomodoro, fiches, notes de cours ; 7 : contacts, entreprises, écoles, modèles, objectif ; 8 : réponses STAR, parcours, portfolio, compétences
+export const SCHEMA_VERSION = 9; // 2 : tables École ; 3 : programme sport, journal, corps, nutrition, cardio ; 4 : matières et notes ; 5 : emploi du temps, réglages école, absences, projets ; 6 : Pomodoro, fiches, notes de cours ; 7 : contacts, entreprises, écoles, modèles, objectif ; 8 : réponses STAR, parcours, portfolio, compétences ; 9 : préférences du hub
 
 export const db = new Dexie("basically-mylife");
 
@@ -26,8 +26,11 @@ export const db = new Dexie("basically-mylife");
  * Construit le schéma à partir des tables déclarées par chaque module.
  * Appelé une fois dans main.tsx avant le premier rendu (évite un import circulaire db <-> modules).
  */
+/** Tables du socle (hors modules) : préférences de l'utilisateur. */
+const CORE_TABLES: Record<string, string> = { hub_settings: "" };
+
 export function defineSchema(mods: ModuleDefinition[]): void {
-  const stores: Record<string, string> = {};
+  const stores: Record<string, string> = Object.fromEntries(Object.entries(CORE_TABLES).map(([n, x]) => [n, x ? `${SYNC_INDEXES}, ${x}` : SYNC_INDEXES]));
   for (const m of mods) {
     for (const [name, extra] of Object.entries(m.tables)) {
       if (stores[name]) throw new Error(`Table "${name}" déclarée deux fois (module ${m.id})`);

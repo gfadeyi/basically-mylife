@@ -76,7 +76,7 @@ function Suivi() {
           {byProfile.map(({ p, n }) => (
             <div key={p.id} className="space-y-1 text-sm">
               <p className="flex justify-between gap-3"><span className="truncate" title={p.label}>{p.short}</span><span className="tabular-nums text-muted">{n}</span></p>
-              <div className="h-1.5 overflow-hidden rounded-full bg-white/5">
+              <div className="h-1.5 overflow-hidden rounded-full bg-line/60">
                 <div className="h-full rounded-full" style={{ background: p.color, width: `${total ? (n / total) * 100 : 0}%` }} />
               </div>
             </div>

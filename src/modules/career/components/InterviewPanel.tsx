@@ -24,14 +24,14 @@ export function InterviewPanel({ app }: { app: Application }) {
       {error && <p className="text-coral">{error}</p>}
       {e && (
         <div className="space-y-3">
-          <div><p className="mb-1 font-medium">« Présentez-vous »</p><p className="whitespace-pre-wrap rounded-lg bg-black/25 p-3 leading-relaxed">{e.pitch}</p></div>
+          <div><p className="mb-1 font-medium">« Présentez-vous »</p><p className="whitespace-pre-wrap rounded-lg bg-panel-2/70 p-3 leading-relaxed">{e.pitch}</p></div>
           <details className="more">
           <summary>Voir plus : questions probables, à demander, à réviser</summary>
           <div className="mt-3 space-y-3">
           <div className="space-y-1.5">
             <p className="font-medium">Questions probables</p>
             {e.questions.map((q) => (
-              <details key={q.question} className="rounded-lg bg-black/25 p-3">
+              <details key={q.question} className="rounded-lg bg-panel-2/70 p-3">
                 <summary>{q.question}</summary>
                 <p className="mt-1 text-muted">{q.pourquoi}</p>
                 <p className="mt-1 whitespace-pre-wrap leading-relaxed">{q.reponse}</p>

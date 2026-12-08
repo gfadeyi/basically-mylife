@@ -18,7 +18,7 @@ function Block({ title, text }: { title: string; text: string }) {
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between gap-2"><p className="font-medium">{title}</p><Copy text={text} /></div>
-      <p className="whitespace-pre-wrap rounded-lg bg-black/25 p-3 leading-relaxed">{text}</p>
+      <p className="whitespace-pre-wrap rounded-lg bg-panel-2/70 p-3 leading-relaxed">{text}</p>
     </div>
   );
 }

@@ -15,19 +15,23 @@ export function Tile(props: {
   module: string;
   accent: string;
   size: TileSize;
+  index?: number;
+  /** Mode « Personnaliser » : boutons de déplacement, taille, masquage. */
+  controls?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section
-      style={{ "--accent": props.accent } as CSSProperties}
+      style={{ "--accent": props.accent, "--i": props.index ?? 0 } as CSSProperties}
       aria-label={`${props.title} (${props.module})`}
-      className={`${SIZE[props.size]} card transition hover:border-[color-mix(in_oklab,var(--accent)_40%,var(--color-line))]`}
+      className={`${SIZE[props.size]} card ${props.index != null ? "rise" : ""} transition hover:border-[color-mix(in_oklab,var(--accent)_40%,var(--color-line))] ${props.controls ? "border-dashed" : ""}`}
     >
       <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
         <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" title={props.module} />
-        {props.title}
+        <span className="min-w-0 flex-1 truncate">{props.title}</span>
       </h2>
-      <div className="flex min-h-0 flex-1 flex-col">{props.children}</div>
+      {props.controls && <div className="-mt-2 mb-3 flex flex-wrap items-center gap-1.5">{props.controls}</div>}
+      <div className={`flex min-h-0 flex-1 flex-col ${props.controls ? "pointer-events-none opacity-60" : ""}`} inert={props.controls ? true : undefined}>{props.children}</div>
     </section>
   );
 }
