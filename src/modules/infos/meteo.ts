@@ -42,10 +42,10 @@ export function lirePrevision(j: unknown, now = Date.now()): Prevision {
     jours: d.time.map((date, i) => ({
       date: String(date),
       code: Number(d.weather_code?.[i] ?? -1),
-      min: Math.round(Number(d.temperature_2m_min?.[i])),
-      max: Math.round(Number(d.temperature_2m_max?.[i])),
+      min: typeof d.temperature_2m_min?.[i] === "number" ? Math.round(d.temperature_2m_min[i] as number) : NaN,
+      max: typeof d.temperature_2m_max?.[i] === "number" ? Math.round(d.temperature_2m_max[i] as number) : NaN,
       pluie: d.precipitation_probability_max?.[i] == null ? undefined : Number(d.precipitation_probability_max[i]),
-    })),
+    })).filter((x) => Number.isFinite(x.min) && Number.isFinite(x.max)), // jour sans min/max : pas affiché (évite « NaN° »)
   };
 }
 

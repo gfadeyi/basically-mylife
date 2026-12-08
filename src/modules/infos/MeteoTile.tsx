@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { save, table } from "../../core/db";
+import { todayKey } from "../../core/platform";
 import { decrire, ilYa, lireLieux, lirePrevision, perimee, urlPrevision, urlRecherche, type Lieu, type Prevision } from "./meteo";
 
 /** Lieu choisi : un seul enregistrement (id « meteo »), synchronisé comme le reste. */
@@ -26,7 +27,7 @@ function Choix({ onDone, annulable }: { onDone: () => void; annulable: boolean }
   async function chercher(e: FormEvent) {
     e.preventDefault();
     if (q.trim().length < 2) return;
-    setErr("");
+    setErr(""); setRes(null);
     try {
       const r = await fetch(urlRecherche(q));
       if (!r.ok) throw new Error();
@@ -66,13 +67,16 @@ export function MeteoTile() {
   const [changer, setChanger] = useState(false);
   const [now, setNow] = useState(Date.now());
 
+  // dépend des coordonnées seulement : une autre écriture dans infos_lieux ne relance rien
+  const lat = lieu?.latitude, lon = lieu?.longitude;
   useEffect(() => {
-    if (!lieu) return;
+    if (lat == null || lon == null) return;
+    const lieu = { latitude: lat, longitude: lon } as Lieu;
     let stop = false;
     const cache = lireCache(lieu);
-    setP(cache);
+    setP(cache); setErr("");
     const charger = async () => {
-      if (!navigator.onLine) return;
+      if (!navigator.onLine) { if (!lireCache(lieu)) setErr("Hors ligne : météo indisponible."); return; }
       try {
         const r = await fetch(urlPrevision(lieu));
         if (!r.ok) throw new Error();
@@ -81,11 +85,17 @@ export function MeteoTile() {
         setP(np); setErr(""); ecrireCache(lieu, np);
       } catch { if (!stop) setErr("Météo indisponible pour le moment."); }
     };
-    if (perimee(cache, Date.now())) void charger();
-    const id = window.setInterval(() => { setNow(Date.now()); if (perimee(lireCache(lieu), Date.now())) void charger(); }, 60_000);
-    window.addEventListener("online", charger);
-    return () => { stop = true; window.clearInterval(id); window.removeEventListener("online", charger); };
-  }, [lieu]);
+    // rafraîchie seulement si périmée et si l'appli est visible (rien en arrière-plan)
+    const siBesoin = () => {
+      setNow(Date.now());
+      if (document.visibilityState === "visible" && perimee(lireCache(lieu), Date.now())) void charger();
+    };
+    siBesoin();
+    const id = window.setInterval(siBesoin, 60_000);
+    window.addEventListener("online", siBesoin);
+    document.addEventListener("visibilitychange", siBesoin);
+    return () => { stop = true; window.clearInterval(id); window.removeEventListener("online", siBesoin); document.removeEventListener("visibilitychange", siBesoin); };
+  }, [lat, lon]);
 
   if (lieu === undefined) return null;
   if (!lieu || changer) return (
@@ -96,6 +106,8 @@ export function MeteoTile() {
   );
 
   const d = p ? decrire(p.code) : null;
+  const jours = p ? p.jours.filter((j) => j.date >= todayKey()) : []; // une prévision en cache d'hier ne montre pas hier comme « Auj. »
+  const ancienne = !!p && p.jours[0]?.date < todayKey();
   return (
     <div className="flex flex-col gap-3">
       {p && d ? (
@@ -103,14 +115,14 @@ export function MeteoTile() {
           <div className="flex items-center gap-3">
             <span className="text-4xl" aria-hidden="true">{d.emoji}</span>
             <div>
-              <p className="text-3xl font-semibold tabular-nums">{p.temp}°</p>
+              <p className="text-3xl font-semibold tabular-nums">{p.temp}°{ancienne && <span className="ml-2 text-xs font-normal text-muted">(relevé ancien)</span>}</p>
               <p className="text-sm text-muted">{d.label}{p.ressenti != null && p.ressenti !== p.temp ? ` · ressenti ${p.ressenti}°` : ""} · vent {p.vent} km/h</p>
             </div>
           </div>
-          <ul className="grid grid-cols-5 gap-1 text-center text-xs" aria-label="Prévisions sur 5 jours">
-            {p.jours.map((j, i) => {
+          <ul className="grid grid-cols-5 gap-1 text-center text-xs" aria-label={`Prévisions sur ${jours.length} jours`}>
+            {jours.map((j) => {
               const x = decrire(j.code);
-              const nom = i === 0 ? "Auj." : new Date(`${j.date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short" });
+              const nom = j.date === todayKey() ? "Auj." : new Date(`${j.date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "short" });
               return (
                 <li key={j.date} className="flex flex-col items-center gap-0.5 rounded-lg bg-panel-2/60 py-1.5"
                   aria-label={`${new Date(`${j.date}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long" })} : ${x.label}, ${j.min}° à ${j.max}°${j.pluie != null ? `, pluie ${j.pluie} %` : ""}`}>

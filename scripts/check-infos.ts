@@ -41,3 +41,8 @@ console.log("check-infos : OK");
   assert.deepEqual(lirePassages({ Siri: { ServiceDelivery: { StopMonitoringDelivery: [{ MonitoredStopVisit: [] }] } } }), []);
   console.log("check-infos (transports) : OK");
 }
+{
+  const { lirePrevision } = await import("../src/modules/infos/meteo.ts");
+  const p = lirePrevision({ current: { temperature_2m: 5 }, daily: { time: ["2026-12-08", "2026-12-09"], temperature_2m_min: [null, 1], temperature_2m_max: [4, 6] } });
+  assert.deepEqual(p.jours.map((j) => j.date), ["2026-12-09"]);
+}

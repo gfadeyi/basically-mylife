@@ -15,7 +15,7 @@ const useArret = () => useLiveQuery(async () => {
   return r && !r.deleted ? r : null;
 }, []);
 
-function Reglage({ arret, onDone }: { arret: Arret | null; onDone: () => void }) {
+function Reglage({ arret, onDone, annulable }: { arret: Arret | null; onDone: () => void; annulable: boolean }) {
   const [name, setName] = useState(arret?.name ?? "");
   const [saisie, setSaisie] = useState(arret?.ref ?? "");
   const [cle, setCle] = useState(lireCle);
@@ -47,7 +47,7 @@ function Reglage({ arret, onDone }: { arret: Arret | null; onDone: () => void })
       {err && <p role="alert" className="text-sm text-coral">{err}</p>}
       <div className="flex gap-2">
         <button className="btn btn-accent">Enregistrer</button>
-        {arret && <button type="button" className="btn-ghost" onClick={onDone}>Annuler</button>}
+        {annulable && <button type="button" className="btn-ghost" onClick={onDone}>Annuler</button>}
         {arret && <button type="button" className="btn-ghost ml-auto hover:text-coral" onClick={() => { try { localStorage.removeItem(CLE); } catch { /* rien */ } void remove("infos_lieux", "arret"); onDone(); }}>Retirer</button>}
       </div>
     </form>
@@ -61,34 +61,39 @@ export function TransportsTile() {
   const [passages, setPassages] = useState<Passage[] | null>(null);
   const [err, setErr] = useState("");
   const cle = lireCle();
+  const ref = arret?.ref; // dépend de la référence seulement : une autre écriture dans infos_lieux ne relance pas d'appel
 
   useEffect(() => {
-    if (!arret || !cle || regler) return;
+    if (!ref || !cle || regler) return;
     let stop = false;
+    setPassages(null); setErr(""); // jamais les passages d'un autre arrêt ou d'une autre clé
     const charger = async () => {
-      if (!navigator.onLine) { setErr("Hors ligne : passages indisponibles."); return; }
+      if (document.visibilityState !== "visible") return; // pas d'appel (ni de quota PRIM consommé) appli cachée
+      if (!navigator.onLine) { setPassages(null); setErr("Hors ligne : passages indisponibles."); return; }
       try {
-        const r = await httpFetch(urlPassages(arret.ref), { headers: { apikey: cle, Accept: "application/json" } });
+        const r = await httpFetch(urlPassages(ref), { headers: { apikey: cle, Accept: "application/json" } });
         if (r.status === 401 || r.status === 403) throw new Error("cle");
         if (!r.ok) throw new Error("http");
         const p = lirePassages(await r.json());
         if (!stop) { setPassages(p); setErr(""); }
       } catch (e) {
         if (stop) return;
+        setPassages(null);
         setErr(e instanceof Error && e.message === "cle" ? "Clé PRIM refusée : vérifie-la dans le réglage."
           : isDesktop ? "Passages indisponibles pour le moment." : "Passages indisponibles. Si cela persiste dans le navigateur, utilise l'appli PC (le site PRIM peut refuser les appels venant d'une page web).");
       }
     };
     void charger();
     const id = window.setInterval(charger, 60_000);
-    return () => { stop = true; window.clearInterval(id); };
-  }, [arret, cle, regler]);
+    document.addEventListener("visibilitychange", charger);
+    return () => { stop = true; window.clearInterval(id); document.removeEventListener("visibilitychange", charger); };
+  }, [ref, cle, regler]);
 
   if (arret === undefined) return null;
   if (!arret || !cle || regler) return (
     <div className="flex flex-col gap-2">
       {!regler && <p className="text-sm text-muted">{arret ? "Ajoute ta clé PRIM sur cet appareil pour voir les passages." : "Choisis un arrêt pour voir les prochains passages."}</p>}
-      <Reglage arret={arret} onDone={() => setRegler(false)} />
+      <Reglage arret={arret} onDone={() => setRegler(false)} annulable={regler} />
     </div>
   );
 

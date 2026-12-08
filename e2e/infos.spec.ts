@@ -84,6 +84,47 @@ test("transports : réglage, passages triés, clé gardée hors de la synchro et
   expect(contenu).not.toContain("cle-de-test-123");
 });
 
+test("météo : hors ligne sans prévision en cache, message clair", async ({ page, context }) => {
+  const appels = await simuler(page);
+  await page.goto("#/infos");
+  const t = page.getByRole("region", { name: /Météo/ });
+  await t.getByRole("textbox", { name: "Ville" }).waitFor();
+  await context.setOffline(true);
+  await t.getByRole("textbox", { name: "Ville" }).fill("Lyon");
+  await t.getByRole("button", { name: "Chercher" }).click(); // recherche simulée, réseau coupé pour la prévision
+  await t.getByRole("list", { name: "Villes trouvées" }).getByRole("button").first().click();
+  await expect(t).toContainText("Hors ligne : météo indisponible.");
+  await expect(t).not.toContainText("Chargement");
+  expect(appels()).toBe(0);
+  await context.setOffline(false);
+});
+
+test("transports : un autre arrêt en échec n'affiche pas les passages du précédent", async ({ page }) => {
+  let ko = false;
+  await page.route("https://prim.iledefrance-mobilites.fr/**", (r) => {
+    if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: CORS });
+    if (ko) return r.fulfill({ status: 500, headers: CORS, body: "" });
+    return r.fulfill(json({ Siri: { ServiceDelivery: { StopMonitoringDelivery: [{ MonitoredStopVisit: [
+      { MonitoredVehicleJourney: { PublishedLineName: [{ value: "T2" }], DestinationName: [{ value: "Pont de Bezons" }], MonitoredCall: { ExpectedDepartureTime: new Date(Date.now() + 5 * 60_000).toISOString() } } },
+    ] }] } } }));
+  });
+  await page.goto("#/infos");
+  const t = page.getByRole("region", { name: /Prochains passages/ });
+  const f = t.getByRole("form", { name: "Réglage des transports" });
+  await f.getByLabel("Nom de l'arrêt (pour toi)").fill("A");
+  await f.getByLabel("Numéro de la zone d'arrêt").fill("473921");
+  await f.getByLabel("Clé API PRIM").fill("cle");
+  await f.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(t).toContainText("Pont de Bezons");
+  ko = true;
+  await t.getByRole("button", { name: "Régler" }).click();
+  await f.getByLabel("Nom de l'arrêt (pour toi)").fill("B");
+  await f.getByLabel("Numéro de la zone d'arrêt").fill("411407");
+  await f.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(t).toContainText("Passages indisponibles");
+  await expect(t).not.toContainText("Pont de Bezons");
+});
+
 test("transports : clé refusée", async ({ page }) => {
   await page.route("https://prim.iledefrance-mobilites.fr/**", (r) =>
     r.request().method() === "OPTIONS" ? r.fulfill({ status: 204, headers: CORS }) : r.fulfill({ status: 401, headers: CORS, body: "" }));
