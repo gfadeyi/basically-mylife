@@ -1,19 +1,27 @@
 // Accès aux données École (devoirs, partiels, rendus, examens et leurs créneaux), au-dessus du socle commun.
 import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { alive, patch, remove } from "../../core/db";
+import { alive, db, patch, remove, save, table } from "../../core/db";
 import { localFiles } from "../../core/localFiles";
 import { todayKey } from "../../core/platform";
 import { aRateUnCreneau, planifier, type Echeance, type Examen } from "./revisions";
 import type { Matiere, Note } from "./notes";
+import { RYTHME_DEFAUT, lieuDu, type Cours, type Lieu, type Rythme } from "./edt";
 
 export const T = {
   echeances: "ecole_echeances",
   examens: "ecole_examens",
   matieres: "ecole_matieres",
   notes: "ecole_notes",
+  cours: "ecole_cours",
+  reglages: "ecole_reglages",
+  absences: "ecole_absences",
+  projets: "ecole_projets",
 } as const;
-export const TABLES = { [T.echeances]: "date", [T.examens]: "date", [T.matieres]: "name", [T.notes]: "subject, date" };
+export const TABLES = {
+  [T.echeances]: "date", [T.examens]: "date", [T.matieres]: "name", [T.notes]: "subject, date",
+  [T.cours]: "start", [T.reglages]: "", [T.absences]: "date", [T.projets]: "",
+};
 
 export const useEcheances = () => useLiveQuery(() => alive<Echeance>(T.echeances).sortBy("date"), []);
 /** Examens triés par date. Un créneau raté est redistribué tout seul à partir d'aujourd'hui, où que l'on regarde (accueil ou page). */
@@ -70,3 +78,27 @@ export function useSubjects(): string[] {
     return [...new Set(names.filter(Boolean))].sort((a, b) => a.localeCompare(b));
   }, []) ?? [];
 }
+
+/** Cours d'une période [from, to] (AAAA-MM-JJ inclus), triés. */
+export const useCours = (from: string, to: string) =>
+  useLiveQuery(() => alive<Cours>(T.cours).filter((c) => c.start.slice(0, 10) >= from && c.start.slice(0, 10) <= to).sortBy("start"), [from, to]);
+
+/** Rythme d'alternance (un seul enregistrement, synchronisé) ; null tant qu'il n'est pas réglé. */
+export function useRythme(): Rythme | null | undefined {
+  return useLiveQuery(async () => {
+    const r = await table<Rythme>(T.reglages).get("rythme");
+    return r && !r.deleted ? r : null;
+  }, []);
+}
+/** Modifie le rythme en relisant la version enregistrée (deux changements rapides ne s'écrasent pas). */
+export const saveRythme = (update: (r: Rythme) => Rythme) =>
+  db.transaction("rw", T.reglages, async () => {
+    const cur = await table<Rythme>(T.reglages).get("rythme");
+    const r = update(cur && !cur.deleted ? cur : RYTHME_DEFAUT);
+    await save<Rythme & { id: string }>(T.reglages, { semaine: r.semaine, periodes: r.periodes, id: "rythme" });
+  });
+export function useLieu(day: string): Lieu | null {
+  const r = useRythme();
+  return r ? lieuDu(r, day) : null;
+}
+export { RYTHME_DEFAUT };

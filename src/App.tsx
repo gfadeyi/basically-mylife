@@ -70,6 +70,7 @@ export default function App() {
               {m.name}
             </a>
           ))}
+          {modules.map((m) => m.badge && <m.badge key={`badge-${m.id}`} />)}
           <SyncBadge sync={sync} onClick={() => setSyncOpen(true)} />
         </nav>
       </header>
