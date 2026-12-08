@@ -1,6 +1,7 @@
 // Types du module Carrière. Les champs updatedAt / deleted sont ajoutés par src/core/db.ts (Rec<T>).
 import type { ProfileId } from "./profiles";
 import type { Entretien, Kit } from "./cv-canva/index.ts";
+import type { Debrief } from "./preparation.ts";
 
 export type ApplicationStatus =
   | "a_postuler" | "postule" | "relance" | "entretien" | "offre" | "refuse" | "abandonne";
@@ -17,6 +18,7 @@ export interface RdvEntretien {
   at?: string;                      // AAAA-MM-JJTHH:MM (heure locale)
   questions?: string;               // questions préparées
   notes?: string;                   // notes après l'entretien
+  debrief?: Debrief;                // ressenti et leçons, saisis après coup
 }
 
 export interface Application {

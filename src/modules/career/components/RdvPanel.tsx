@@ -11,7 +11,7 @@ export function RdvPanel({ app }: { app: Application }) {
   useEffect(() => { setR(app.rdv ?? {}); }, [app.rdv]);
   const set = (k: keyof RdvEntretien, v: string) => { setR((x) => ({ ...x, [k]: v || undefined })); setSaved(false); };
   const dirty = JSON.stringify(r) !== JSON.stringify(app.rdv ?? {});
-  const empty = !r.at && !r.questions && !r.notes;
+  const empty = !r.at && !r.questions && !r.notes && !r.debrief;
 
   async function save() {
     await updateApplication(app.id, { rdv: empty ? undefined : r });
