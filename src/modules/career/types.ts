@@ -13,6 +13,12 @@ export interface ApplicationEvent {
   detail: string;
 }
 
+export interface RdvEntretien {
+  at?: string;                      // AAAA-MM-JJTHH:MM (heure locale)
+  questions?: string;               // questions préparées
+  notes?: string;                   // notes après l'entretien
+}
+
 export interface Application {
   id: string;
   company: string;
@@ -40,7 +46,8 @@ export interface Application {
   cv_pdf_at?: string;
   kind?: "offre" | "spontanee";     // absent = offre
   kit?: Kit;                        // message, lettre, contacts, réponses aux questions
-  entretien?: Entretien;            // préparation d'entretien
+  entretien?: Entretien;            // préparation d'entretien (IA)
+  rdv?: RdvEntretien;               // fiche d'entretien saisie à la main
   createdAt: string;
   updatedAt?: number;               // posé par src/core/db.ts
 }
@@ -85,3 +92,12 @@ export const STATUSES: { id: ApplicationStatus; label: string; color: string }[]
   { id: "abandonne", label: "Abandonné", color: "#5d6375" },
 ];
 export const statusLabel = (s: ApplicationStatus) => STATUSES.find((x) => x.id === s)?.label ?? s;
+
+/** Colonnes du tableau : « Réponse / Refus » regroupe les statuts de fin (le badge de la carte garde le détail). */
+export const COLUMNS: { id: ApplicationStatus; label: string; statuses: ApplicationStatus[] }[] = [
+  { id: "a_postuler", label: "À postuler", statuses: ["a_postuler"] },
+  { id: "postule", label: "Envoyée", statuses: ["postule"] },
+  { id: "relance", label: "Relance", statuses: ["relance"] },
+  { id: "entretien", label: "Entretien", statuses: ["entretien"] },
+  { id: "refuse", label: "Réponse / Refus", statuses: ["offre", "refuse", "abandonne"] },
+];

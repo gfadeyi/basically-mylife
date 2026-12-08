@@ -8,6 +8,7 @@ import { T } from "../data";
 import { CvPanel } from "./CvPanel";
 import { KitPanel } from "./KitPanel";
 import { InterviewPanel } from "./InterviewPanel";
+import { RdvPanel } from "./RdvPanel";
 import { openFollowupEmail } from "../relance";
 import { ExtLink, Field, Input, ProfileBadge, Select, StatusBadge, Textarea, fmtDate } from "./ui";
 
@@ -99,7 +100,7 @@ export function ApplicationDrawer({ app, open, onClose }: { app: Application | n
           </div>
         )}
 
-        {app && <div className="space-y-3"><CvPanel app={app} /><KitPanel app={app} /><InterviewPanel app={app} /></div>}
+        {app && <div className="space-y-3"><CvPanel app={app} /><KitPanel app={app} /><RdvPanel app={app} /><InterviewPanel app={app} /></div>}
 
         <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {!app && identity}

@@ -4,6 +4,7 @@ import { T, useApplications, useOffers, useSources } from "../data";
 import { applicationForOffer, MANUAL_SOURCES } from "../cv";
 import { Workbench } from "./Workbench";
 import { MatchBadge } from "./MatchBadge";
+import { pertinence } from "../match";
 import { PROFILE_LIST, type ProfileId } from "../profiles";
 import type { JobOffer, OfferStatus } from "../types";
 import { runVeille, addSource, type RunResult } from "../veille/run";
@@ -11,7 +12,7 @@ import { ADAPTERS } from "../veille/adapters";
 import { remove } from "../../../core/db";
 import { ExtLink, Field, Input, ProfileBadge, Select, cx, fmtDate } from "./ui";
 
-/** Veille d'offres : liste classée par profil et par score, actions garder / ignorer / candidater. */
+/** Veille d'offres : liste triée par pertinence (0-100), actions garder / ignorer / candidater. */
 export function OffersPanel() {
   const offers = useOffers();
   const [tab, setTab] = useState<OfferStatus>("new");
@@ -27,7 +28,8 @@ export function OffersPanel() {
     .filter((o) => o.status === tab)
     .filter((o) => profile === "all" || o.profile === profile)
     .filter((o) => !idfOnly || o.inIdf)
-    .sort((a, b) => b.score - a.score || (b.publishedAt ?? "").localeCompare(a.publishedAt ?? "")), [offers, tab, profile, idfOnly]);
+    .map((o) => ({ o, pert: pertinence(o) }))
+    .sort((a, b) => b.pert - a.pert || (b.o.publishedAt ?? "").localeCompare(a.o.publishedAt ?? "")), [found, tab, profile, idfOnly]);
 
   const [runError, setRunError] = useState<string | null>(null);
   async function run() {
@@ -78,13 +80,13 @@ export function OffersPanel() {
 
       <ul className="grid min-h-0 gap-2 overflow-y-auto">
         {list.length === 0 && <li className="py-10 text-center text-sm text-muted">Aucune offre ici pour l'instant.</li>}
-        {list.map((o) => <OfferRow key={o.id} o={o} />)}
+        {list.map(({ o, pert }) => <OfferRow key={o.id} o={o} pert={pert} />)}
       </ul>
     </div>
   );
 }
 
-function OfferRow({ o }: { o: JobOffer }) {
+function OfferRow({ o, pert }: { o: JobOffer; pert: number }) {
   const setStatus = (status: OfferStatus) => patch<JobOffer>(T.offers, o.id, { status });
   const app = useApplications().find((a) => a.offerId === o.id);
   const [open, setOpen] = useState(false);
@@ -92,9 +94,10 @@ function OfferRow({ o }: { o: JobOffer }) {
   return (
     <li className="rounded-xl border border-line bg-ink/40 p-4">
       <div className="flex flex-wrap items-start gap-3">
-        <div className={cx("grid size-10 shrink-0 place-items-center rounded-xl text-sm font-semibold",
-          o.score >= 60 ? "bg-lime/15 text-lime" : o.score >= 30 ? "bg-amber/15 text-amber" : "bg-panel-2 text-muted")}>
-          {o.score}
+        <div title={`Pertinence ${pert}/100 (veille ${o.score}, correspondance avec ton CV)`} aria-label={`Pertinence ${pert} sur 100`}
+          className={cx("grid size-10 shrink-0 place-items-center rounded-xl text-sm font-semibold",
+          pert >= 60 ? "bg-lime/15 text-lime" : pert >= 30 ? "bg-amber/15 text-amber" : "bg-panel-2 text-muted")}>
+          {pert}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
