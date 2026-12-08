@@ -3,6 +3,9 @@ import { useLiveQuery } from "dexie-react-hooks";
 import type { ModuleDefinition } from "../../core/module";
 import { alive, patch, remove, save } from "../../core/db";
 import { todayKey } from "../../core/platform";
+import SportPage from "./SportPage";
+import { TodayTile } from "./TodayTile";
+import { TABLES } from "./model";
 
 interface Workout {
   day: string; // AAAA-MM-JJ (date locale)
@@ -164,6 +167,10 @@ export const sport: ModuleDefinition = {
   id: "sport",
   name: "Sport",
   accent: "var(--color-coral)",
-  tables: { sport_workouts: "day" },
-  tiles: [{ id: "week", title: "Semaine d'entraînement", size: "tall", component: SportTile }],
+  tables: { sport_workouts: "day", ...TABLES },
+  tiles: [
+    { id: "today", title: "Séance du jour", size: "tall", component: TodayTile },
+    { id: "week", title: "Semaine d'entraînement", size: "tall", component: SportTile },
+  ],
+  page: SportPage,
 };

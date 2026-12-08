@@ -7,3 +7,5 @@ src-tauri/gen
 src-tauri/ci.conf.json
 supabase/.temp/
 cv-prompts/
+test-results/
+playwright-report/

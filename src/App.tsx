@@ -37,7 +37,7 @@ export default function App() {
   const sync = useSync();
   const [syncOpen, setSyncOpen] = useState(false);
 
-  const current = modules.find((m) => m.id === route) ?? null;
+  const current = modules.find((m) => m.id === route?.split("/")[0]) ?? null; // #/sport/seance -> module sport
   const visible = current ? [current] : modules;
   const Page = current?.page;
 
