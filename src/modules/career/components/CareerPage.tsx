@@ -1,3 +1,5 @@
+import type { ComponentType } from "react";
+import { SECTIONS } from "./sections";
 import { useEffect, useState } from "react";
 import { autoVeille } from "../veille/run";
 import { useApplications } from "../data";
@@ -24,16 +26,17 @@ const VIEWS: [View, string][] = [
   ["spontanee", "Candidature spontanée"],
 ];
 
-export const TABS = [
-  { id: "suivi", label: "Candidatures", C: Suivi },
-  { id: "stats", label: "Statistiques", C: StatsPanel },
-  { id: "reseau", label: "Contacts et entreprises", C: ReseauPanel },
-  { id: "ecoles", label: "Écoles", C: EcolesPanel },
-  { id: "moncv", label: "Mon CV", C: MonCvPanel },
-  { id: "modeles", label: "Modèles", C: ModelesPanel },
-  { id: "entretiens", label: "Entretiens", C: EntretiensPanel },
-  { id: "parcours", label: "Parcours", C: ParcoursPanel },
-];
+const COMPOSANTS = {
+  suivi: Suivi,
+  stats: StatsPanel,
+  reseau: ReseauPanel,
+  ecoles: EcolesPanel,
+  moncv: MonCvPanel,
+  modeles: ModelesPanel,
+  entretiens: EntretiensPanel,
+  parcours: ParcoursPanel,
+} satisfies Record<(typeof SECTIONS)[number]["id"], ComponentType>;
+export const TABS = SECTIONS.map((s) => ({ ...s, C: COMPOSANTS[s.id] }));
 const sub = () => window.location.hash.replace(/^#\/?career\/?/, "");
 
 /** Vue plein écran du module (#/career/<onglet>). */

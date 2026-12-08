@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { modules } from "./modules/registry";
 import { Tile } from "./components/Tile";
 import { OfflineBanner, SignedOutBanner, SyncBadge, SyncPanel } from "./components/SyncPanel";
@@ -20,6 +20,7 @@ import { Admin } from "./components/Admin";
 import { Amis } from "./components/Amis";
 import { Erreur, Plantage } from "./components/Erreur";
 import { usePartageAuto } from "./core/social";
+import { prechargerTout } from "./core/paresseux";
 
 /** Pages et onglets des modules actifs, pour la palette. */
 const commandesDe = (actifs: ModuleDefinition[]): Commande[] => [
@@ -116,6 +117,8 @@ export default function App() {
   const now = useClock();
   const sync = useSync();
   useEntretienDonnees();
+  // pages des modules préchargées une fois l'appli affichée (cache hors ligne, déploiement pendant l'usage)
+  useEffect(() => { const t = window.setTimeout(prechargerTout, 2000); return () => window.clearTimeout(t); }, []);
   const prefs = usePrefs();
   useApplyPrefs(prefs);
   const profil = useProfil(sync.session?.user.id, sync.ready);
@@ -228,7 +231,7 @@ export default function App() {
         <main className="flex-1">{route === "__plantage/ok" ? <p>Écran de test sans problème.</p> : <Plantage />}</main>
       ) : Page ? (
         <main style={{ "--accent": accentOf(current, prefs) } as CSSProperties} className="flex-1">
-          <Page />
+          <Suspense fallback={<p className="text-sm text-muted" role="status">Chargement…</p>}><Page /></Suspense>
         </main>
       ) : (
         <main className="flex flex-1 flex-col gap-4">

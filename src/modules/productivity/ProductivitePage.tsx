@@ -1,3 +1,5 @@
+import type { ComponentType } from "react";
+import { SECTIONS } from "./sections";
 import { useEffect, useState } from "react";
 import { TachesTab } from "./TachesTab";
 import { NotesTab } from "./NotesTab";
@@ -8,16 +10,17 @@ import { JournalTab } from "./JournalTab";
 import { ObjectifsTab } from "./ObjectifsTab";
 import { BudgetTab } from "./BudgetTab";
 
-export const TABS = [
-  { id: "taches", label: "Tâches", C: TachesTab },
-  { id: "notes", label: "Notes", C: NotesTab },
-  { id: "habitudes", label: "Habitudes", C: HabitudesTab },
-  { id: "journal", label: "Journal", C: JournalTab },
-  { id: "objectifs", label: "Objectifs de l'année", C: ObjectifsTab },
-  { id: "budget", label: "Budget", C: BudgetTab },
-  { id: "revue", label: "Revue de la semaine", C: RevueTab },
-  { id: "raccourcis", label: "Raccourcis", C: ShortcutsTile },
-];
+const COMPOSANTS = {
+  taches: TachesTab,
+  notes: NotesTab,
+  habitudes: HabitudesTab,
+  journal: JournalTab,
+  objectifs: ObjectifsTab,
+  budget: BudgetTab,
+  revue: RevueTab,
+  raccourcis: ShortcutsTile,
+} satisfies Record<(typeof SECTIONS)[number]["id"], ComponentType>;
+export const TABS = SECTIONS.map((s) => ({ ...s, C: COMPOSANTS[s.id] }));
 
 const sub = () => window.location.hash.replace(/^#\/?productivity\/?/, "");
 

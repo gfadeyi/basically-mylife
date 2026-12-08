@@ -1,3 +1,5 @@
+import type { ComponentType } from "react";
+import { SECTIONS } from "./sections";
 import { useEffect, useState } from "react";
 import { deleteLog, useLogs, type R } from "./data";
 import { useCurrent, freeLog, setCurrent } from "./current";
@@ -8,16 +10,17 @@ import { CardioTab, CorpsTab, NutritionTab, OutilsTab } from "./SuiviTabs";
 import { Retour, SeanceEnCours } from "./SeanceEnCours";
 import { parseDay, type Log } from "./model";
 
-export const TABS = [
-  { id: "programme", label: "Mon programme", C: ProgrammeTab },
-  { id: "progression", label: "Progression", C: ProgressionTab },
-  { id: "corps", label: "Corps", C: CorpsTab },
-  { id: "nutrition", label: "Nutrition", C: NutritionTab },
-  { id: "cardio", label: "Cardio", C: CardioTab },
-  { id: "outils", label: "Outils", C: OutilsTab },
-  { id: "historique", label: "Historique", C: HistoriqueTab },
-  { id: "exercices", label: "Exercices", C: BibliothequeTab },
-];
+const COMPOSANTS = {
+  programme: ProgrammeTab,
+  progression: ProgressionTab,
+  corps: CorpsTab,
+  nutrition: NutritionTab,
+  cardio: CardioTab,
+  outils: OutilsTab,
+  historique: HistoriqueTab,
+  exercices: BibliothequeTab,
+} satisfies Record<(typeof SECTIONS)[number]["id"], ComponentType>;
+export const TABS = SECTIONS.map((s) => ({ ...s, C: COMPOSANTS[s.id] }));
 
 const sub = () => window.location.hash.replace(/^#\/?sport\/?/, "");
 

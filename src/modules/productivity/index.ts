@@ -8,7 +8,11 @@ import type { Todo } from "./types";
 import { NotesTile } from "./NotesTile";
 import { ShortcutsTile } from "./ShortcutsTile";
 import { TodoTile } from "./TodoTile";
-import ProductivitePage, { TABS } from "./ProductivitePage";
+import { paresseux } from "../../core/paresseux";
+import { SECTIONS } from "./sections";
+
+// page chargée à la demande (préchargée ensuite en arrière-plan) : l'ouverture de l'appli reste légère
+const ProductivitePage = paresseux(() => import("./ProductivitePage"));
 import { HabitudesTile } from "./HabitudesTab";
 import { FocusService } from "./Focus";
 import { ouvrirFocus } from "./focusEvent";
@@ -36,7 +40,7 @@ export const productivity: ModuleDefinition = {
     new Set((await alive<Coche>("prod_habitudes_log").filter((c) => c.day === jour).toArray()).map((c) => c.id)), // id = `<habitude>:<jour>`
     jour,
   ),
-  sections: TABS.map(({ id, label }) => ({ id, label })),
+  sections: SECTIONS.map(({ id, label }) => ({ id, label })),
   // palette : le texte tapé devient une tâche du jour
   actions: (q) => [
     ...(q.trim().length < 2 ? [] : [{
