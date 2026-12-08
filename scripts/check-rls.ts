@@ -272,3 +272,78 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   console.log("check-rls (défis) : OK");
 }
 
+
+// ---------------------------------------------------------------- entretien quotidien : purge et sauvegardes serveur
+{
+  const db = await base();
+  await db.exec(SQL("comptes.sql"));
+  await db.exec(SQL("entretien.sql"));
+  await db.exec(SQL("entretien.sql")); // ré-exécutable (sans pg_cron ici : la planification est ignorée)
+  await ajouterCompte(db, A, "2026-02-01");
+  await ajouterCompte(db, B, "2026-03-01");
+  const J = 86_400_000;
+  const maintenant = Date.now();
+  await en(db, A);
+  const ecrire = (id: string, deleted: number, data: object, updated = maintenant - 40 * J) =>
+    db.query("insert into records (table_name, id, updated_at, deleted, data) values ('todos', $1, $2, $3, $4)", [id, updated, deleted, JSON.stringify({ id, updatedAt: updated, deleted, ...data })]);
+  await ecrire("vivant", 0, { title: "garder" });
+  await ecrire("vieux", 1, { title: "secret", deletedAt: maintenant - 31 * J });
+  await ecrire("recent", 1, { title: "corbeille", deletedAt: maintenant - 5 * J });
+  await ecrire("ancien-format", 1, { title: "sans deletedAt" }); // supprimé avant deletedAt : on prend updated_at (40 j)
+  await ecrire("abime", 1, { title: "date texte", deletedAt: "hier" }, maintenant - 2 * J); // deletedAt illisible : updated_at (2 j)
+  await ecrire("horloge", 1, { title: "appareil en avance", deletedAt: maintenant - 60 * J }, maintenant + 5 * J); // horloge de l'appareil en avance
+  await en(db, B);
+  await db.query("insert into records (table_name, id, updated_at, data) values ('notes', 'n1', 1, '{\"id\":\"n1\",\"text\":\"de B\"}')");
+
+  // personne ne lance l'entretien ni n'écrit une sauvegarde depuis l'appli
+  await refuse(db.query("select public.entretien_quotidien()"));
+  await refuse(db.query("insert into sauvegardes_serveur (user_id, jour, donnees, lignes, taille) values ($1, current_date, '{}', 0, 0)", [B]));
+  await en(db, "anon");
+  await refuse(db.query("select public.entretien_quotidien()"));
+
+  // le serveur (pg_cron tourne en propriétaire) : deux passages le même jour ne font qu'une sauvegarde
+  await db.exec("reset role");
+  await db.query("select public.entretien_quotidien()");
+  await db.query("select public.entretien_quotidien()");
+  const lignes = async () => Object.fromEntries((await db.query<{ id: string; data: Record<string, unknown>; updated_at: string }>(
+    "select id, data, updated_at from records where user_id = $1", [A])).rows.map((r) => [r.id, r]));
+  const r = await lignes();
+  assert.equal(r.vivant.data.title, "garder");
+  assert.equal(r.recent.data.title, "corbeille");
+  assert.equal(r.abime.data.title, "date texte");
+  assert.equal(Number(r.horloge.updated_at), maintenant + 5 * J + 1, "purgée malgré une date d'appareil dans le futur");
+  assert.equal(r.horloge.data.updatedAt, maintenant + 5 * J + 1);
+  for (const id of ["vieux", "ancien-format", "horloge"]) {
+    assert.equal(r[id].data.title, undefined, `${id} : contenu vidé`);
+    assert.equal(r[id].data.purged, 1);
+    assert.equal(r[id].data.deleted, 1);
+    assert.ok(Number(r[id].updated_at) >= maintenant, `${id} : date avancée, la synchro l'envoie aux appareils`);
+  }
+  assert.equal(r.vieux.data.deletedAt, maintenant - 31 * J);
+  const avant = Number(r.vieux.updated_at);
+  await db.query("select public.entretien_quotidien()");
+  assert.equal(Number((await lignes()).vieux.updated_at), avant, "une pierre tombale n'est pas re-purgée");
+
+  // chacun ne voit que sa sauvegarde, au format d'export de l'appli
+  await en(db, A);
+  const s = (await db.query<{ donnees: { app: string; tables: Record<string, { id: string }[]> }; lignes: number; taille: number }>("select donnees, lignes, taille from sauvegardes_serveur")).rows;
+  assert.equal(s.length, 1);
+  assert.equal(s[0].donnees.app, "basically-mylife");
+  assert.deepEqual(s[0].donnees.tables.todos.map((x) => x.id), ["abime", "ancien-format", "horloge", "recent", "vieux", "vivant"]);
+  assert.equal(s[0].lignes, 6);
+  assert.ok(s[0].taille > 0);
+  assert.ok(!JSON.stringify(s[0].donnees).includes("secret"), "la sauvegarde est prise après la purge");
+  await refuse(db.query("update sauvegardes_serveur set lignes = 0"));
+  await refuse(db.query("delete from sauvegardes_serveur"));
+  await db.exec("reset role");
+  assert.equal((await db.query("select * from sauvegardes_serveur")).rows.length, 2, "un compte ne peut pas effacer ses sauvegardes");
+  await en(db, B);
+  assert.deepEqual((await db.query<{ donnees: { tables: object } }>("select donnees from sauvegardes_serveur")).rows.map((x) => Object.keys(x.donnees.tables)), [["notes"]]);
+
+  // 7 jours gardés
+  await db.exec("reset role");
+  await db.query("insert into sauvegardes_serveur (user_id, jour, donnees, lignes, taille) select $1, current_date - g, '{}', 0, 0 from generate_series(1, 10) g", [A]);
+  await db.query("select public.entretien_quotidien()");
+  assert.equal(Number((await db.query<{ n: string }>("select count(*) n from sauvegardes_serveur where user_id = $1", [A])).rows[0].n), 7);
+  console.log("check-rls (entretien : purge, sauvegardes) : OK");
+}

@@ -3,6 +3,13 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-serveur", date: "2026-12-08", titre: "Sauvegardes du serveur",
+    points: [
+      "Chaque nuit, le serveur garde une copie de ton compte (7 jours) : Données → Sauvegardes du serveur.",
+      "Ce que tu récupères d'une sauvegarde ou d'un fichier part maintenant aussi vers tes autres appareils.",
+    ],
+  },
+  {
     id: "2026-12-erreurs", date: "2026-12-08", titre: "Écran d'erreur et journal",
     points: ["Si un écran plante, un message s'affiche à sa place (le reste de l'appli continue) et l'erreur est notée dans Données → Journal des erreurs, sur cet appareil uniquement."],
   },

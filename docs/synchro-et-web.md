@@ -124,6 +124,20 @@ Chaque compte reçoit un **code ami** (page Amis). Deux personnes ne voient rien
 n'est pas acceptée ; ensuite, seulement le nom visible et, si chacun l'a activé, 4 totaux de la semaine.
 Le même fichier crée les **défis de la semaine** : visibles des seuls participants, inscrits par le créateur parmi ses amis.
 
+## Étape 7 : sauvegarde quotidienne et purge côté serveur
+
+Supabase > SQL Editor : exécuter `supabase/entretien.sql` (après `schema.sql` ; ré-exécutable). Chaque nuit, à 3 h 17 UTC :
+
+- **purge** : les éléments supprimés depuis plus de 30 jours sont vidés de leur contenu, comme sur les appareils, même
+  pour un compte dont aucun appareil ne s'ouvre plus. La marque de suppression reste, pour la synchro ;
+- **sauvegarde** : une copie complète de chaque compte, gardée 7 jours. Dans l'appli : Données → « Sauvegardes du
+  serveur », avec « Récupérer » (remet ce qui manque, sans rien écraser de plus récent) et « Télécharger ».
+
+Chaque compte ne lit que ses propres sauvegardes ; personne ne peut en écrire ni lancer l'entretien depuis l'appli.
+Pour vérifier : `select * from cron.job;`. Pour lancer l'entretien tout de suite : `select public.entretien_quotidien();`.
+La copie est rangée dans la même base : elle protège d'une fausse manœuvre ou d'un bug de synchro, pas d'une perte du
+projet Supabase lui-même. Contre ce dernier cas, il reste l'export JSON de l'appli (Données → Exporter).
+
 ## Vérifier que la synchro marche (2 min)
 
 1. Sur le PC fixe, ajoute une todo « test synchro ».

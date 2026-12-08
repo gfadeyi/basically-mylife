@@ -2,7 +2,7 @@
 import Dexie, { type Table } from "dexie";
 import { useEffect } from "react";
 import { db, notifyLocalChange } from "./db";
-import { exportSnapshot, mergeSnapshot, type Snapshot } from "./sync";
+import { exportSnapshot, mergeSnapshot, toutRenvoyer, type Snapshot } from "./sync";
 import { aPurger, dansCorbeille, enTrop, pierreTombale } from "./corbeille";
 import { todayKey } from "./platform";
 import { compteActuel } from "./compte";
@@ -96,6 +96,7 @@ export async function sauvegardeAuto() {
 /** Fusionne une sauvegarde dans la base : ce qui manque revient, rien de plus récent n'est écrasé. */
 export async function fusionner(s: Sauvegarde) {
   const n = await mergeSnapshot(JSON.parse(s.json) as Snapshot);
+  if (n) toutRenvoyer(); // sinon les éléments remis, avec leur ancienne date, n'iraient jamais au cloud
   notifyLocalChange();
   return n;
 }
