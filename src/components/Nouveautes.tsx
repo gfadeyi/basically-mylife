@@ -3,6 +3,14 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-comptes", date: "2026-12-08", titre: "Comptes sur invitation",
+    points: [
+      "On peut créer un compte avec un code d'invitation (Cloud > « J'ai un code d'invitation »).",
+      "Chaque compte a ses données, invisibles des autres ; sur un appareil partagé, changer de compte met les données de l'ancien de côté.",
+      "Un écran de bienvenue accueille les nouveaux venus.",
+    ],
+  },
+  {
     id: "2026-12-notifications", date: "2026-12-08", titre: "Résumé du jour",
     points: [
       "Réglages > Notifications : un résumé chaque jour à l'heure choisie (tâches, habitudes, échéances).",

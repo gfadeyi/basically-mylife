@@ -3,6 +3,8 @@ import type { Session } from "@supabase/supabase-js";
 import { supabase, supabaseAdapter } from "../core/supabase";
 import { resetSyncCursors, syncWith } from "../core/sync";
 import { onLocalChange } from "../core/db";
+import { preparerCompte } from "../core/compte";
+import { adopterSauvegardes, sauvegarder } from "../core/donnees";
 
 export type SyncState = "local" | "signed-out" | "idle" | "syncing" | "error" | "offline";
 
@@ -29,16 +31,25 @@ export function useSync() {
 
   useEffect(() => {
     if (!supabase) return;
+    let fini = false;
+    // Session d'un compte : si les données de l'appareil sont à un autre compte, elles sont mises de côté et vidées,
+    // puis la page repart de zéro (aucun état d'écran ne garde l'ancien compte) avant toute synchro.
+    const adopter = async (s: Session | null) => {
+      const r = s ? await preparerCompte(s.user.id, (c) => sauvegarder(c)) : null;
+      if (r === "change") { window.location.reload(); return; }
+      if (r === "premier") await adopterSauvegardes(s!.user.id).catch(() => {});
+      if (!fini) setSession(s);
+    };
     // La session est gardée dans le localStorage de l'appareil et rafraîchie automatiquement.
     // Sur iPhone, l'appli installée sur l'écran d'accueil a son propre stockage, séparé de Safari :
     // il faut s'y connecter une fois, même si on l'est déjà dans Safari.
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
+    supabase.auth.getSession().then(async ({ data }) => {
+      await adopter(data.session);
       setReady(true);
       if (!data.session && localStorage.getItem(LAST_EMAIL_KEY) && !localStorage.getItem(MANUAL_SIGNOUT_KEY)) setLost(true);
     });
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
-      setSession(s);
+      void adopter(s);
       if (s) {
         setLost(false);
         if (s.user.email) localStorage.setItem(LAST_EMAIL_KEY, s.user.email);
@@ -47,7 +58,7 @@ export function useSync() {
         setLost(true);
       }
     });
-    return () => data.subscription.unsubscribe();
+    return () => { fini = true; data.subscription.unsubscribe(); };
   }, []);
 
   // cycle en cours : on peut l'attendre (resynchro complète, déconnexion)

@@ -102,6 +102,21 @@ Puis envoie le **contenu** du dossier `dist\` (y compris le fichier caché `.hta
 
 Cloudflare Pages, Netlify ou Vercel hébergent ce genre de site gratuitement : commande de build `npm run build`, dossier `dist`, et les deux variables `VITE_SUPABASE_*`. IONOS a l'avantage d'utiliser ton domaine existant sans nouveau compte.
 
+## Étape 5 : ouvrir l'appli à d'autres personnes (comptes sur invitation)
+
+Chaque compte a ses propres données : la règle d'accès de Supabase (RLS) empêche tout compte de lire celles d'un autre.
+
+1. Supabase > SQL Editor : exécuter `supabase/comptes.sql` (après `schema.sql` ; ré-exécutable).
+   Le compte le plus ancien devient **propriétaire** : c'est lui qui crée les codes d'invitation.
+2. Déployer la fonction d'inscription :
+   `supabase functions deploy inscription --no-verify-jwt`
+3. Supabase > Authentication > Sign In / Providers : **désactiver « Allow new users to sign up »**.
+   Les comptes ne se créent plus que par la fonction, avec un code valable (8 caractères, 30 jours, une seule utilisation).
+4. La personne invitée ouvre l'appli > « Cloud : non connecté » > « J'ai un code d'invitation ».
+
+Sur un appareil partagé : quand un autre compte se connecte, les données du compte précédent sont mises de côté
+(sauvegarde locale à son nom, invisible des autres comptes) puis retirées de l'appareil ; rien n'est envoyé au nouveau compte.
+
 ## Vérifier que la synchro marche (2 min)
 
 1. Sur le PC fixe, ajoute une todo « test synchro ».

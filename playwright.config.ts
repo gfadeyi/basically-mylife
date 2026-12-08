@@ -8,7 +8,8 @@ export default defineConfig({
   timeout: 30_000,
   fullyParallel: true,
   reporter: process.env.CI ? "github" : "list",
-  use: { baseURL: "http://localhost:1420/", ...browser },
+  // état de départ : écran de bienvenue déjà vu (testé à part dans e2e/accueil.spec.ts)
+  use: { baseURL: "http://localhost:1420/", storageState: "e2e/etat-initial.json", ...browser },
   projects: [
     { name: "pc", use: { ...devices["Desktop Chrome"], ...browser } },
     { name: "telephone", use: { ...devices["Pixel 7"], ...browser } },

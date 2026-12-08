@@ -5,6 +5,7 @@ import { db, notifyLocalChange } from "./db";
 import { exportSnapshot, mergeSnapshot, type Snapshot } from "./sync";
 import { aPurger, dansCorbeille, enTrop, pierreTombale } from "./corbeille";
 import { todayKey } from "./platform";
+import { compteActuel } from "./compte";
 
 type Rec = { id: string; updatedAt: number; deleted?: number; purged?: number; [k: string]: unknown };
 
@@ -46,8 +47,14 @@ export async function purgerVieux(now = Date.now()): Promise<number> {
 }
 
 // --- sauvegardes automatiques : base séparée, jamais synchronisée ---
-/** Une sauvegarde par jour : la clé est le jour, deux onglets ou deux clics le même jour ne font pas de doublon. */
-export interface Sauvegarde { day: string; at: number; size: number; rows: number; json: string }
+/**
+ * Une sauvegarde par jour et par compte : la clé est le jour (suivi de « |compte » quand un compte est connu),
+ * deux onglets ou deux clics le même jour ne font pas de doublon. Un compte ne voit que ses sauvegardes.
+ */
+export interface Sauvegarde { day: string; at: number; size: number; rows: number; json: string; compte?: string }
+const cle = (compte: string) => (compte ? `${todayKey()}|${compte}` : todayKey());
+/** Sauvegardes du compte connecté sur cet appareil (les plus récentes d'abord). */
+export const mesSauvegardes = async () => (await sauvegardes.snapshots.orderBy("at").reverse().toArray()).filter((s) => (s.compte ?? "") === compteActuel());
 class BaseSauvegardes extends Dexie {
   snapshots!: Table<Sauvegarde, string>;
   constructor() {
@@ -57,22 +64,33 @@ class BaseSauvegardes extends Dexie {
 }
 export const sauvegardes = new BaseSauvegardes();
 
-/** Prend (ou remplace) la sauvegarde du jour, et ne garde que les 7 derniers jours. */
-export async function sauvegarder(): Promise<Sauvegarde | null> {
+/** Premier compte connecté sur l'appareil : les sauvegardes faites avant (sans compte) deviennent les siennes. */
+export async function adopterSauvegardes(compte: string) {
+  await sauvegardes.transaction("rw", sauvegardes.snapshots, async () => {
+    for (const s of await sauvegardes.snapshots.toArray()) {
+      if (s.compte) continue;
+      await sauvegardes.snapshots.delete(s.day);
+      await sauvegardes.snapshots.put({ ...s, compte, day: `${s.day}|${compte}` });
+    }
+  });
+}
+
+/** Prend (ou remplace) la sauvegarde du jour du compte, et ne garde que ses 7 derniers jours. */
+export async function sauvegarder(compte = compteActuel()): Promise<Sauvegarde | null> {
   const snap = await exportSnapshot();
   const rows = Object.values(snap.tables).reduce((s, r) => s + r.length, 0);
   if (!rows) return null; // base vide : rien à garder
   const json = JSON.stringify(snap);
-  const s: Sauvegarde = { day: todayKey(), at: snap.exportedAt, size: new Blob([json]).size, rows, json };
+  const s: Sauvegarde = { day: cle(compte), at: snap.exportedAt, size: new Blob([json]).size, rows, json, ...(compte ? { compte } : {}) };
   await sauvegardes.snapshots.put(s);
-  const tout = await sauvegardes.snapshots.toArray();
+  const tout = (await sauvegardes.snapshots.toArray()).filter((x) => (x.compte ?? "") === compte);
   await sauvegardes.snapshots.bulkDelete(enTrop(tout).map((x) => x.day));
   return s;
 }
 
 /** Sauvegarde du jour si elle n'existe pas encore. */
 export async function sauvegardeAuto() {
-  if (!(await sauvegardes.snapshots.get(todayKey()))) await sauvegarder();
+  if (!(await sauvegardes.snapshots.get(cle(compteActuel())))) await sauvegarder();
 }
 
 /** Fusionne une sauvegarde dans la base : ce qui manque revient, rien de plus récent n'est écrasé. */
