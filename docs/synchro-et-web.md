@@ -117,6 +117,12 @@ Chaque compte a ses propres données : la règle d'accès de Supabase (RLS) emp�
 Sur un appareil partagé : quand un autre compte se connecte, les données du compte précédent sont mises de côté
 (sauvegarde locale à son nom, invisible des autres comptes) puis retirées de l'appareil ; rien n'est envoyé au nouveau compte.
 
+## Étape 6 : amis et classement
+
+Supabase > SQL Editor : exécuter `supabase/social.sql` (après `comptes.sql` ; ré-exécutable).
+Chaque compte reçoit un **code ami** (page Amis). Deux personnes ne voient rien l'une de l'autre tant que la demande
+n'est pas acceptée ; ensuite, seulement le nom visible et, si chacun l'a activé, 4 totaux de la semaine.
+
 ## Vérifier que la synchro marche (2 min)
 
 1. Sur le PC fixe, ajoute une todo « test synchro ».

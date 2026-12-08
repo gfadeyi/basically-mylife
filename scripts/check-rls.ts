@@ -147,3 +147,70 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   assert.equal((await db.query("select * from profiles where role = 'owner'")).rows.length, 1);
   console.log("check-rls (reprise d'une instance existante) : OK");
 }
+
+// ---------------------------------------------------------------- social : amis par code, partage des totaux de la semaine
+{
+  const db = await base();
+  await db.exec(SQL("comptes.sql"));
+  await db.exec(SQL("social.sql"));
+  await db.exec(SQL("social.sql")); // ré-exécutable
+  for (const [id, quand] of [[O, "2026-01-01"], [A, "2026-02-01"], [B, "2026-03-01"]]) await ajouterCompte(db, id, quand);
+  const code = async (id: string) => (await db.query<{ c: string }>("select code_ami c from profiles where user_id = $1", [id])).rows[0].c;
+  const cA = await code(A), cB = await code(B);
+  assert.match(cA, /^[0-9A-F]{10}$/);
+  assert.notEqual(cA, cB);
+  const demande = async (c: string) => (await db.query<{ r: string }>("select public.demander_ami($1) r", [c])).rows[0].r;
+  const stats = '{"seances": 3, "etude_min": 120}';
+
+  // sans amitié : rien de l'autre n'est visible
+  await en(db, B);
+  await db.query("insert into partages (semaine, stats) values ('2026-W50', $1)", [stats]);
+  await en(db, A);
+  assert.equal((await db.query("select * from partages")).rows.length, 0);
+  assert.equal((await db.query("select * from profiles where user_id = $1", [B])).rows.length, 0);
+  await refuse(db.query("insert into amis (de, vers, accepte) values ($1, $2, true)", [A, B])); // pas de raccourci
+  await refuse(db.query("insert into partages (user_id, semaine, stats) values ($1, '2026-W50', $2)", [B, stats]));
+  await refuse(db.query("insert into partages (semaine, stats) values ('2026-W50', '{\"x\": \"texte\"}')"), /check constraint/);
+  await refuse(db.query("insert into partages (semaine, stats) values ('2026-W50', '{\"x\": -1}')"), /check constraint/);
+  await refuse(db.query("insert into partages (semaine, stats) values ('semaine', $1)", [stats]), /check constraint/);
+  await en(db, "anon");
+  await refuse(db.query("select public.demander_ami($1)", [cB]));
+
+  // demande : code inconnu ou le sien -> même réponse ; puis la demande est visible des deux, sans partage
+  await en(db, A);
+  assert.equal(await demande("0000000000"), "introuvable");
+  assert.equal(await demande(cA), "introuvable");
+  assert.equal(await demande(` ${cB.toLowerCase()} `), "envoye");
+  assert.equal(await demande(cB), "deja");
+  assert.equal((await db.query("select * from profiles where user_id = $1", [B])).rows.length, 1); // son nom, pour la demande
+  assert.equal((await db.query("select * from partages")).rows.length, 0); // pas encore amis
+  await db.query("update amis set accepte = true"); // A ne peut pas accepter sa propre demande
+  assert.equal((await db.query<{ accepte: boolean }>("select accepte from amis")).rows[0].accepte, false);
+  await en(db, O);
+  assert.equal((await db.query("select * from amis")).rows.length, 0); // le propriétaire ne voit pas les amitiés des autres
+  assert.equal((await db.query("select * from partages")).rows.length, 0);
+
+  // B accepte : chacun voit les totaux de l'autre, et seulement ceux-là
+  await en(db, B);
+  await db.query("update amis set accepte = true where de = $1", [A]);
+  await en(db, A);
+  assert.deepEqual((await db.query<{ stats: unknown }>("select stats from partages")).rows.map((r) => r.stats), [{ seances: 3, etude_min: 120 }]);
+  await db.query("update partages set stats = '{}'"); // ne modifie pas ceux de B
+  await db.query("delete from partages");
+  await en(db, B);
+  assert.equal((await db.query("select * from partages")).rows.length, 1);
+  // demande croisée : déjà amis
+  assert.equal(await demande(cA), "deja");
+  // retirer l'ami : plus rien de visible
+  await en(db, A);
+  await db.query("delete from amis");
+  assert.equal((await db.query("select * from partages")).rows.length, 0);
+  // demande dans les deux sens : la seconde accepte directement
+  await en(db, B);
+  assert.equal(await demande(cA), "envoye");
+  await en(db, A);
+  assert.equal(await demande(cB), "accepte");
+  assert.equal((await db.query("select * from partages")).rows.length, 1);
+  console.log("check-rls (social : amis, partages) : OK");
+}
+
