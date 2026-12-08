@@ -13,7 +13,8 @@ export interface EtatMaj {
   statut: StatutMaj;
   nouvelle?: { version: string; notes: string }; // .exe : version proposée ; web : nouvelle version en ligne (sans numéro)
   progres: number | null; // téléchargement en %, null hors installation
-  erreur?: string;
+  erreur?: string; // installation ratée (montrée aussi dans la bannière)
+  erreurVerif?: string; // dernière vérification ratée (Paramètres seulement)
   verifieLe?: number;
 }
 
@@ -26,20 +27,20 @@ const changer = (e: Partial<EtatMaj>) => { etat = { ...etat, ...e }; abonnes.for
 export const useMiseAJour = () =>
   useSyncExternalStore((f) => { abonnes.add(f); return () => { abonnes.delete(f); }; }, () => etat);
 
-/** La page affichée est-elle plus ancienne que celle en ligne ? index.html est relu sans cache (clé distincte de la navigation). */
-async function nouvelleVersionWeb(): Promise<boolean> {
+/** Script de la version en ligne s'il diffère de la page affichée, sinon null. index.html est relu sans cache (clé distincte de la navigation). */
+async function nouvelleVersionWeb(): Promise<string | null> {
   const res = await fetch("./index.html", { cache: "no-store" });
   if (!res.ok) throw new Error(`Site injoignable (HTTP ${res.status})`);
   const enLigne = scriptPrincipal(await res.text());
   const ici = document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.getAttribute("src") ?? null;
-  return !!enLigne && !!ici && enLigne !== ici;
+  return enLigne && ici && enLigne !== ici ? enLigne : null;
 }
 
 /** Cherche une mise à jour (un seul appel à la fois). */
 export function verifierMaj(): Promise<void> {
   if (etat.statut === "installation") return Promise.resolve();
   return (enCours ??= (async () => {
-    changer({ statut: "verification", erreur: undefined });
+    changer({ statut: "verification", erreurVerif: undefined });
     try {
       if (isDesktop) {
         const { check } = await import("@tauri-apps/plugin-updater");
@@ -49,11 +50,11 @@ export function verifierMaj(): Promise<void> {
           : { statut: "a-jour", nouvelle: undefined });
       } else {
         const dispo = await nouvelleVersionWeb();
-        changer(dispo ? { statut: "disponible", nouvelle: { version: "", notes: "" } } : { statut: "a-jour", nouvelle: undefined });
+        changer(dispo ? { statut: "disponible", nouvelle: { version: dispo, notes: "" } } : { statut: "a-jour", nouvelle: undefined }); // version = script en ligne : « Plus tard » ne vaut que pour ce déploiement
       }
     } catch (e) {
       // une mise à jour déjà trouvée reste proposée : seule la dernière vérification a échoué
-      changer({ statut: etat.nouvelle ? "disponible" : "erreur", erreur: messageMaj(e) });
+      changer({ statut: etat.nouvelle ? "disponible" : "erreur", erreurVerif: messageMaj(e) });
     } finally {
       changer({ verifieLe: Date.now() });
       enCours = null;

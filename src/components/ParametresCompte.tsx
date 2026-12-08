@@ -139,8 +139,10 @@ export function TuilesAccueil({ actifs }: { actifs: ModuleDefinition[] }) {
   const p = usePrefs();
   const tuiles = actifs.flatMap((m) => m.tiles.map((t) => ({ key: `${m.id}.${t.id}`, m, t })));
   const { shown, hidden } = arrange(tuiles, p);
-  const keys = shown.map((x) => x.key);
-  const bouger = (k: string, d: -1 | 1) => void setPrefs((x) => ({ order: [...deplacer(keys, k, d), ...x.order.filter((o) => !keys.includes(o))] }));
+  const bouger = (k: string, d: -1 | 1) => void setPrefs((x) => {
+    const vues = arrange(tuiles, x).shown.map((t) => t.key); // relu à l'écriture : deux clics rapides font deux crans
+    return { order: [...deplacer(vues, k, d), ...x.order.filter((o) => !vues.includes(o))] };
+  });
   return (
     <section className="card gap-3" aria-label="Tuiles de l'accueil">
       <div className="flex items-center justify-between gap-2">

@@ -25,6 +25,27 @@ test("accès : engrenage, Ctrl + , et palette ; anciennes adresses vers leur sec
   await expect(page).toHaveURL(/#\/parametres\/donnees$/);
   await expect(page.getByRole("region", { name: "Corbeille" })).toBeInViewport();
 
+  // menu de côté puis retour par la palette : la route suit le menu, la palette ramène bien à Compte
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").fill("parametres compte");
+  await page.getByRole("option", { name: /Paramètres : Compte/ }).click();
+  await expect(page.getByRole("region", { name: "Compte" })).toBeInViewport();
+  await page.getByRole("navigation", { name: "Sections des paramètres" }).getByRole("link", { name: /^Données/ }).click();
+  await expect(page).toHaveURL(/#\/parametres\/donnees$/);
+  await expect(page.getByRole("region", { name: "Corbeille" })).toBeInViewport();
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").fill("parametres compte");
+  await page.getByRole("option", { name: /Paramètres : Compte/ }).click();
+  await expect(page.getByRole("region", { name: "Compte" })).toBeInViewport();
+
+  // Ctrl + , ne quitte pas un champ en cours de saisie
+  await page.getByLabel("Prénom ou surnom (affiché dans le bonjour)").focus();
+  await page.goto("#/productivity/taches");
+  await page.getByRole("button", { name: "+ Tâche" }).click();
+  await page.getByRole("form", { name: "Nouvelle tâche" }).getByLabel("Tâche").focus();
+  await page.keyboard.press("Control+Comma");
+  await expect(page).toHaveURL(/#\/productivity\/taches$/);
+
   await page.goto("#/profil"); // ancienne page Mon profil : section Compte
   await expect(page.getByRole("region", { name: "Compte" })).toBeInViewport();
   await page.goto("#/reglages");

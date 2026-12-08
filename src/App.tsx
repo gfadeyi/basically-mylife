@@ -44,7 +44,7 @@ function useRaccourcis(open: { palette: () => void; aide: () => void }) {
       if (ctrlK && document.querySelector('[aria-label="Palette de commandes"]')) return;
       if (fenetreOuverte()) return;
       if (ctrlK) { e.preventDefault(); open.palette(); return; }
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === ",") { e.preventDefault(); window.location.hash = "/parametres"; return; }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === ",") { if (!dansUnChamp(e.target)) { e.preventDefault(); window.location.hash = "/parametres"; } return; }
       if (e.ctrlKey || e.metaKey || e.altKey || dansUnChamp(e.target)) return;
       const armed = Date.now() - g < 1200;
       g = 0; // n'importe quelle autre touche désarme « g »
@@ -206,7 +206,7 @@ export default function App() {
       <OfflineBanner />
 
       {/* écran d'erreur : un écran qui plante laisse la navigation en place ; changer d'écran repart d'un écran neuf */}
-      <Erreur key={route} zone={head || "accueil"}>
+      <Erreur key={reglages ? "parametres" : route} zone={head || "accueil"}>
       {reglages ? (
         <main className="flex-1"><Parametres section={sectionParams} sync={sync} profil={profil} actifs={actifs} ouvrirSync={() => setSyncOpen(true)} /></main>
       ) : special === "nouveautes" ? (

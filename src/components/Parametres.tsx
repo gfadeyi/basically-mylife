@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { modules } from "../modules/registry";
 import { ACCENTS, accentOf, prefsReinitialisees, setPrefs, usePrefs, type Densite, type TailleTexte, type Theme } from "../core/prefs";
 import type { ModuleDefinition } from "../core/module";
@@ -29,6 +29,8 @@ export const SECTIONS_PARAMETRES = [
 ] as const;
 export type SectionParametres = (typeof SECTIONS_PARAMETRES)[number]["id"];
 
+const MODULE_DU_RAPPEL = { echeances: "ecole", relances: "career", seances: "sport" } as const;
+
 const STATUT: Record<StatutMaj, string> = {
   attente: "Pas encore vérifiée", verification: "Vérification…", "a-jour": "À jour", disponible: "Nouvelle version", installation: "Installation…", erreur: "Vérification impossible",
 };
@@ -47,8 +49,14 @@ export function Parametres({ section, sync, profil, actifs, ouvrirSync }: Props)
   const maj = useMiseAJour();
   const [active, setActive] = useState<SectionParametres>(section ?? "application");
 
-  // section demandée par le lien (#/parametres/donnees, ancien #/donnees…) : on y va directement
-  useEffect(() => { if (section) document.getElementById(`params-${section}`)?.scrollIntoView({ block: "start" }); }, [section]);
+  // section demandée (lien, palette, menu de côté ; ancien #/donnees…) : directement à l'ouverture, en glissant ensuite
+  const premier = useRef(true);
+  useEffect(() => {
+    const behavior = premier.current || !p.motion ? "auto" : "smooth";
+    premier.current = false;
+    if (section) document.getElementById(`params-${section}`)?.scrollIntoView({ behavior, block: "start" });
+    else window.scrollTo({ top: 0, behavior });
+  }, [section]); // p.motion lu au moment du changement de section
 
   // section affichée : celle qui passe le haut de l'écran
   useEffect(() => {
@@ -65,7 +73,7 @@ export function Parametres({ section, sync, profil, actifs, ouvrirSync }: Props)
     compte: LABEL[sync.state],
     apparence: `${THEMES.find((t) => t.id === p.theme)?.label ?? ""} · ${p.densite === "compact" ? "compact" : "confort"}`,
     modules: `${actifs.length} ${actifs.length > 1 ? "modules" : "module"}`,
-    notifications: (() => { const n = (p.resume ? 1 : 0) + p.notifs.length; return n ? `${n} ${n > 1 ? "rappels" : "rappel"}` : "Aucun rappel"; })(),
+    notifications: (() => { const n = (p.resume ? 1 : 0) + p.notifs.filter((r) => actifs.some((m) => m.id === MODULE_DU_RAPPEL[r])).length; return n ? `${n} ${n > 1 ? "rappels" : "rappel"}` : "Aucun rappel"; })(),
     donnees: "Corbeille, sauvegardes",
     cles: "PRIM, Gemini",
     apropos: "Raccourcis",
@@ -73,9 +81,9 @@ export function Parametres({ section, sync, profil, actifs, ouvrirSync }: Props)
   const iActive = SECTIONS_PARAMETRES.findIndex((s) => s.id === active);
 
   function aller(e: MouseEvent<HTMLAnchorElement>, id: SectionParametres) {
-    e.preventDefault(); // pas de changement de route : la page reste montée (saisies en cours gardées)
-    document.getElementById(`params-${id}`)?.scrollIntoView({ behavior: p.motion ? "smooth" : "auto", block: "start" });
+    e.preventDefault(); // remplace l'adresse sans ajouter d'entrée à l'historique ; la route suit (la page reste montée)
     history.replaceState(null, "", `#/parametres/${id}`);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
     setActive(id);
   }
 
@@ -159,7 +167,7 @@ function SectionApplication() {
           <div className="panel"><p className="label">Notes de version</p><p className="whitespace-pre-wrap text-muted">{maj.nouvelle.notes}</p></div>
         )}
         {maj.statut === "installation" && <Progression pct={maj.progres ?? 0} />}
-        {maj.erreur && <p className="text-sm text-coral" role="alert">{maj.erreur}</p>}
+        {(maj.erreur || maj.erreurVerif) && <p className="text-sm text-coral" role="alert">{maj.erreur || maj.erreurVerif}</p>}
         <div className="flex flex-wrap gap-2">
           {maj.statut === "disponible" && <button className="btn-accent" onClick={() => void installerMaj()}>{isDesktop ? "Installer et redémarrer" : "Recharger"}</button>}
           <button className="btn" disabled={occupe} onClick={() => void verifierMaj()}>Rechercher une mise à jour</button>

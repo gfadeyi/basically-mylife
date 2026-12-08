@@ -11,7 +11,8 @@ const ENVOYE = "bml:resume-envoye";
 // Moment du dernier réglage sur cet appareil (activation ou heure changée).
 const DEPUIS = "bml:resume-depuis";
 const lire = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-const regle = () => { try { localStorage.setItem(DEPUIS, String(Date.now())); } catch { /* rien */ } };
+// un réglage changé relance la journée : un rappel activé ou décalé à plus tard part aujourd'hui (DEPUIS évite de rattraper l'heure passée)
+const regle = () => { try { localStorage.setItem(DEPUIS, String(Date.now())); localStorage.removeItem(ENVOYE); } catch { /* rien */ } };
 
 /** Texte du résumé du jour, assemblé à partir des modules actifs ; null si rien à signaler. */
 export async function resumeDuJour(off: string[] | undefined, jour = todayKey()): Promise<string | null> {
