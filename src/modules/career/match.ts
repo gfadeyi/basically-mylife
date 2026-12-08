@@ -62,3 +62,9 @@ export function cvMatch(o: { title?: string; description?: string }): CvMatch {
   const total = covered.length + missing.length;
   return { score: total ? Math.round((covered.length / total) * 100) : null, covered, missing };
 }
+
+/** Pertinence 0-100 d'une offre : moitié classement de la veille (profil, IDF, alternance), moitié correspondance avec le CV. */
+export function pertinence(o: { score: number; title?: string; description?: string }): number {
+  const cv = cvMatch(o).score;
+  return cv === null ? o.score : Math.round((o.score + cv) / 2);
+}

@@ -2,7 +2,7 @@
 import type { ModuleDefinition } from "../../core/module";
 import { TABLES } from "./data";
 import CareerPage from "./components/CareerPage";
-import { FollowupsTile, OffersTile, StatsTile } from "./components/Tiles";
+import { OffersTile, TodayTile, StatsTile } from "./components/Tiles";
 
 export const career: ModuleDefinition = {
   id: "career",
@@ -11,7 +11,7 @@ export const career: ModuleDefinition = {
   tables: TABLES,
   tiles: [
     { id: "career-stats", title: "Alternance", size: "wide", component: StatsTile },
-    { id: "career-followups", title: "Relances", size: "wide", component: FollowupsTile },
+    { id: "career-followups", title: "À faire aujourd'hui", size: "wide", component: TodayTile },
     { id: "career-offers", title: "Veille offres", size: "wide", component: OffersTile },
   ],
   page: CareerPage,

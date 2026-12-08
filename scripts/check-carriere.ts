@@ -1,0 +1,44 @@
+// Vérifie les règles du suivi de candidatures (sans réseau) : node --experimental-strip-types scripts/check-carriere.ts
+import assert from "node:assert/strict";
+import { addDays, interviewSoon, isDue, markFollowedUp, statusChange, today } from "../src/modules/career/automation.ts";
+import { cvMatch, pertinence } from "../src/modules/career/match.ts";
+import { COLUMNS, STATUSES, type Application } from "../src/modules/career/types.ts";
+
+const app = (p: Partial<Application>) => ({ company: "X", position: "Support", profile: "dev", status: "a_postuler", events: [], createdAt: "", ...p }) as Application;
+const t = today();
+
+// envoi : relance à J+7 après l'envoi
+const sent = { ...app({}), ...statusChange(app({}), "postule") };
+assert.equal(sent.appliedAt, t);
+assert.equal(sent.nextFollowupAt, addDays(t, 7));
+// première relance faite à J+7 : la suivante tombe à J+14 après l'envoi
+const j7 = app({ status: "postule", appliedAt: addDays(t, -7), nextFollowupAt: t });
+assert.ok(isDue(j7));
+const r1 = { ...j7, ...markFollowedUp(j7) };
+assert.equal(r1.status, "relance");
+assert.equal(r1.nextFollowupAt, addDays(t, 7)); // = envoi + 14
+// relance faite en retard (après J+14) : dans 7 jours, pas dans le passé
+const late = app({ status: "postule", appliedAt: addDays(t, -20) });
+assert.equal(markFollowedUp(late).nextFollowupAt, addDays(t, 7));
+// relances suivantes : 7 jours après chaque relance
+assert.equal(markFollowedUp(r1).nextFollowupAt, addDays(t, 7));
+// fin de candidature : plus de relance
+assert.equal(statusChange(r1, "refuse").nextFollowupAt, undefined);
+
+// entretiens : visibles de aujourd'hui à J+3, pas ceux passés ni ceux d'une candidature refusée
+assert.ok(interviewSoon(app({ status: "entretien", rdv: { at: `${addDays(t, 2)}T14:30` } })));
+assert.ok(!interviewSoon(app({ status: "entretien", rdv: { at: `${addDays(t, 4)}T14:30` } })));
+assert.ok(!interviewSoon(app({ status: "entretien", rdv: { at: `${addDays(t, -1)}T14:30` } })));
+assert.ok(!interviewSoon(app({ status: "refuse", rdv: { at: `${t}T18:00` } })));
+
+// colonnes : chaque statut est dans exactement une colonne
+for (const s of STATUSES) assert.equal(COLUMNS.filter((c) => c.statuses.includes(s.id)).length, 1, s.id);
+
+// pertinence : moyenne veille / CV, bornée à 0-100 ; sans compétence repérée, la note de la veille seule
+const offre = { score: 80, title: "Technicien support", description: "Windows, Active Directory, GLPI" };
+const cv = cvMatch(offre).score!;
+assert.equal(pertinence(offre), Math.round((80 + cv) / 2));
+assert.equal(pertinence({ score: 45, title: "Poste", description: "" }), 45);
+for (const s of [0, 100]) { const p = pertinence({ ...offre, score: s }); assert.ok(p >= 0 && p <= 100); }
+
+console.log("check-carriere : OK");
