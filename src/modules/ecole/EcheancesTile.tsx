@@ -1,13 +1,14 @@
 import type { CSSProperties } from "react";
-import { patch } from "../../../core/db";
-import { todayKey } from "../../../core/platform";
-import { T, fmtJour, useEcheances, useExamens } from "./data";
+import { patch } from "../../core/db";
+import { todayKey } from "../../core/platform";
+import { T, fmtJour, useEcheances, useExamens, useRappels } from "./data";
 import { REVISION_COLOR, TYPES, addDays, type Echeance, type Examen } from "./revisions";
 
 const tint = (color: string) => ({ "--tint": color } as CSSProperties);
 
 /** Tuile du hub : devoirs, partiels et rendus des 7 prochains jours (et en retard), examens proches, révision du jour. */
 export function EcheancesTile() {
+  useRappels();
   const today = todayKey();
   const fin = addDays(today, 7);
   const echeances = (useEcheances() ?? []).filter((e) => !e.done && e.date <= fin);

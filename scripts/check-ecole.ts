@@ -1,6 +1,6 @@
 // Vérifie le planning de révisions (sans réseau) : node --experimental-strip-types scripts/check-ecole.ts
 import assert from "node:assert/strict";
-import { addDays, aRateUnCreneau, lireChapitres, planifier, type Examen } from "../src/modules/productivity/ecole/revisions.ts";
+import { addDays, aRateUnCreneau, lireChapitres, planifier, type Examen } from "../src/modules/ecole/revisions.ts";
 
 const t = "2026-12-08";
 const exam = (p: Partial<Examen>): Examen => ({ subject: "Réseaux", date: addDays(t, 6), chapters: [], slots: [], ...p });
@@ -43,3 +43,30 @@ assert.equal(addDays("2026-12-30", 3), "2027-01-02");
 assert.deepEqual(lireChapitres(" VLAN \n\n Routage\n"), ["VLAN", "Routage"]);
 
 console.log("check-ecole : OK");
+
+// ---- Révision espacée, statuts, notes ----
+{
+  const { statutOf, statutPatch, joursAvant } = await import("../src/modules/ecole/revisions.ts");
+  const ex = exam({ date: addDays(t, 10), chapters: ["A", "B"], spaced: true });
+  const sp = planifier(ex, t);
+  const firstA = sp.find((s) => !s.review && s.chapters.includes("A"))!.date;
+  assert.deepEqual(sp.filter((s) => s.review && s.chapters.includes("A")).map((s) => s.date), [1, 3, 7].map((g) => addDays(firstA, g)).filter((d) => d < ex.date));
+  assert.ok(sp.every((s) => s.date < ex.date));
+  // une relecture cochée ne compte pas comme « chapitre vu » : il reste à réviser
+  const re = planifier({ ...ex, slots: [{ date: addDays(t, -1), chapters: ["A"], done: true, review: true }] }, t);
+  assert.ok(re.some((s) => !s.review && !s.done && s.chapters.includes("A")));
+  assert.equal(statutOf({ done: 0, enCours: true }), "en_cours");
+  assert.equal(statutOf({ done: 1, enCours: true }), "fait");
+  assert.deepEqual(statutPatch("a_faire"), { done: 0, enCours: false });
+  assert.equal(joursAvant(addDays(t, 3), t), 3);
+
+  const { moyenne, moyenneGenerale, noteNecessaire } = await import("../src/modules/ecole/notes.ts");
+  const n = (subject: string, value: number, coef = 1, outOf = 20) => ({ subject, value, outOf, coef, date: t });
+  assert.equal(moyenne([n("R", 10), n("R", 16, 2)]), 14);
+  assert.equal(moyenne([n("R", 5, 1, 10)]), 10); // barème sur 10
+  assert.equal(moyenne([]), null);
+  assert.equal(moyenneGenerale([n("R", 10), n("M", 16)], [{ name: "R", coef: 1 }, { name: "M", coef: 3 }]), 14.5);
+  assert.equal(noteNecessaire([n("R", 10)], 12, 1), 14); // (12*2 - 10) / 1
+  assert.equal(noteNecessaire([], 12, 2), 12);
+  console.log("check-ecole (espacé, notes) : OK");
+}
