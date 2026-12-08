@@ -4,6 +4,7 @@ import { supabase, supabaseAdapter } from "../core/supabase";
 import { resetSyncCursors, syncWith } from "../core/sync";
 import { onLocalChange } from "../core/db";
 import { preparerCompte } from "../core/compte";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { adopterSauvegardes, sauvegarder } from "../core/donnees";
 
 export type SyncState = "local" | "signed-out" | "idle" | "syncing" | "error" | "offline";
@@ -105,7 +106,13 @@ export function useSync() {
     await inflight.current;
     await run(); // pousse les derniers changements avant de partir
     localStorage.setItem(MANUAL_SIGNOUT_KEY, "1");
-    const res = await supabase?.auth.signOut();
+    let res = await supabase?.auth.signOut();
+    // serveur injoignable (hors ligne) : on se déconnecte quand même de cet appareil, plutôt que de rester connecté.
+    // La session est retirée avant l'appel réseau, qui échoue encore : c'est l'absence de session qui fait foi.
+    if (res?.error && isAuthRetryableFetchError(res.error)) {
+      await supabase?.auth.signOut({ scope: "local" });
+      if (!(await supabase?.auth.getSession())?.data.session) res = { error: null };
+    }
     if (res?.error) {
       localStorage.removeItem(MANUAL_SIGNOUT_KEY);
       setError(res.error.message);

@@ -62,10 +62,17 @@ test("propriétaire : ses modules principaux restent actifs ; nom visible enregi
   expect(envoye).toEqual({ display_name: "Sam B." });
   // rôle gardé sur l'appareil : connu dès l'ouverture suivante
   expect(await page.evaluate(() => localStorage.getItem("bml:role"))).toBe("owner");
-  // déconnexion : plus de rôle, modules de nouveau libres
+  // déconnexion, serveur injoignable (hors ligne) : on est quand même déconnecté de cet appareil, plus de rôle
+  await page.route("**/auth/v1/logout**", (r) => r.abort("internetdisconnected"));
   await page.getByRole("button", { name: /Synchronisé|Synchronisation|Cloud/ }).first().click();
   await page.getByRole("button", { name: "Déconnexion" }).click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("bml:role"))).toBeNull();
+  // déconnexion voulue : pas d'erreur affichée, et pas de bandeau « session perdue » au prochain lancement
+  expect(await page.evaluate(() => localStorage.getItem("bml:manualSignOut"))).toBe("1");
+  await expect(page.getByText(/fetch|Failed/i)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText(/session.*(perdue|expirée)/i)).toHaveCount(0);
 });
 
 test.describe("premier lancement", () => {

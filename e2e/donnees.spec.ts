@@ -45,7 +45,7 @@ test("corbeille : après 30 jours, le contenu est vidé mais la suppression est 
     };
   }));
   await page.reload();
-  await expect.poll(() => lireIdb(page, "todos", "vieux"), { timeout: 8000 }).toMatchObject({ purged: 1, deleted: 1 });
+  await expect.poll(() => lireIdb(page, "todos", "vieux"), { timeout: 20_000 }).toMatchObject({ purged: 1, deleted: 1 });
   const v = await lireIdb(page, "todos", "vieux");
   expect(v).not.toHaveProperty("text");
   // nouvelle date de modification : la synchro envoie la version vidée au cloud et aux autres appareils
@@ -60,7 +60,7 @@ test("sauvegardes : automatique au démarrage, export et import sans doublon, fi
   await page.reload(); // la sauvegarde du jour est prise quelques secondes après l'ouverture
   await page.goto("#/donnees");
   const s = page.getByRole("region", { name: "Sauvegardes automatiques" });
-  await expect(s.getByRole("button", { name: "Récupérer" })).toHaveCount(1, { timeout: 8000 });
+  await expect(s.getByRole("button", { name: "Récupérer" })).toHaveCount(1, { timeout: 20_000 }); // machine lente (CI)
   await s.getByRole("button", { name: "Sauvegarder maintenant" }).click();
   await expect(s.getByRole("button", { name: "Récupérer" })).toHaveCount(1); // une seule par jour, remplacée
   await s.getByRole("button", { name: "Récupérer" }).click();

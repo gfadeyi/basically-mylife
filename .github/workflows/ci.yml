@@ -1,0 +1,54 @@
+# Vérifie chaque pull request avant fusion : tests unitaires (dont règles d'accès SQL sur Postgres en mémoire),
+# compilation, puis tests de bout en bout Playwright (PC et téléphone).
+# Aucun secret : Supabase est simulé par les tests (adresse fictive ci-dessous, jamais contactée).
+name: Vérifier la PR
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VITE_SUPABASE_URL: https://ci-simule.supabase.co
+      VITE_SUPABASE_ANON_KEY: cle-publique-fictive
+      TZ: Europe/Paris # mêmes dates qu'en local (semaines, rappels)
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tests unitaires
+        run: npm test
+
+      - name: Compilation
+        run: npm run build
+
+      - name: Navigateur de test
+        run: npx playwright install --with-deps chromium
+
+      - name: Tests de bout en bout
+        run: npx playwright test
+
+      - name: Traces des tests en échec (même rattrapés à la relance)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-playwright
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
