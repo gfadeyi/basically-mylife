@@ -6,7 +6,7 @@ import { AlternanceTab, EdtTab } from "./EdtTab";
 import { AbsencesTab, ProjetsTab } from "./VieScolaire";
 import { EtudeTab } from "./EtudeTab";
 
-const TABS = [
+export const TABS = [
   { id: "devoirs", label: "Devoirs", C: Devoirs },
   { id: "examens", label: "Examens", C: Revisions },
   { id: "revisions", label: "Révisions", C: AgendaRevisions },

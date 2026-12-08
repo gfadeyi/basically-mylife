@@ -23,7 +23,7 @@ const VIEWS: [View, string][] = [
   ["spontanee", "Candidature spontanée"],
 ];
 
-const TABS = [
+export const TABS = [
   { id: "suivi", label: "Candidatures", C: Suivi },
   { id: "stats", label: "Statistiques", C: StatsPanel },
   { id: "reseau", label: "Contacts et entreprises", C: ReseauPanel },

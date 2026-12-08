@@ -1,7 +1,7 @@
 import type { ModuleDefinition } from "../../core/module";
 import { EcheancesTile } from "./EcheancesTile";
 import { TABLES, useRappels } from "./data";
-import EcolePage from "./EcolePage";
+import EcolePage, { TABS } from "./EcolePage";
 import { CoursDuJourTile, LieuBadge } from "./VieScolaire";
 
 export const ecole: ModuleDefinition = {
@@ -15,5 +15,6 @@ export const ecole: ModuleDefinition = {
   ],
   badge: LieuBadge,
   page: EcolePage,
+  sections: TABS.map(({ id, label }) => ({ id, label })),
   service: () => { useRappels(); return null; },
 };
