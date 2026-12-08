@@ -1,4 +1,4 @@
-import { db, type SyncFields } from "./db";
+import { db, SCHEMA_VERSION, type SyncFields } from "./db";
 
 /**
  * Couche de synchronisation.
@@ -61,7 +61,9 @@ const PULL_OVERLAP_MS = 10_000;
  * `scope` isole les curseurs par compte (ex. id utilisateur Supabase).
  */
 export async function syncWith(adapter: SyncAdapter, scope = "default"): Promise<number> {
-  const pullKey = `bml:lastPull:${adapter.name}:${scope}`; // curseur serveur déjà reçu
+  // curseur serveur déjà reçu, propre à la version du schéma : un appareil mis à jour retire tout une fois,
+  // pour récupérer les tables qu'il ignorait avant (mergeSnapshot les avait sautées)
+  const pullKey = `bml:lastPull:v${SCHEMA_VERSION}:${adapter.name}:${scope}`;
   const pushKey = `bml:lastPush:${adapter.name}:${scope}`; // horloge locale du dernier envoi réussi
   const lastPull = Number(localStorage.getItem(pullKey) ?? 0);
   const lastPush = Number(localStorage.getItem(pushKey) ?? 0);
