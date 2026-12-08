@@ -26,7 +26,8 @@ export const ModeleCvSchema = z.object({
   titre: texte(200).min(1),
   accroche: texte(800).min(1),
   competences: lignes.min(1),
-  sections: z.array(z.object({ id: z.enum(SECTION_IDS), titre: texte(80), lignes })).max(SECTION_IDS.length).default([]),
+  sections: z.array(z.object({ id: z.enum(SECTION_IDS), titre: texte(80), lignes })).max(SECTION_IDS.length)
+    .refine((s) => new Set(s.map((x) => x.id)).size === s.length, "une section en double").default([]),
   profils: z.object({ dev: ProfilSchema, reseau_support: ProfilSchema, technico_commercial: ProfilSchema }).partial().default({}),
 });
 export type ModeleCv = z.infer<typeof ModeleCvSchema>;
@@ -34,6 +35,15 @@ export type Profil = z.infer<typeof ProfilSchema>;
 
 /** Angle de départ pour une catégorie : celui du modèle s'il existe, sinon le CV de base. */
 export const profil = (m: ModeleCv, c: Categorie): Profil => m.profils[c] ?? { titre: m.titre, accroche: m.accroche, competences: m.competences };
+
+/**
+ * Le plan a-t-il été fait sur ce CV ? Ses remplacements doivent retrouver leurs textes d'origine dans le modèle
+ * (sinon le texte à copier mélangerait deux versions du CV : il faut refaire l'aperçu).
+ */
+export const planCompatible = (p: { adaptation: { competences: string[] }; edits: { find: string }[] }, m: ModeleCv) => {
+  const textes = new Set([m.titre, m.accroche, ...m.competences]);
+  return p.adaptation.competences.length === m.competences.length && p.edits.every((e) => e.find.startsWith("⟦") || textes.has(e.find));
+};
 
 /** Faits vérifiables (sections du CV) : l'IA ne met en avant que ce qui figure ici ou dans le CV de base. */
 export const faits = (m: ModeleCv) => m.sections.map((s) => `${s.titre}\n${s.lignes.join("\n")}`).join("\n\n");

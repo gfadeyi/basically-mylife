@@ -15,7 +15,7 @@ import { ExtLink, Field, Input, ProfileBadge, Select, cx, fmtDate } from "./ui";
 /** Veille d'offres : liste triée par pertinence (0-100), actions garder / ignorer / candidater. */
 export function OffersPanel() {
   const offers = useOffers();
-  const cv = useModeleCv();
+  const cv = useModeleCv() ?? null;
   const [tab, setTab] = useState<OfferStatus>("new");
   const [profile, setProfile] = useState<ProfileId | "all">("all");
   const [idfOnly, setIdfOnly] = useState(true);

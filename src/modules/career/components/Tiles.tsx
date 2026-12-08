@@ -91,7 +91,7 @@ export function TodayTile() {
 export function OffersTile() {
   useEffect(() => { void autoVeille(); }, []);
   const offers = useOffers();
-  const cv = useModeleCv();
+  const cv = useModeleCv() ?? null;
   // Top du jour : triées par pertinence (veille + correspondance avec ton CV), les plus récentes d'abord à égalité.
   const fresh = useMemo(() => offers.filter((o) => o.status === "new" && o.inIdf && o.score > 0)
     .map((o) => ({ ...o, pert: pertinence(o, cv) }))

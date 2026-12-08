@@ -9,7 +9,7 @@ import { EXEMPLE } from "../src/modules/career/cv-canva/exemple.ts";
 
 const [fichier, categorie, cv] = process.argv.slice(2);
 if (!fichier) {
-  console.error("Usage : npx tsx scripts/cv-adapt.ts offre.txt [categorie]");
+  console.error("Usage : npx tsx scripts/cv-adapt.ts offre.txt [categorie] [cv-modele.json]");
   process.exit(1);
 }
 const modele = cv ? ModeleCvSchema.parse(JSON.parse(readFileSync(cv, "utf8"))) : EXEMPLE;

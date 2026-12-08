@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { cvComplet, MARQUE_AJOUT, MARQUE_VERIFIER } from "../src/modules/career/cv-canva/apercu.ts";
 import { EXEMPLE as M } from "../src/modules/career/cv-canva/exemple.ts";
-import { ModeleCvSchema } from "../src/modules/career/cv-canva/modele.ts";
+import { ModeleCvSchema, planCompatible } from "../src/modules/career/cv-canva/modele.ts";
 import { detecterAjouts, LIMITES, PlanInvalideError, planDepuisReponse, promptManuel, type PlanCv } from "../src/modules/career/cv-canva/plan.ts";
 
 const plan = {
@@ -66,7 +66,13 @@ assert.ok(planDepuisReponse(JSON.stringify({ ...reponse, competences: m5.compete
 const min = ModeleCvSchema.parse({ nom: "A", titre: "T", accroche: "Acc", competences: ["C"] });
 assert.deepEqual([min.designId, min.sections, min.profils], ["", [], {}]);
 assert.ok(ModeleCvSchema.parse({ ...M, format: "basically-mylife/cv-modele", version: 1 })); // fichier exporté : clés en plus ignorées
-for (const faux of [{ ...M, nom: "" }, { ...M, competences: [] }, { ...M, accroche: "x".repeat(801) }, { ...M, designId: "../x" }, { ...M, sections: [{ id: "autre", titre: "X", lignes: [] }] }, null])
+for (const faux of [{ ...M, nom: "" }, { ...M, competences: [] }, { ...M, accroche: "x".repeat(801) }, { ...M, designId: "../x" }, { ...M, sections: [{ id: "autre", titre: "X", lignes: [] }] }, { ...M, sections: [M.sections[0], M.sections[0]] }, null])
   assert.equal(ModeleCvSchema.safeParse(faux).success, false, JSON.stringify(faux)?.slice(0, 60));
+
+// un plan fait sur une autre version du CV n'est pas recopié avec ce CV
+const planM = planDepuisReponse(JSON.stringify({ ...reponse, titre: "Nouveau titre" }), offre, M);
+assert.ok(planCompatible(planM, M));
+assert.equal(planCompatible(planM, { ...M, titre: "Autre titre" }), false);
+assert.equal(planCompatible(planM, m5), false);
 
 console.log("CV complet : OK");

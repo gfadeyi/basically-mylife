@@ -15,6 +15,7 @@ const idCanva = (v: string) => v.match(/design\/([A-Za-z0-9_-]+)/)?.[1] ?? v.tri
 export function MonCvPanel() {
   const m = useModeleCv();
   const [msg, setMsg] = useState<Message>(null); // ici : survit au rechargement du formulaire
+  if (m === undefined) return null; // encore en lecture : pas de formulaire vide qui serait remplacé
   // clé sur le modèle : un import ou une modification venue d'un autre appareil recharge le formulaire
   return <Formulaire key={JSON.stringify(m)} m={m} msg={msg} setMsg={setMsg} />;
 }
@@ -28,7 +29,8 @@ function Formulaire({ m, msg, setMsg }: { m: ModeleCv | null; msg: Message; setM
       const i = r.error.issues[0];
       return setMsg({ ok: false, t: `À corriger : ${i.path.join(" › ") || "fichier"} (${i.message}).` });
     }
-    await enregistrerModeleCv(r.data);
+    try { await enregistrerModeleCv(r.data); }
+    catch { return setMsg({ ok: false, t: "Enregistrement impossible sur cet appareil (stockage plein ou bloqué) : réessaie." }); }
     setMsg({ ok: true, t: fait });
   }
   function soumettre(e: FormEvent<HTMLFormElement>) {
@@ -38,7 +40,9 @@ function Formulaire({ m, msg, setMsg }: { m: ModeleCv | null; msg: Message; setM
     void enregistrer({
       nom: v("nom"), coordonnees: v("coordonnees"), contexte: v("contexte"), designId: idCanva(v("designId")),
       titre: v("titre"), accroche: v("accroche"), competences: lignes(v("competences")),
-      sections: SECTION_IDS.map((id) => ({ id, titre: m?.sections.find((s) => s.id === id)?.titre ?? TITRES[id], lignes: lignes(v(id)) })).filter((s) => s.lignes.length),
+      // ordre du CV gardé (celui du modèle, puis les sections nouvelles)
+      sections: [...(m?.sections.map((s) => s.id) ?? []), ...SECTION_IDS.filter((id) => !m?.sections.some((s) => s.id === id))]
+        .map((id) => ({ id, titre: m?.sections.find((s) => s.id === id)?.titre ?? TITRES[id], lignes: lignes(v(id)) })).filter((s) => s.lignes.length),
       profils: m?.profils ?? {}, // angles importés : gardés tels quels
     }, "CV modèle enregistré.");
   }

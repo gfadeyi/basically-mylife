@@ -1,5 +1,5 @@
 // Point d'entrée côté appli (sans clé d'API).
-export { faits, LIBELLES, ModeleCvSchema, profil, type Categorie, type ModeleCv, type Profil } from "./modele.ts";
+export { faits, LIBELLES, ModeleCvSchema, planCompatible, profil, type Categorie, type ModeleCv, type Profil } from "./modele.ts";
 export { apercu, cvComplet, MARQUE_AJOUT, MARQUE_VERIFIER } from "./apercu.ts";
 export type { PlanCv, Edit, Adaptation } from "./plan.ts";
 export { promptManuel, planDepuisReponse } from "./plan.ts";

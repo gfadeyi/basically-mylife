@@ -56,9 +56,10 @@ export function CvPanel({ app }: { app: Application }) {
           {busy ? "Adaptation du CV… (≈ 30 s)" : app.kind === "spontanee" ? "Adapter mon CV à cette entreprise" : "Générer mon CV adapté à cette offre"}
         </button>
       )}
-      {!modele && <p className="text-sm text-muted">Pas encore de CV modèle : <a className="underline" href="#/career/moncv">renseigne-le dans Mon CV</a> (ou importe ton fichier).</p>}
+      {!!app.cv_plan && !!modele && !text && <p className="text-sm text-muted" role="note">Cet aperçu a été fait avec une autre version de ton CV modèle : refais-le pour obtenir le texte à copier.</p>}
+      {modele === null && <p className="text-sm text-muted">Pas encore de CV modèle : <a className="underline" href="#/career/moncv">renseigne-le dans Mon CV</a> (ou importe ton fichier).</p>}
       {error && <p className="text-coral" role="alert">{error}</p>}
-      {(!text || unavailable) && <ManualMode key={String(unavailable)} app={app} open={unavailable} onDone={() => setError(null)} />}
+      {modele !== undefined && (!text || unavailable) && <ManualMode key={String(unavailable)} app={app} open={unavailable} onDone={() => setError(null)} />}
     </section>
   );
 }

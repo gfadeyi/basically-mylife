@@ -55,7 +55,8 @@ export const useObjectif = () => useLiveQuery(async () => (await table<Objectif>
 const CV_MODELE = "cv-modele";
 const lireModele = (r: unknown): ModeleCv | null => { const x = ModeleCvSchema.safeParse(r); return x.success ? x.data : null; };
 export const lireModeleCv = async () => lireModele(await getVivant(T.settings, CV_MODELE));
-export const useModeleCv = () => useLiveQuery(lireModeleCv, []) ?? null;
+/** undefined : encore en lecture ; null : pas de CV modèle. */
+export const useModeleCv = () => useLiveQuery(lireModeleCv, []);
 export const enregistrerModeleCv = (m: ModeleCv) => save(T.settings, { ...m, id: CV_MODELE });
 
 export const setObjectif = (weeklyGoal: number) => save<Objectif & { id: string }>(T.settings, { id: "objectif", weeklyGoal });

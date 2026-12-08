@@ -1,5 +1,5 @@
 // Supabase Edge Function « cv-adapt » (Deno).
-// Chaque demande porte « modele » : le CV modèle du compte (validé ici, voir cv-canva/modele.ts).
+// Chaque demande porte aussi « modele: ModeleCv » : le CV modèle du compte (validé ici, voir cv-canva/modele.ts) ; sans lui : 400.
 // POST { action: "plan", offre: string, categorie?: Categorie }           -> PlanCv (aucune action Canva)
 // POST { action: "kit", page: string, mode: "offre"|"spontanee", categorie?, url? } -> Kit (message, lettre, contacts…)
 // POST { action: "entretien", page: string, categorie? }                -> Entretien (pitch, questions, réponses)

@@ -4,7 +4,7 @@
 import { alive, patch, save, table, getVivant } from "../../core/db";
 import { httpFetch, isDesktop } from "../../core/platform";
 import { supabase } from "../../core/supabase";
-import { apercu, cvComplet, planDepuisReponse, promptManuel, type Entretien, type Kit, type ModeleCv, type PlanCv } from "./cv-canva/index.ts";
+import { apercu, cvComplet, planCompatible, planDepuisReponse, promptManuel, type Entretien, type Kit, type ModeleCv, type PlanCv } from "./cv-canva/index.ts";
 import { classifyOffer } from "./classify";
 import { createApplication, lireModeleCv, T } from "./data";
 import { offerId } from "./offerId";
@@ -97,8 +97,9 @@ const offerText = (o: Pick<JobOffer, "title" | "company" | "location" | "descrip
  * Si le profil n'avait pas été détecté, l'IA le choisit et complète entreprise / poste.
  */
 export async function prepareCv(app: Application, offer: JobOffer, detected = true): Promise<PlanCv> {
+  const modele = await modeleRequis(); // prérequis manquant : pas un échec de génération
   try {
-    const plan = await invoke<PlanCv>("cv-adapt", { action: "plan", offre: offerText(offer), categorie: detected ? app.profile : undefined, modele: await modeleRequis() });
+    const plan = await invoke<PlanCv>("cv-adapt", { action: "plan", offre: offerText(offer), categorie: detected ? app.profile : undefined, modele });
     return await savePlan(app, offer, detected, plan);
   } catch (e) {
     await patch<Application>(T.apps, app.id, { cv_status: "erreur" });
@@ -162,7 +163,8 @@ export const isGeminiUnavailable = (message: string) => /quota|trop de demandes|
 export const cvPreview = (app: Application) => (app.cv_plan ? apercu(app.cv_plan as PlanCv) : null);
 
 /** Tout le CV adapté (sections du modèle + suggestions marquées), prêt à coller dans une copie du CV modèle Canva. */
-export const cvText = (app: Application, m: ModeleCv | null) => (app.cv_plan && m ? cvComplet(app.cv_plan as PlanCv, m) : null);
+export const cvText = (app: Application, m: ModeleCv | null | undefined) =>
+  app.cv_plan && m && planCompatible(app.cv_plan as PlanCv, m) ? cvComplet(app.cv_plan as PlanCv, m) : null;
 
 /** Offre trouvée par la veille -> candidature (sans rien générer : le CV est proposé ensuite). */
 export async function applicationForOffer(o: JobOffer): Promise<Application> {
