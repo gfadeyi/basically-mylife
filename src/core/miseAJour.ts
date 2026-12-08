@@ -69,6 +69,12 @@ export async function installerMaj() {
   changer({ statut: "installation", progres: 0, erreur: undefined });
   let total = 0, fait = 0;
   try {
+    // relit latest.json : la version trouvée plus tôt a pu être remplacée (et son installeur retiré) depuis
+    const { check } = await import("@tauri-apps/plugin-updater");
+    const frais = await check();
+    if (!frais) { update = null; changer({ statut: "a-jour", nouvelle: undefined, progres: null }); return; }
+    update = frais;
+    changer({ nouvelle: { version: frais.version, notes: frais.body ?? "" } });
     await update.downloadAndInstall((e) => {
       if (e.event === "Started") total = e.data.contentLength ?? 0;
       if (e.event === "Progress") {

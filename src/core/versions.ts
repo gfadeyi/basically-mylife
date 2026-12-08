@@ -6,6 +6,7 @@ export const scriptPrincipal = (html: string) => /<script[^>]*\ssrc="([^"]*asset
 /** Message lisible pour une erreur de vérification ou d'installation. Pur. */
 export function messageMaj(e: unknown): string {
   const m = e instanceof Error ? e.message : String(e ?? "");
+  if (/404|not found/i.test(m) && /download|status/i.test(m)) return "Ce fichier de mise à jour n'est plus sur le serveur : relance la vérification pour obtenir la dernière version.";
   if (/not (found|allowed|initialized)|unknown plugin|plugin .*updater/i.test(m)) return "Cette version a été compilée sans mise à jour automatique : installe la dernière version depuis le site.";
   if (/network|fetch|dns|connect|timed? ?out|offline|request/i.test(m)) return "Serveur de mise à jour injoignable : vérifie la connexion puis réessaie.";
   if (/signature/i.test(m)) return "La mise à jour téléchargée n'a pas une signature valide : elle n'a pas été installée.";

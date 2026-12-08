@@ -71,6 +71,7 @@ Ensuite, c'est automatique : tu pousses du code, et 10 min plus tard l'appli pro
 | Warning « Secrets IONOS absents » | les secrets SFTP du déploiement web ne sont pas encore créés |
 | Erreur « incorrect updater private key password » | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` ne correspond pas à la clé |
 | L'encart n'apparaît jamais | l'appli installée a été compilée sur ton PC (sans mise à jour) : installe une fois le .exe de la Release. Sinon vérifie que l'URL de `latest.json` s'ouvre |
+| « Download request failed with status: 404 » | une version d'avant la 0.1.39 avait trouvé une mise à jour remplacée depuis. Quitte l'appli depuis la barre système et relance-la : elle trouvera la dernière. Le serveur garde maintenant les 5 derniers installeurs, et l'appli relit `latest.json` juste avant d'installer |
 | « signature verification failed » à l'installation | `TAURI_UPDATER_PUBKEY` ne correspond pas à la clé privée : regénère les deux, remets les 3 secrets, et réinstalle une fois à la main |
 
 `npm run desktop:build` marche toujours en local ; ce build-là ne se met simplement pas à jour tout seul.
