@@ -59,6 +59,26 @@ export const lireModeleCv = async () => lireModele(await getVivant(T.settings, C
 export const useModeleCv = () => useLiveQuery(lireModeleCv, []);
 export const enregistrerModeleCv = (m: ModeleCv) => save(T.settings, { ...m, id: CV_MODELE });
 
+/** Un import remplace tout le CV : l'ancien est gardé à part, restaurable (une seule sauvegarde, la dernière). */
+const CV_SAUVEGARDE = "cv-modele-avant-import";
+export async function remplacerModeleCv(m: ModeleCv) {
+  const avant = await lireModeleCv();
+  if (avant) await save(T.settings, { ...avant, id: CV_SAUVEGARDE, sauvegardeLe: new Date().toISOString() });
+  await enregistrerModeleCv(m);
+}
+export const useSauvegardeCv = () => useLiveQuery(async () => {
+  const r = await getVivant<{ sauvegardeLe?: string }>(T.settings, CV_SAUVEGARDE);
+  const m = lireModele(r);
+  return m ? { m, le: r?.sauvegardeLe } : null;
+}, []);
+/** Remet le CV sauvegardé ; le CV actuel prend sa place (restaurer deux fois revient au point de départ). */
+export async function restaurerModeleCv() {
+  const r = await getVivant<{ sauvegardeLe?: string }>(T.settings, CV_SAUVEGARDE);
+  const ancien = lireModele(r);
+  if (!ancien) return;
+  await remplacerModeleCv(ancien);
+}
+
 export const setObjectif = (weeklyGoal: number) => save<Objectif & { id: string }>(T.settings, { id: "objectif", weeklyGoal });
 
 /** Modèles en vigueur : ceux par défaut (remplacés par la version modifiée, même id) puis ceux créés. */
