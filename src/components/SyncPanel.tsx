@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "../core/supabase";
 import { downloadBackup, importBackup } from "../core/sync";
 import { LAST_EMAIL_KEY, type useSync } from "./useSync";
@@ -26,6 +26,24 @@ export function SignedOutBanner(props: { sync: ReturnType<typeof useSync>; onCli
         Ce que tu vois ici n'est pas synchronisé avec tes autres appareils. Connecte-toi : tes données locales seront fusionnées, rien n'est perdu.
       </p>
       <button className="btn btn-sm shrink-0" onClick={props.onClick}>Se connecter</button>
+    </div>
+  );
+}
+
+/** Hors ligne : rassure, rien n'est perdu ; tout part dès le retour du réseau. */
+export function OfflineBanner() {
+  // suit le réseau directement : utile aussi sans compte cloud (l'appli reste utilisable)
+  const [online, setOnline] = useState(() => navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(navigator.onLine);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", on);
+    return () => { window.removeEventListener("online", on); window.removeEventListener("offline", on); };
+  }, []);
+  if (online) return null;
+  return (
+    <div role="status" className="rounded-2xl border border-line bg-panel-2 px-4 py-3 text-sm">
+      <strong>Hors ligne.</strong> Tu peux continuer : tout est gardé sur cet appareil et sera synchronisé dès le retour du réseau.
     </div>
   );
 }

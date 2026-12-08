@@ -27,3 +27,20 @@ console.log("check-hub : OK");
   assert.equal(filtrer(cmds, "").length, 3);
   console.log("check-hub (commandes) : OK");
 }
+
+{
+  const { dansCorbeille, aPurger, pierreTombale, joursRestants, libelle, aSauvegarder, enTrop } = await import("../src/core/corbeille.ts");
+  const J = 86_400_000, now = 100 * J;
+  const r = { id: "a", updatedAt: now - 5 * J, deleted: 1, title: "Note" };
+  assert.ok(dansCorbeille(r, now)); assert.ok(!aPurger(r, now)); assert.equal(joursRestants(r, now), 25);
+  const vieux = { ...r, updatedAt: now - 31 * J };
+  assert.ok(!dansCorbeille(vieux, now)); assert.ok(aPurger(vieux, now));
+  assert.deepEqual(pierreTombale(vieux), { id: "a", updatedAt: now - 31 * J, deleted: 1, purged: 1 });
+  assert.ok(!aPurger(pierreTombale(vieux), now)); // déjà vidé
+  assert.ok(!dansCorbeille({ ...r, deleted: 0 }, now));
+  assert.equal(libelle({ id: "x", updatedAt: 0, text: "Acheter\ndu pain" }), "Acheter");
+  assert.equal(libelle({ id: "x", updatedAt: 0, day: "2026-12-08" }), "2026-12-08");
+  assert.ok(aSauvegarder(undefined, now)); assert.ok(!aSauvegarder(now - J / 2, now)); assert.ok(aSauvegarder(now - J, now));
+  assert.deepEqual(enTrop([1, 5, 3, 9, 2].map((at) => ({ at })), 3).map((x) => x.at), [2, 1]);
+  console.log("check-hub (corbeille, sauvegardes) : OK");
+}

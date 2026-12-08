@@ -47,6 +47,8 @@ export function onLocalChange(cb: () => void): () => void {
   return () => listeners.delete(cb);
 }
 const notify = () => listeners.forEach((cb) => cb());
+/** Prévient la synchro d'une écriture faite hors de save/patch/remove (restauration, fusion). */
+export const notifyLocalChange = notify;
 
 export function table<T>(name: string): Table<Rec<T>, string> {
   return db.table(name);
