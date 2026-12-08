@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { db } from "../core/db";
 import { PREFS_TABLE, setPrefs, type Prefs, type Theme } from "../core/prefs";
 import { pieger } from "../modules/productivity/focusEvent";
+import { modules } from "../modules/registry";
 
 // Accueil vu sur cet appareil : ne revient pas, même avant que la synchro ait rapatrié les réglages.
 const VU = "bml:accueil";
@@ -30,12 +31,13 @@ export function useAccueil(p: Pick<Prefs, "name" | "accueil">, syncPret: boolean
 export function Accueil({ themeActuel }: { themeActuel: Theme }) {
   const [name, setName] = useState("");
   const [theme, setTheme] = useState<Theme>(themeActuel);
+  const [off, setOff] = useState<string[]>([]);
   /** « C'est parti » enregistre le prénom et le thème ; « Passer » ne touche à rien d'autre que la marque. */
   function finir(e: FormEvent | null, garder: boolean) {
     e?.preventDefault();
-    const n = name.trim().slice(0, 40), t = theme; // lus maintenant : setPrefs écrit plus tard
+    const n = name.trim().slice(0, 40), t = theme, o = off.length < modules.length ? off : []; // lus maintenant : setPrefs écrit plus tard
     try { localStorage.setItem(VU, "1"); } catch { /* le réglage synchronisé suffit */ }
-    void setPrefs(() => (garder ? { ...(n ? { name: n } : {}), ...(t !== themeActuel ? { theme: t } : {}), accueil: true } : { accueil: true }));
+    void setPrefs(() => (garder ? { ...(n ? { name: n } : {}), ...(t !== themeActuel ? { theme: t } : {}), ...(o.length ? { modulesOff: o } : {}), accueil: true } : { accueil: true }));
   }
   return (
     <div data-overlay className="fixed inset-0 z-50 grid place-items-center bg-ink/80 p-4 backdrop-blur-sm">
@@ -57,6 +59,19 @@ export function Accueil({ themeActuel }: { themeActuel: Theme }) {
                 <input type="radio" name="accueil-theme" className="sr-only" checked={theme === v} onChange={() => setTheme(v)} />{l}
               </label>
             ))}
+          </div>
+        </fieldset>
+        <fieldset className="flex flex-col gap-2">
+          <legend className="label mb-1">Ce qui t'intéresse (modifiable dans Mon profil)</legend>
+          <div className="flex flex-wrap gap-2">
+            {modules.map((m) => {
+              const on = !off.includes(m.id);
+              return (
+                <label key={m.id} className={`chip cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--accent)] ${on ? "chip-on" : ""}`}>
+                  <input type="checkbox" className="sr-only" checked={on} onChange={(e) => { const v = e.target.checked; setOff((x) => (v ? x.filter((i) => i !== m.id) : [...x, m.id])); }} />{m.name}
+                </label>
+              );
+            })}
           </div>
         </fieldset>
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted">

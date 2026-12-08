@@ -1,31 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
+import { ID, json, ouvrirPanneau, supabaseSimule } from "./supabase-simule";
 import AxeBuilder from "@axe-core/playwright";
-
-const ID = "11111111-1111-4111-8111-111111111111";
-const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
-
-/** Faux Supabase : connexion, table records vide, fonction « inscription » réglable ; temps réel coupé. */
-async function supabaseSimule(page: Page, inscription: (body: Record<string, string>) => { status: number; body: unknown }) {
-  await page.routeWebSocket(/realtime/, () => {});
-  await page.route("**/functions/v1/inscription", async (r) => {
-    if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
-    const res = inscription(r.request().postDataJSON());
-    return r.fulfill(json(res.body, res.status));
-  });
-  await page.route("**/auth/v1/token**", (r) => r.fulfill(json({
-    access_token: "jeton-de-test", token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "r",
-    user: { id: ID, aud: "authenticated", role: "authenticated", email: "sam@exemple.test", app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() },
-  })));
-  await page.route("**/rest/v1/records**", (r) => r.fulfill(r.request().method() === "GET" ? json([]) : { status: 201, headers: { "access-control-allow-origin": "*" }, body: "" }));
-}
-
-async function ouvrirPanneau(page: Page) {
-  await page.goto("/");
-  const chip = page.getByRole("button", { name: /Cloud : non connecté|Local uniquement/ });
-  await chip.waitFor();
-  test.skip(/Local/.test(await chip.innerText()), "Synchro cloud non configurée (.env absent)");
-  await chip.click();
-}
 
 test("inscription sur invitation : erreurs claires, puis compte créé et connecté", async ({ page }) => {
   let recu: Record<string, string> | null = null, reponse = { status: 403, body: { erreur: "Code d'invitation inconnu, expiré ou déjà utilisé." } as unknown };
