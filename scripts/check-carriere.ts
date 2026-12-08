@@ -68,3 +68,20 @@ console.log("check-carriere : OK");
   assert.equal(remplir("Bonjour {contact},", { contactName: "Jean $& Co" }), "Bonjour Jean $& Co,");
   console.log("check-carriere (suivi) : OK");
 }
+
+{
+  const { starManquant, starTexte, promptEntretien, expirentBientot, frise } = await import("../src/modules/career/preparation.ts");
+  const r = { question: "Un conflit en équipe ?", situation: "Projet de groupe de 4.", tache: "Livrer à temps.", action: "J'ai réparti les tâches.", resultat: "" };
+  assert.deepEqual(starManquant(r), ["Résultat"]);
+  assert.equal(starTexte(r), "Projet de groupe de 4. Livrer à temps. J'ai réparti les tâches.");
+  const p = promptEntretien({ poste: "Dev", entreprise: "Acme", offre: "React et Node", competences: ["React"], projets: [{ title: "Site", description: "Un site\nvitrine" }], reponses: [r] });
+  assert.ok(p.includes("poste de Dev chez Acme") && p.includes('"""\nReact et Node\n"""') && p.includes("- React") && p.includes("- Site : Un site vitrine") && p.includes("Un conflit en équipe ? → Projet"));
+  assert.ok(!promptEntretien({ poste: "Dev", entreprise: "Acme", competences: [], projets: [], reponses: [] }).includes("Mes compétences"));
+  const certs = [
+    { name: "CCNA", kind: "certification", expiresAt: "2027-01-15" }, { name: "AZ-900", kind: "certification", expiresAt: "2028-01-01" },
+    { name: "Vieille", kind: "certification", expiresAt: "2026-10-01" }, { name: "React", kind: "competence" },
+  ] as const;
+  assert.deepEqual(expirentBientot([...certs], "2026-12-08").map((c) => c.name), ["Vieille", "CCNA"]);
+  assert.deepEqual(frise([{ date: "2024-09-01", title: "Bac", kind: "formation", end: "2025-06-30" }, { date: "2025-09-01", title: "Bachelor", kind: "formation" }]).map((e) => e.title), ["Bachelor", "Bac"]);
+  console.log("check-carriere (préparation, parcours) : OK");
+}

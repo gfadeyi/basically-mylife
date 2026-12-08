@@ -16,6 +16,10 @@ export const T = {
   schools: "career_schools",
   templates: "career_templates",
   settings: "career_settings",
+  answers: "career_answers",
+  timeline: "career_timeline",
+  portfolio: "career_portfolio",
+  skills: "career_skills",
 } as const;
 
 // Index Dexie déclarés au socle (en plus de id / updatedAt / deleted).
@@ -28,7 +32,13 @@ export const TABLES = {
   [T.schools]: "deadline",
   [T.templates]: "kind",
   [T.settings]: "",
+  [T.answers]: "",
+  [T.timeline]: "date",
+  [T.portfolio]: "date",
+  [T.skills]: "kind, expiresAt",
 };
+
+export const useListe = <R,>(t: string) => useLiveQuery(() => alive<R>(t).toArray(), [t]) ?? [];
 
 export interface Contact { name: string; company?: string; role?: string; email?: string; phone?: string; linkedin?: string; notes?: string; lastContact?: string; nextContact?: string }
 export interface Company { name: string; website?: string; sector?: string; size?: string; notes?: string; rating?: number }

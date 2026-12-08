@@ -12,6 +12,8 @@ import { StatsPanel } from "./StatsPanel";
 import { ReseauPanel } from "./ReseauPanel";
 import { EcolesPanel } from "./EcolesPanel";
 import { ModelesPanel } from "./ModelesPanel";
+import { EntretiensPanel } from "./EntretiensPanel";
+import { ParcoursPanel } from "./ParcoursPanel";
 
 type View = "pipeline" | "offres" | "lien" | "spontanee";
 const VIEWS: [View, string][] = [
@@ -27,6 +29,8 @@ const TABS = [
   { id: "reseau", label: "Contacts et entreprises", C: ReseauPanel },
   { id: "ecoles", label: "Écoles", C: EcolesPanel },
   { id: "modeles", label: "Modèles", C: ModelesPanel },
+  { id: "entretiens", label: "Entretiens", C: EntretiensPanel },
+  { id: "parcours", label: "Parcours", C: ParcoursPanel },
 ];
 const sub = () => window.location.hash.replace(/^#\/?career\/?/, "");
 
