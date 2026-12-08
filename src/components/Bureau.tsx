@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { isDesktop } from "../core/platform";
 
-/** .exe : le raccourci global (Ctrl+Alt+Espace) et le menu de la barre système ouvrent la recherche. */
+/** .exe : le raccourci global (Win+Alt+J) et le menu de la barre système ouvrent la recherche. */
 export function usePaletteBureau(ouvrir: () => void) {
   useEffect(() => {
     if (!isDesktop) return;
     let fin: (() => void) | undefined, stop = false;
-    void import("@tauri-apps/api/event").then(({ listen }) => listen("palette", ouvrir)).then((u) => { if (stop) u(); else fin = u; });
+    void import("@tauri-apps/api/event").then(({ listen }) => listen("palette", ouvrir))
+      .then((u) => { if (stop) u(); else fin = u; })
+      .catch((e) => console.warn("Recherche depuis la barre système indisponible", e));
     return () => { stop = true; fin?.(); };
   }, [ouvrir]);
 }
@@ -15,9 +17,11 @@ export function usePaletteBureau(ouvrir: () => void) {
 export function DemarrageAuto() {
   const [actif, setActif] = useState<boolean | null>(null);
   const [err, setErr] = useState("");
+  const [raccourci, setRaccourci] = useState<string | null | undefined>(undefined);
   useEffect(() => {
     if (!isDesktop) return;
     void import("@tauri-apps/plugin-autostart").then((a) => a.isEnabled()).then(setActif, () => setErr("Réglage indisponible."));
+    void import("@tauri-apps/api/core").then((c) => c.invoke<string | null>("raccourci_global")).then(setRaccourci, () => setRaccourci(null));
   }, []);
   if (!isDesktop) return null;
   async function basculer(v: boolean) {
@@ -38,7 +42,8 @@ export function DemarrageAuto() {
       {err && <p role="alert" className="text-sm text-coral">{err}</p>}
       <ul className="list-disc pl-5 text-sm text-muted">
         <li>Fermer la fenêtre la range dans la barre système ; « Quitter » depuis son icône ferme l'appli.</li>
-        <li><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>Espace</kbd>, depuis n'importe quelle appli : ouvre la recherche.</li>
+        {raccourci && <li><kbd>{raccourci.split("+").join(" + ")}</kbd>, depuis n'importe quelle appli : ouvre la recherche.</li>}
+        {raccourci === null && <li>Raccourci global indisponible : une autre appli utilise déjà Win + Alt + J. La recherche reste dans le menu de l'icône.</li>}
       </ul>
     </section>
   );

@@ -1,6 +1,13 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
+test("navigateur : pas de réglage PC", async ({ page }) => {
+  await page.goto("#/reglages");
+  await expect(page.getByRole("heading", { name: "Profil et apparence" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Appli PC" })).toHaveCount(0);
+});
+
+test.describe("appli PC (pont Tauri simulé)", () => {
 // Simule l'appli PC : un faux pont Tauri (invoke + rappels) dans la page, avant le chargement de l'appli.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -18,6 +25,7 @@ test.beforeEach(async ({ page }) => {
         if (cmd === "plugin:autostart|is_enabled") return auto;
         if (cmd === "plugin:autostart|enable") { auto = true; return null; }
         if (cmd === "plugin:autostart|disable") { auto = false; return null; }
+        if (cmd === "raccourci_global") return "__raccourci" in window ? (window as unknown as { __raccourci: null }).__raccourci : "Win+Alt+J";
         return null; // mises à jour, etc. : rien
       },
     };
@@ -44,6 +52,7 @@ test("réglages : lancer avec Windows", async ({ page }) => {
   const c = page.getByRole("checkbox", { name: /Lancer avec Windows/ });
   await expect(c).toBeEnabled();
   await expect(c).not.toBeChecked();
+  await expect(page.getByRole("region", { name: "Appli PC" })).toContainText("Win + Alt + J, depuis n'importe quelle appli");
   await c.click(); // case pilotée par la réponse du système : on clique puis on attend l'état
   await expect(c).toBeChecked();
   expect(await page.evaluate(() => (window as unknown as { __auto: () => boolean }).__auto())).toBe(true);
@@ -55,10 +64,11 @@ test("réglages : lancer avec Windows", async ({ page }) => {
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
 
-test("navigateur : pas de réglage PC", async ({ browser }) => {
-  const page = await browser.newPage(); // sans le faux pont
-  await page.goto("http://localhost:1420/#/reglages");
-  await expect(page.getByRole("heading", { name: "Profil et apparence" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Appli PC" })).toHaveCount(0);
-  await page.close();
+test("raccourci pris par une autre appli : Réglages le dit", async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { __raccourci: null }).__raccourci = null; });
+  await page.goto("#/reglages");
+  const r = page.getByRole("region", { name: "Appli PC" });
+  await expect(r).toContainText("Raccourci global indisponible");
+  await expect(r).not.toContainText("depuis n'importe quelle appli");
+});
 });

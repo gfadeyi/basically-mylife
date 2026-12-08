@@ -6,7 +6,7 @@ export const NOUVEAUTES: { id: string; date: string; titre: string; points: stri
     id: "2026-12-bureau", date: "2026-12-08", titre: "Appli PC : barre système et raccourci",
     points: [
       "L'appli PC a son icône dans la barre système ; fermer la fenêtre l'y range, « Quitter » la ferme.",
-      "Ctrl + Alt + Espace, depuis n'importe quelle appli : ouvre la recherche.",
+      "Win + Alt + J, depuis n'importe quelle appli : ouvre la recherche.",
       "Réglages : « Lancer avec Windows », discrètement dans la barre système.",
     ],
   },

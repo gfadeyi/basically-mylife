@@ -16,6 +16,24 @@ fn enregistrer_prompt(app: tauri::AppHandle, nom: String, contenu: String) -> Re
     Ok(chemin.display().to_string())
 }
 
+/// Raccourci global affiché à l'utilisateur. Win+Alt : tout Ctrl+Alt+… vaut AltGr+… sous Windows (on volerait une touche de saisie).
+#[cfg(desktop)]
+const RACCOURCI: &str = "Win+Alt+J";
+
+/// Le raccourci global a-t-il pu être pris ? (faux si une autre appli l'utilise déjà)
+#[cfg(desktop)]
+struct RaccourciActif(bool);
+
+#[tauri::command]
+#[allow(unused_variables)]
+fn raccourci_global(app: tauri::AppHandle) -> Option<String> {
+    #[cfg(desktop)]
+    if app.state::<RaccourciActif>().0 {
+        return Some(RACCOURCI.into());
+    }
+    None
+}
+
 /// Argument ajouté au lancement automatique avec Windows : l'appli démarre cachée dans la barre système.
 #[cfg(desktop)]
 const ARG_DEMARRAGE: &str = "--demarrage";
@@ -32,13 +50,14 @@ fn montrer(app: &tauri::AppHandle) {
 
 /// Barre système : clic gauche = afficher, menu = Afficher / Recherche rapide / Quitter.
 #[cfg(desktop)]
-fn barre_systeme(app: &tauri::App) -> tauri::Result<()> {
+fn barre_systeme(app: &tauri::App, raccourci_actif: bool) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     use tauri::Emitter;
 
     let afficher = MenuItem::with_id(app, "afficher", "Afficher", true, None::<&str>)?;
-    let recherche = MenuItem::with_id(app, "recherche", "Recherche rapide (Ctrl+Alt+Espace)", true, None::<&str>)?;
+    let libelle = if raccourci_actif { format!("Recherche rapide ({RACCOURCI})") } else { "Recherche rapide".into() };
+    let recherche = MenuItem::with_id(app, "recherche", libelle, true, None::<&str>)?;
     let quitter = MenuItem::with_id(app, "quitter", "Quitter", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&afficher, &recherche, &quitter])?;
     TrayIconBuilder::with_id("principal")
@@ -80,7 +99,7 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         // Redémarrage de l'appli après une mise à jour.
         .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![enregistrer_prompt])
+        .invoke_handler(tauri::generate_handler![enregistrer_prompt, raccourci_global])
         .setup(|app| {
             // Mises à jour automatiques : actives seulement dans les builds GitHub Actions,
             // qui injectent la clé publique et l'adresse de latest.json (plugins.updater).
@@ -101,8 +120,8 @@ pub fn run() {
                     Some(vec![ARG_DEMARRAGE]),
                 ))?;
 
-                // Raccourci global Ctrl+Alt+Espace : affiche l'appli et ouvre la recherche, même depuis une autre fenêtre.
-                let raccourci = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::Space);
+                // Raccourci global Win+Alt+J : affiche l'appli et ouvre la recherche, même depuis une autre fenêtre.
+                let raccourci = Shortcut::new(Some(Modifiers::SUPER | Modifiers::ALT), Code::KeyJ);
                 app.handle().plugin(
                     tauri_plugin_global_shortcut::Builder::new()
                         .with_handler(move |app, s, e| {
@@ -113,19 +132,25 @@ pub fn run() {
                         })
                         .build(),
                 )?;
-                // Déjà pris par une autre appli : l'appli fonctionne sans.
-                {
+                // Déjà pris par une autre appli : l'appli fonctionne sans, et Réglages le signale.
+                let actif = {
                     use tauri_plugin_global_shortcut::GlobalShortcutExt;
-                    let _ = app.global_shortcut().register(raccourci);
-                }
-
-                barre_systeme(app)?;
-
-                // Démarrage automatique : reste dans la barre système au lieu d'ouvrir la fenêtre.
-                if std::env::args().any(|a| a == ARG_DEMARRAGE) {
-                    if let Some(w) = app.get_webview_window("main") {
-                        let _ = w.hide();
+                    match app.global_shortcut().register(raccourci) {
+                        Ok(()) => true,
+                        Err(e) => {
+                            eprintln!("raccourci global {RACCOURCI} indisponible : {e}");
+                            false
+                        }
                     }
+                };
+                app.manage(RaccourciActif(actif));
+
+                barre_systeme(app, actif)?;
+
+                // La fenêtre est créée cachée (tauri.conf.json) : on l'affiche, sauf au lancement avec Windows
+                // où l'appli reste discrètement dans la barre système (pas de fenêtre qui clignote).
+                if !std::env::args().any(|a| a == ARG_DEMARRAGE) {
+                    montrer(app.handle());
                 }
             }
             Ok(())
