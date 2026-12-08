@@ -17,11 +17,14 @@ import { Accueil, useAccueil } from "./components/Accueil";
 import { modulesActifs, useProfil } from "./core/profil";
 import { MonProfil } from "./components/MonProfil";
 import { Admin } from "./components/Admin";
+import { Amis } from "./components/Amis";
+import { usePartageAuto } from "./core/social";
 
 /** Pages et onglets des modules actifs, pour la palette. */
 const commandesDe = (actifs: ModuleDefinition[]): Commande[] => [
   { id: "p-auj", label: "Aujourd'hui", group: "Aller à", href: "#/aujourdhui" },
   { id: "p-tout", label: "Accueil (toutes les tuiles)", group: "Aller à", href: "#/", keywords: "tout hub" },
+  { id: "p-amis", label: "Amis et classement", group: "Aller à", href: "#/amis", keywords: "social ami code partage classement semaine" },
   { id: "p-profil", label: "Mon profil", group: "Aller à", href: "#/profil", keywords: "compte nom modules activer desactiver role" },
   { id: "p-reg", label: "Réglages", group: "Aller à", href: "#/reglages", keywords: "prenom theme couleur animations" },
   { id: "p-donnees", label: "Données : corbeille et sauvegardes", group: "Aller à", href: "#/donnees", keywords: "corbeille restaurer supprime sauvegarde export import backup" },
@@ -115,6 +118,7 @@ export default function App() {
   const prefs = usePrefs();
   useApplyPrefs(prefs);
   const profil = useProfil(sync.session?.user.id, sync.ready);
+  usePartageAuto(sync.session?.user.id, prefs.partage);
   // modules désactivés : ni page, ni tuile, ni palette, ni service (leurs données restent, intactes)
   const actifs = useMemo(() => modulesActifs(modules, prefs.modulesOff, profil.role), [prefs.modulesOff, profil.role]);
   const allTiles = useMemo(() => tuilesDe(actifs), [actifs]);
@@ -145,7 +149,7 @@ export default function App() {
 
   const head = route?.split("/")[0] ?? "";
   const current = actifs.find((m) => m.id === head) ?? null; // #/sport/seance -> module sport
-  const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" || head === "donnees" || head === "profil" || head === "admin" ? head : null;
+  const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" || head === "donnees" || head === "profil" || head === "admin" || head === "amis" ? head : null;
   const Page = current?.page;
   // sur la page d'un module, toutes ses tuiles s'affichent (le masquage ne vaut que pour l'accueil, où on peut l'annuler)
   const { shown, hidden } = arrange(current ? allTiles.filter((x) => x.m === current) : allTiles, current ? { ...prefs, hidden: [] } : prefs);
@@ -198,6 +202,8 @@ export default function App() {
         <main className="flex-1">
           <p className="card max-w-xl text-sm">Le module « {modules.find((m) => m.id === head)!.name} » est retiré de ton affichage. Ses données sont intactes : <a className="underline" href="#/profil">remets-le dans Mon profil</a>.</p>
         </main>
+      ) : special === "amis" ? (
+        <main className="flex-1"><Amis session={sync.session} nom={profil.displayName} /></main>
       ) : special === "admin" ? (
         <main className="flex-1"><Admin role={profil.role} session={sync.session} /></main>
       ) : special === "profil" ? (

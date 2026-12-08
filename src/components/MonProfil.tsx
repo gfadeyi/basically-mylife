@@ -39,7 +39,7 @@ export function MonProfil({ profil, session }: { profil: Profil & { renommer: (n
                 <button className="btn" disabled={visible == null}>Enregistrer</button>
               </span>
             </label>
-            <p className="text-xs text-muted">Seul ce nom est montré aux autres comptes : jamais ton e-mail ni tes données.</p>
+            <p className="text-xs text-muted">Seul ce nom est montré aux autres comptes : jamais ton e-mail ni tes données. <a className="underline" href="#/amis">Amis et classement</a></p>
           </form>
         )}
         {msg && <p className="text-sm text-lime" role="status">{msg}</p>}

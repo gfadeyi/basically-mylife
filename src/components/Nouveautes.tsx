@@ -3,6 +3,13 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-amis", date: "2026-12-08", titre: "Amis et classement de la semaine",
+    points: [
+      "Page Amis (recherche « amis ») : échange ton code ami, accepte les demandes.",
+      "Si tu l'actives, tes amis voient 4 totaux de ta semaine (séances, étude, tâches, habitudes) et un classement. Rien d'autre n'est partagé.",
+    ],
+  },
+  {
     id: "2026-12-admin", date: "2026-12-08", titre: "Administration des invitations",
     points: ["Propriétaire : Mon profil → Administration pour créer, copier ou retirer un code d'invitation et voir les comptes."],
   },
