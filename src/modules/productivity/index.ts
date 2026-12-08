@@ -24,6 +24,8 @@ export const productivity: ModuleDefinition = {
     prod_habitudes_log: "habit, day",
     prod_journal: "day",
     prod_objectifs: "year",
+    prod_budget: "date, category",
+    prod_budget_env: "",
   },
   page: ProductivitePage,
   sections: TABS.map(({ id, label }) => ({ id, label })),

@@ -82,14 +82,17 @@ test("palette Ctrl+K : aller à un onglet, ajouter une tâche ; raccourcis g et 
   await expect(pal).toBeHidden();
 
   await page.keyboard.press("/");
+  await expect(pal).toBeVisible();
   await pal.getByRole("combobox").fill("Acheter du café");
   await expect(pal.getByRole("option").first()).toHaveText(/Ajouter « Acheter du café » à la todo du jour/);
   await page.keyboard.press("Enter");
+  await expect(pal).toBeHidden(); // fermée une fois la tâche enregistrée ; sinon Ctrl+K la refermerait
   await page.goto("#/aujourdhui");
   await expect(page.getByRole("region", { name: /Todo du jour/ })).toContainText("Acheter du café");
 
   // flèches + Échap rend le focus
   await page.keyboard.press("Control+K");
+  await expect(pal).toBeVisible();
   await pal.getByRole("combobox").fill("reglages");
   await page.keyboard.press("Escape");
   await expect(pal).toBeHidden();
