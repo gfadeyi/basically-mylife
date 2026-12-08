@@ -19,5 +19,21 @@ export default defineConfig({
   envPrefix: ["VITE_", "TAURI_ENV_"],
   // Identifiant du build : l'appli enregistre sw.js?v=<id>, donc chaque déploiement installe un service worker neuf avec son propre cache.
   define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
-  build: { target: "es2022", outDir: "dist" },
+  build: {
+    target: "es2022",
+    outDir: "dist",
+    rolldownOptions: {
+      output: {
+        // bibliothèques à part : elles changent rarement, donc restent en cache d'un déploiement à l'autre
+        codeSplitting: {
+          groups: [
+            // [\\/] : séparateur de chemin Windows ou Unix
+            { name: "react", test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: "supabase", test: /node_modules[\\/](@supabase|iceberg-js|tslib)[\\/]/ },
+            { name: "donnees", test: /node_modules[\\/](dexie|dexie-react-hooks|zod)[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
 });

@@ -9,6 +9,7 @@ import { appliquerTheme, prefsEnCache } from "./core/prefs";
 import "./styles.css";
 import { Erreur } from "./components/Erreur";
 import { capterErreursGlobales } from "./core/erreurs";
+import { mettreEnCache } from "./core/paresseux";
 
 declare const __BUILD_ID__: string; // posé par vite.config.ts (define)
 
@@ -19,6 +20,8 @@ appliquerTheme(prefsEnCache()); // thème choisi appliqué avant le premier rend
 // Version web installable (PWA) : le service worker met l'appli en cache. Jamais dans le .exe ni en dev.
 if (import.meta.env.PROD && !isDesktop && "serviceWorker" in navigator) {
   window.addEventListener("load", () => void navigator.serviceWorker.register(`./sw.js?v=${__BUILD_ID__}`));
+  // première prise en main : ce qui a été chargé avant lui passe dans son cache (appli complète hors ligne)
+  navigator.serviceWorker.addEventListener("controllerchange", mettreEnCache, { once: true });
 }
 
 // Demande au navigateur de ne pas effacer la base locale pour faire de la place (sans effet si refusé).

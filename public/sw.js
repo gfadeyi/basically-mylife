@@ -37,7 +37,9 @@ async function networkFirst(request, key) {
 
 async function cacheFirst(request) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(request);
+  // fichiers immuables : un « Vary: Origin » du serveur ne doit pas empêcher de les retrouver (mis en cache par un fetch
+  // sans Origin, demandés par un <script crossorigin> qui en envoie un)
+  const hit = await cache.match(request, { ignoreVary: true });
   if (hit) return hit;
   const res = await fetch(request);
   if (cacheable(res)) await cache.put(request, res.clone());

@@ -3,7 +3,11 @@ import { useLiveQuery } from "dexie-react-hooks";
 import type { ModuleDefinition } from "../../core/module";
 import { alive, patch, remove, save } from "../../core/db";
 import { todayKey } from "../../core/platform";
-import SportPage, { TABS } from "./SportPage";
+import { paresseux } from "../../core/paresseux";
+import { SECTIONS } from "./sections";
+
+// page chargée à la demande (préchargée ensuite en arrière-plan) : l'ouverture de l'appli reste légère
+const SportPage = paresseux(() => import("./SportPage"));
 import { TodayTile } from "./TodayTile";
 import { TABLES } from "./model";
 
@@ -173,5 +177,5 @@ export const sport: ModuleDefinition = {
     { id: "week", title: "Semaine d'entraînement", size: "tall", component: SportTile },
   ],
   page: SportPage,
-  sections: TABS.map(({ id, label }) => ({ id, label })),
+  sections: SECTIONS.map(({ id, label }) => ({ id, label })),
 };

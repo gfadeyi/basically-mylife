@@ -1,3 +1,5 @@
+import type { ComponentType } from "react";
+import { SECTIONS } from "./sections";
 import { useEffect, useState } from "react";
 import { Devoirs } from "./Devoirs";
 import { AgendaRevisions, Revisions } from "./PlanningRevisions";
@@ -6,17 +8,18 @@ import { AlternanceTab, EdtTab } from "./EdtTab";
 import { AbsencesTab, ProjetsTab } from "./VieScolaire";
 import { EtudeTab } from "./EtudeTab";
 
-export const TABS = [
-  { id: "devoirs", label: "Devoirs", C: Devoirs },
-  { id: "examens", label: "Examens", C: Revisions },
-  { id: "revisions", label: "Révisions", C: AgendaRevisions },
-  { id: "notes", label: "Notes", C: Notes },
-  { id: "etude", label: "Étude", C: EtudeTab },
-  { id: "edt", label: "Emploi du temps", C: EdtTab },
-  { id: "alternance", label: "Alternance", C: AlternanceTab },
-  { id: "absences", label: "Absences", C: AbsencesTab },
-  { id: "projets", label: "Projets", C: ProjetsTab },
-];
+const COMPOSANTS = {
+  devoirs: Devoirs,
+  examens: Revisions,
+  revisions: AgendaRevisions,
+  notes: Notes,
+  etude: EtudeTab,
+  edt: EdtTab,
+  alternance: AlternanceTab,
+  absences: AbsencesTab,
+  projets: ProjetsTab,
+} satisfies Record<(typeof SECTIONS)[number]["id"], ComponentType>;
+export const TABS = SECTIONS.map((s) => ({ ...s, C: COMPOSANTS[s.id] }));
 
 const sub = () => window.location.hash.replace(/^#\/?ecole\/?/, "");
 
