@@ -57,10 +57,13 @@ test("sauvegardes : automatique au démarrage, export et import sans doublon, fi
   await page.getByRole("button", { name: "+ Tâche" }).click();
   await page.getByRole("form", { name: "Nouvelle tâche" }).getByLabel("Tâche").fill("Préparer l'oral");
   await page.getByRole("button", { name: "Ajouter" }).click();
+  // la tâche affichée vient de la base : elle est écrite. Sinon, sur une machine lente, on rechargerait une base
+  // encore vide et la sauvegarde du jour n'aurait rien à garder (vu en CI grâce à la trace)
+  await expect(page.getByText("Préparer l'oral")).toBeVisible();
   await page.reload(); // la sauvegarde du jour est prise quelques secondes après l'ouverture
   await page.goto("#/donnees");
   const s = page.getByRole("region", { name: "Sauvegardes automatiques" });
-  await expect(s.getByRole("button", { name: "Récupérer" })).toHaveCount(1, { timeout: 20_000 }); // machine lente (CI)
+  await expect(s.getByRole("button", { name: "Récupérer" })).toHaveCount(1, { timeout: 10_000 });
   await s.getByRole("button", { name: "Sauvegarder maintenant" }).click();
   await expect(s.getByRole("button", { name: "Récupérer" })).toHaveCount(1); // une seule par jour, remplacée
   await s.getByRole("button", { name: "Récupérer" }).click();
