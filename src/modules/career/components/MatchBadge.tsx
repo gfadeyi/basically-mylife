@@ -1,9 +1,10 @@
 import { cvMatch } from "../match";
+import { useModeleCv } from "../data";
 import type { CSSProperties } from "react";
 
 /** « CV 70 % » : part des compétences demandées par l'offre présentes dans ton CV, avec le détail au survol. */
 export function MatchBadge({ title, description, detail = false }: { title?: string; description?: string; detail?: boolean }) {
-  const m = cvMatch({ title, description });
+  const m = cvMatch({ title, description }, useModeleCv());
   if (m.score === null) return null;
   const tint = m.score >= 70 ? "var(--color-lime)" : m.score >= 40 ? "var(--color-amber)" : "var(--color-coral)";
   const tip = `Dans ton CV : ${m.covered.join(", ") || "—"}\nManquant : ${m.missing.join(", ") || "rien"}`;

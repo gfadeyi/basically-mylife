@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { genererJson, type Tour } from "./gemini.ts";
-import { FACTS, LIGNE_COORDONNEES, MASTER, MASTER_DESIGN_ID, NOM } from "./master.ts";
-import { PROFILS, type Categorie } from "./profiles.ts";
+import { CATEGORIES, faits, LIBELLES, profil, type Categorie, type ModeleCv } from "./modele.ts";
 
 /** Ce que le modèle renvoie pour une offre. */
 const AdaptationSchema = z.object({
@@ -38,34 +37,40 @@ export interface PlanCv {
   alertes: string[];
 }
 
-const SYSTEM = `Tu adaptes le CV d'un étudiant en alternance à une offre précise, pour passer les filtres ATS et convaincre un recruteur.
+const SYSTEM = `Tu adaptes le CV d'un candidat (sa situation est dans <contexte>) à une offre précise, pour passer les filtres ATS et convaincre un recruteur.
 
 Règles :
 - Tu n'inventes rien. Tu ne peux citer que des compétences, outils, expériences et chiffres présents dans le CV ou la liste de faits fournis. Un mot-clé de l'offre que le candidat n'a pas va dans mots_cles_absents, jamais dans le CV.
 - Tu reprends le vocabulaire exact de l'offre quand le candidat a la compétence (ex. l'offre dit « helpdesk N1 » et le CV dit « support utilisateurs » : tu peux écrire « support utilisateurs (helpdesk N1) »).
 - Pars du profil de la catégorie choisie et ajuste-le à l'offre ; ne réécris pas tout si le profil convient déjà.
-- Le CV Canva est en positions fixes : un bloc qui gagne une ligne chevauche la section suivante. Donc titre ≤ 130 caractères, accroche ≤ 480 caractères, exactement 7 lignes de compétences au format « Libellé : éléments », chacune ≤ 115 caractères sauf une seule au plus qui peut aller jusqu'à 130.
-- Le rythme « 2 jours école / 3 jours entreprise » reste dans le titre et l'accroche.
+- Le CV Canva est en positions fixes : un bloc qui gagne une ligne chevauche la section suivante. Donc titre ≤ 130 caractères, accroche ≤ 480 caractères, exactement autant de lignes de compétences que le modèle, au format « Libellé : éléments », chacune ≤ 115 caractères sauf une seule au plus qui peut aller jusqu'à 130.
+- Ce que le <contexte> impose (rythme d'alternance, disponibilité) reste dans le titre et l'accroche.
 - Français, ton professionnel, pas de première personne dans le titre.
-- suggestions : 0 à 6 lignes à AJOUTER au CV pour cette offre, chacune rattachée à une section (competences, experiences, projets, formation, centres_interet). Elles reformulent ou mettent en avant ce que le candidat a déjà fait, avec le vocabulaire de l'offre ; pour experiences, commence par le poste concerné (ex. « Téléconseiller Intelcia : … »). Ne répète pas une ligne déjà présente. a_verifier = true dès qu'une suggestion s'appuie sur un outil, une tâche ou un fait absent du CV et des faits ; sinon false.
+- suggestions : 0 à 6 lignes à AJOUTER au CV pour cette offre, chacune rattachée à une section (competences, experiences, projets, formation, centres_interet). Elles reformulent ou mettent en avant ce que le candidat a déjà fait, avec le vocabulaire de l'offre ; pour experiences, commence par le poste concerné (ex. « Vendeur Boutique X : … »). Ne répète pas une ligne déjà présente. a_verifier = true dès qu'une suggestion s'appuie sur un outil, une tâche ou un fait absent du CV et des faits ; sinon false.
 - remarques : 1 à 3 phrases pour le candidat (points forts à appuyer en entretien, manques importants).`;
 
-function buildPrompt(offre: string, categorie?: Categorie): string {
-  return `<cv_modele>
-NOM: ${NOM}
-${LIGNE_COORDONNEES}
-TITRE: ${MASTER.titre}
-ACCROCHE: ${MASTER.accroche}
-COMPÉTENCES:
-${MASTER.competences.join("\n")}
+const profils = (m: ModeleCv) => Object.fromEntries(CATEGORIES.map((c) => [c, { libelle: LIBELLES[c], ...profil(m, c) }]));
+
+function buildPrompt(offre: string, m: ModeleCv, categorie?: Categorie): string {
+  return `<contexte>
+${m.contexte}
+</contexte>
+
+<cv_modele>
+NOM: ${m.nom}
+${m.coordonnees}
+TITRE: ${m.titre}
+ACCROCHE: ${m.accroche}
+COMPÉTENCES (${m.competences.length} lignes):
+${m.competences.join("\n")}
 </cv_modele>
 
 <faits>
-${FACTS}
+${faits(m)}
 </faits>
 
 <profils>
-${JSON.stringify(PROFILS, null, 2)}
+${JSON.stringify(profils(m), null, 2)}
 </profils>
 
 <offre>
@@ -77,7 +82,7 @@ ${
     ? `La catégorie est imposée : ${categorie}.`
     : "Choisis la catégorie (dev, reseau_support ou technico_commercial) qui correspond le mieux à l'offre."
 }
-Produis le titre, l'accroche et les 7 lignes de compétences adaptés.`;
+Produis le titre, l'accroche et les ${m.competences.length} lignes de compétences adaptés.`;
 }
 
 const STOPWORDS = new Set(
@@ -94,9 +99,9 @@ const tokens = (s: string) =>
  * Repère ce qui pourrait être une invention : mots repris de l'offre mais absents du CV,
  * et noms propres / technos (majuscule ou chiffre) absents du CV.
  */
-export function detecterAjouts(texte: string, offre: string): string[] {
+export function detecterAjouts(texte: string, offre: string, m: ModeleCv): string[] {
   const connus = new Set(
-    tokens([MASTER.titre, MASTER.accroche, ...MASTER.competences, FACTS, JSON.stringify(PROFILS)].join(" ")).map(norm),
+    tokens([m.titre, m.accroche, ...m.competences, faits(m), JSON.stringify(m.profils)].join(" ")).map(norm),
   );
   const offreMots = new Set(tokens(offre).map(norm));
   const alertes = new Set<string>();
@@ -112,10 +117,10 @@ export function detecterAjouts(texte: string, offre: string): string[] {
 /** Limites mesurées sur le CV Canva (police 13 px, largeur 704 px) : au-delà, le bloc gagne une ligne et chevauche la section suivante. */
 export const LIMITES = { titre: 130, accroche: 480, ligneCourte: 115, ligneLongue: 130, lignesLonguesMax: 1 } as const;
 
-function verifierContraintes(a: Adaptation): string[] {
+function verifierContraintes(a: Adaptation, m: ModeleCv): string[] {
   const erreurs: string[] = [];
-  if (a.competences.length !== MASTER.competences.length)
-    erreurs.push(`${a.competences.length} lignes de compétences au lieu de ${MASTER.competences.length}`);
+  if (a.competences.length !== m.competences.length)
+    erreurs.push(`${a.competences.length} lignes de compétences au lieu de ${m.competences.length}`);
   if (a.titre.length > LIMITES.titre) erreurs.push(`titre trop long (${a.titre.length} car.)`);
   if (a.accroche.length > LIMITES.accroche) erreurs.push(`accroche trop longue (${a.accroche.length} car.)`);
   a.competences.forEach((l, i) => {
@@ -132,14 +137,14 @@ function verifierContraintes(a: Adaptation): string[] {
  * le texte de la ligne 4 créerait un doublon que le remplacement suivant toucherait aussi.
  * On passe donc par des marqueurs uniques : ligne -> ⟦CV1⟧, puis ⟦CV1⟧ -> nouveau texte.
  */
-function construireEdits(a: Adaptation): Edit[] {
+function construireEdits(a: Adaptation, m: ModeleCv): Edit[] {
   const directs: Edit[] = [];
-  if (a.titre !== MASTER.titre) directs.push({ section: "titre", find: MASTER.titre, replace: a.titre });
-  if (a.accroche !== MASTER.accroche) directs.push({ section: "accroche", find: MASTER.accroche, replace: a.accroche });
+  if (a.titre !== m.titre) directs.push({ section: "titre", find: m.titre, replace: a.titre });
+  if (a.accroche !== m.accroche) directs.push({ section: "accroche", find: m.accroche, replace: a.accroche });
 
   const versMarqueur: Edit[] = [];
   const depuisMarqueur: Edit[] = [];
-  MASTER.competences.forEach((ligne, i) => {
+  m.competences.forEach((ligne, i) => {
     const nouvelle = a.competences[i];
     if (!nouvelle || nouvelle === ligne) return;
     const marqueur = `⟦CV${i + 1}⟧`;
@@ -155,8 +160,8 @@ export class PlanInvalideError extends Error {}
  * Analyse une offre et renvoie le plan d'adaptation du CV, sans toucher à Canva.
  * @param categorie à passer si le tracker connaît déjà la catégorie de l'offre.
  */
-export async function planifierCv(offre: string, opts: { categorie?: Categorie } = {}): Promise<PlanCv> {
-  const tours: Tour[] = [{ role: "user", text: buildPrompt(offre, opts.categorie) }];
+export async function planifierCv(offre: string, m: ModeleCv, opts: { categorie?: Categorie } = {}): Promise<PlanCv> {
+  const tours: Tour[] = [{ role: "user", text: buildPrompt(offre, m, opts.categorie) }];
 
   // Un essai, puis une correction si le plan sort des limites de mise en page.
   let adaptation: Adaptation | null = null;
@@ -164,7 +169,7 @@ export async function planifierCv(offre: string, opts: { categorie?: Categorie }
     const { data, texte } = await genererJson(AdaptationSchema, SYSTEM, tours);
     adaptation = data;
 
-    const erreurs = verifierContraintes(adaptation);
+    const erreurs = verifierContraintes(adaptation, m);
     if (!erreurs.length) break;
     if (essai === 2) throw new PlanInvalideError(`Plan hors contraintes : ${erreurs.join(" ; ")}`);
     tours.push(
@@ -173,37 +178,37 @@ export async function planifierCv(offre: string, opts: { categorie?: Categorie }
     );
   }
   if (!adaptation) throw new PlanInvalideError("Aucun plan produit.");
-  return finaliserPlan(adaptation, offre);
+  return finaliserPlan(adaptation, offre, m);
 }
 
 /** Même suite pour Gemini et pour une réponse collée : contrôle anti-invention, puis plan. */
-function finaliserPlan(a: Adaptation, offre: string): PlanCv {
+function finaliserPlan(a: Adaptation, offre: string, m: ModeleCv): PlanCv {
   // On ne se fie pas qu'au modèle : un mot absent du CV suffit à marquer la suggestion « à vérifier ».
-  a.suggestions = a.suggestions.map((s) => ({ ...s, a_verifier: s.a_verifier || detecterAjouts(s.texte, offre).length > 0 }));
+  a.suggestions = a.suggestions.map((s) => ({ ...s, a_verifier: s.a_verifier || detecterAjouts(s.texte, offre, m).length > 0 }));
 
   const date = new Date().toISOString().slice(0, 10);
   return {
-    source_design_id: MASTER_DESIGN_ID,
+    source_design_id: m.designId,
     nom_copie: `CV ${a.entreprise} - ${a.poste} (${date})`,
     adaptation: a,
-    edits: construireEdits(a),
-    alertes: detecterAjouts([a.titre, a.accroche, ...a.competences].join(" "), offre),
+    edits: construireEdits(a, m),
+    alertes: detecterAjouts([a.titre, a.accroche, ...a.competences].join(" "), offre, m),
   };
 }
 
 /** Mode secours sans API : prompt complet à coller dans une IA du navigateur (mêmes règles que cv-adapt). */
-export function promptManuel(offre: string, categorie?: Categorie): string {
+export function promptManuel(offre: string, m: ModeleCv, categorie?: Categorie): string {
   const { $schema: _, ...schema } = z.toJSONSchema(AdaptationSchema) as Record<string, unknown>;
   return `${SYSTEM}
 
-${buildPrompt(offre, categorie)}
+${buildPrompt(offre, m, categorie)}
 
 Réponds UNIQUEMENT avec un objet JSON valide conforme au schéma ci-dessous : aucun texte avant ou après, pas de bloc de code.
 ${JSON.stringify(schema, null, 2)}`;
 }
 
 /** Valide la réponse collée comme une réponse Gemini (schéma + limites), puis applique le même contrôle anti-invention. */
-export function planDepuisReponse(reponse: string, offre: string): PlanCv {
+export function planDepuisReponse(reponse: string, offre: string, m: ModeleCv): PlanCv {
   // Les IA du navigateur entourent souvent le JSON de texte ou de ```json : on garde du premier { au dernier }.
   const debut = reponse.indexOf("{");
   const fin = reponse.lastIndexOf("}");
@@ -214,7 +219,7 @@ export function planDepuisReponse(reponse: string, offre: string): PlanCv {
   const r = AdaptationSchema.safeParse(brut);
   if (!r.success)
     throw new PlanInvalideError(`Format incorrect : ${r.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "racine"} ${i.message}`).join(" ; ")}`);
-  const erreurs = verifierContraintes(r.data);
+  const erreurs = verifierContraintes(r.data, m);
   if (erreurs.length) throw new PlanInvalideError(`Hors limites : ${erreurs.join(" ; ")}. Demande à l'IA de corriger ces points.`);
-  return finaliserPlan(r.data, offre);
+  return finaliserPlan(r.data, offre, m);
 }

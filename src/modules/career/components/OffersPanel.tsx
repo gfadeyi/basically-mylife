@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { patch } from "../../../core/db";
-import { T, useApplications, useOffers, useSources } from "../data";
+import { T, useApplications, useModeleCv, useOffers, useSources } from "../data";
 import { applicationForOffer, MANUAL_SOURCES } from "../cv";
 import { Workbench } from "./Workbench";
 import { MatchBadge } from "./MatchBadge";
@@ -15,6 +15,7 @@ import { ExtLink, Field, Input, ProfileBadge, Select, cx, fmtDate } from "./ui";
 /** Veille d'offres : liste triée par pertinence (0-100), actions garder / ignorer / candidater. */
 export function OffersPanel() {
   const offers = useOffers();
+  const cv = useModeleCv();
   const [tab, setTab] = useState<OfferStatus>("new");
   const [profile, setProfile] = useState<ProfileId | "all">("all");
   const [idfOnly, setIdfOnly] = useState(true);
@@ -28,8 +29,8 @@ export function OffersPanel() {
     .filter((o) => o.status === tab)
     .filter((o) => profile === "all" || o.profile === profile)
     .filter((o) => !idfOnly || o.inIdf)
-    .map((o) => ({ o, pert: pertinence(o) }))
-    .sort((a, b) => b.pert - a.pert || (b.o.publishedAt ?? "").localeCompare(a.o.publishedAt ?? "")), [found, tab, profile, idfOnly]);
+    .map((o) => ({ o, pert: pertinence(o, cv) }))
+    .sort((a, b) => b.pert - a.pert || (b.o.publishedAt ?? "").localeCompare(a.o.publishedAt ?? "")), [found, tab, profile, idfOnly, cv]);
 
   const [runError, setRunError] = useState<string | null>(null);
   async function run() {

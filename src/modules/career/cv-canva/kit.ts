@@ -2,8 +2,7 @@
 // lettre de motivation, personnes à contacter. Même règle que le CV : rien d'inventé.
 import { z } from "zod";
 import { genererJson } from "./gemini.ts";
-import { FACTS, MASTER } from "./master.ts";
-import { PROFILS, type Categorie } from "./profiles.ts";
+import { CATEGORIES, faits, LIBELLES, type Categorie, type ModeleCv } from "./modele.ts";
 
 export const KitSchema = z.object({
   entreprise: z.string(),
@@ -27,7 +26,7 @@ export const KitSchema = z.object({
 export type Kit = z.infer<typeof KitSchema>;
 export type KitMode = "offre" | "spontanee";
 
-const SYSTEM = `Tu prépares la candidature d'un étudiant en alternance (Bachelor Informatique ESGI Paris, rythme 2 jours école / 3 jours entreprise).
+const SYSTEM = `Tu prépares la candidature d'un candidat dont la situation est décrite dans <contexte>.
 
 Règles absolues :
 - Tu n'inventes rien sur le candidat : tu ne cites que des compétences, expériences, projets et chiffres présents dans <cv> et <faits>.
@@ -40,23 +39,31 @@ Règles absolues :
 - conseils : 1 à 3 conseils concrets (ce qu'il faut mettre en avant, ce qui manque).
 - Français.`;
 
-export async function preparerKit(
-  page: string,
-  opts: { mode: KitMode; categorie?: Categorie; url?: string },
-): Promise<Kit> {
-  const prompt = `<cv>
-TITRE: ${MASTER.titre}
-ACCROCHE: ${MASTER.accroche}
+/** Contexte, CV de base et faits : ce sur quoi l'IA a le droit de s'appuyer. */
+const candidat = (m: ModeleCv) => `<contexte>
+${m.contexte}
+</contexte>
+
+<cv>
+TITRE: ${m.titre}
+ACCROCHE: ${m.accroche}
 COMPÉTENCES:
-${MASTER.competences.join("\n")}
+${m.competences.join("\n")}
 </cv>
 
 <faits>
-${FACTS}
-</faits>
+${faits(m)}
+</faits>`;
+
+export async function preparerKit(
+  page: string,
+  m: ModeleCv,
+  opts: { mode: KitMode; categorie?: Categorie; url?: string },
+): Promise<Kit> {
+  const prompt = `${candidat(m)}
 
 <profils>
-${Object.values(PROFILS).map((p) => `${p.id} : ${p.libelle}`).join("\n")}
+${CATEGORIES.map((c) => `${c} : ${LIBELLES[c]}`).join("\n")}
 </profils>
 
 <page url="${opts.url ?? ""}">
@@ -77,7 +84,7 @@ export const EntretienSchema = z.object({
 });
 export type Entretien = z.infer<typeof EntretienSchema>;
 
-const SYSTEM_ENTRETIEN = `Tu prépares un étudiant en alternance à un entretien pour une offre (ou une candidature spontanée) précise.
+const SYSTEM_ENTRETIEN = `Tu prépares un candidat (situation dans <contexte>) à un entretien pour une offre (ou une candidature spontanée) précise.
 Règles absolues : les réponses ne s'appuient que sur <cv> et <faits> (aucune expérience, compétence ou chiffre inventé) ;
 si l'offre demande quelque chose que le candidat n'a pas, la réponse le dit honnêtement et montre comment il compte l'apprendre.
 - pitch : « Présentez-vous » en 60 à 90 secondes à l'oral (≤ 900 caractères), relié au poste.
@@ -89,11 +96,12 @@ Français.`;
 
 export async function preparerEntretien(
   page: string,
+  m: ModeleCv,
   opts: { categorie?: Categorie } = {},
 ): Promise<Entretien> {
   const { data } = await genererJson(EntretienSchema, SYSTEM_ENTRETIEN, [{
     role: "user",
-    text: `<cv>\n${MASTER.titre}\n${MASTER.accroche}\n${MASTER.competences.join("\n")}\n</cv>\n\n<faits>\n${FACTS}\n</faits>\n\n<offre>\n${page.slice(0, 15000)}\n</offre>${opts.categorie ? `\n\nAngle de candidature : ${PROFILS[opts.categorie].libelle}.` : ""}`,
+    text: `${candidat(m)}\n\n<offre>\n${page.slice(0, 15000)}\n</offre>${opts.categorie ? `\n\nAngle de candidature : ${LIBELLES[opts.categorie]}.` : ""}`,
   }]);
   return data;
 }

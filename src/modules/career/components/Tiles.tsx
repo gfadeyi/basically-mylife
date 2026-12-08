@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { autoVeille } from "../veille/run";
 // Tuiles Bento affichées sur l'accueil du hub.
 import { useMemo } from "react";
-import { useApplications, useOffers } from "../data";
+import { useApplications, useModeleCv, useOffers } from "../data";
 import { isDue, interviewSoon, markFollowedUp, ACTIVE } from "../automation";
 import { updateApplication } from "../data";
 import { PROFILE_LIST } from "../profiles";
@@ -91,10 +91,11 @@ export function TodayTile() {
 export function OffersTile() {
   useEffect(() => { void autoVeille(); }, []);
   const offers = useOffers();
+  const cv = useModeleCv();
   // Top du jour : triées par pertinence (veille + correspondance avec ton CV), les plus récentes d'abord à égalité.
   const fresh = useMemo(() => offers.filter((o) => o.status === "new" && o.inIdf && o.score > 0)
-    .map((o) => ({ ...o, pert: pertinence(o) }))
-    .sort((a, b) => b.pert - a.pert || b.fetchedAt.localeCompare(a.fetchedAt)), [offers]);
+    .map((o) => ({ ...o, pert: pertinence(o, cv) }))
+    .sort((a, b) => b.pert - a.pert || b.fetchedAt.localeCompare(a.fetchedAt)), [offers, cv]);
   return (
     <button onClick={open} className="flex h-full w-full flex-col text-left">
       <p className="mb-3 text-sm text-muted">{fresh.length} nouvelle(s) en Île-de-France, les 5 meilleures :</p>

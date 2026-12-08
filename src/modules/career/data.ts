@@ -6,6 +6,7 @@ import { statusChange } from "./automation";
 import { classifyOffer } from "./classify";
 import type { ProfileId } from "./profiles";
 import { MODELES_DEFAUT, type Modele } from "./suivi";
+import { ModeleCvSchema, type ModeleCv } from "./cv-canva/index.ts";
 
 export const T = {
   apps: "career_applications",
@@ -50,6 +51,13 @@ export const useContacts = () => useLiveQuery(() => alive<Contact>(T.contacts).s
 export const useCompanies = () => useLiveQuery(() => alive<Company>(T.companies).sortBy("name"), []) ?? [];
 export const useSchools = () => useLiveQuery(() => alive<School>(T.schools).toArray(), []) ?? [];
 export const useObjectif = () => useLiveQuery(async () => (await table<Objectif>(T.settings).get("objectif"))?.weeklyGoal ?? 0, []) ?? 0;
+/** CV modèle du compte (null tant qu'il n'est pas saisi ou importé). */
+const CV_MODELE = "cv-modele";
+const lireModele = (r: unknown): ModeleCv | null => { const x = ModeleCvSchema.safeParse(r); return x.success ? x.data : null; };
+export const lireModeleCv = async () => lireModele(await getVivant(T.settings, CV_MODELE));
+export const useModeleCv = () => useLiveQuery(lireModeleCv, []) ?? null;
+export const enregistrerModeleCv = (m: ModeleCv) => save(T.settings, { ...m, id: CV_MODELE });
+
 export const setObjectif = (weeklyGoal: number) => save<Objectif & { id: string }>(T.settings, { id: "objectif", weeklyGoal });
 
 /** Modèles en vigueur : ceux par défaut (remplacés par la version modifiée, même id) puis ceux créés. */
