@@ -1,4 +1,4 @@
-import { db, SCHEMA_VERSION, type SyncFields } from "./db";
+import { db, notifyLocalChange, SCHEMA_VERSION, type SyncFields } from "./db";
 
 /**
  * Couche de synchronisation.
@@ -79,13 +79,24 @@ async function localIsEmpty(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Éléments remis depuis une sauvegarde ou un fichier : ils gardent leur ancienne date, que le curseur d'envoi a déjà
+ * dépassée. On marque donc « tout renvoyer » : le prochain envoi part de zéro (le serveur ignore ce qu'il a déjà, en
+ * aussi récent ou plus récent). La marque n'est retirée que par un envoi réussi commencé après elle.
+ * shortcut: renvoie toute la base, pas seulement les éléments remis (simple et sûr pour des données perso) ;
+ * à affiner si une base dépasse quelques dizaines de milliers d'éléments (mergeSnapshot renverrait ses lignes).
+ */
+const RENVOYER = "bml:toutRenvoyer";
+export function toutRenvoyer(): void { localStorage.setItem(RENVOYER, String(Date.now())); }
+
 export async function syncWith(adapter: SyncAdapter, scope = "default"): Promise<number> {
   const { pullKey, pushKey } = cursorKeys(adapter, scope);
   // Le navigateur (iOS surtout) peut vider IndexedDB sans toucher au localStorage :
   // base vide mais curseurs présents => on repart de zéro pour tout récupérer.
   if (Number(localStorage.getItem(pullKey) ?? 0) > 0 && (await localIsEmpty())) resetSyncCursors(adapter, scope);
   const lastPull = Number(localStorage.getItem(pullKey) ?? 0);
-  const lastPush = Number(localStorage.getItem(pushKey) ?? 0);
+  const renvoyer = localStorage.getItem(RENVOYER);
+  const lastPush = renvoyer ? 0 : Number(localStorage.getItem(pushKey) ?? 0);
   const startedAt = Date.now();
 
   const remote = await adapter.pull(Math.max(0, lastPull - PULL_OVERLAP_MS));
@@ -98,6 +109,7 @@ export async function syncWith(adapter: SyncAdapter, scope = "default"): Promise
   const local = await exportSnapshot(lastPush);
   if (Object.values(local.tables).some((rows) => rows.length)) await adapter.push(local);
   localStorage.setItem(pushKey, String(startedAt));
+  if (renvoyer && localStorage.getItem(RENVOYER) === renvoyer) localStorage.removeItem(RENVOYER); // pas de nouvelle récupération entre-temps
   return changed;
 }
 
@@ -112,5 +124,7 @@ export async function downloadBackup(): Promise<void> {
 }
 
 export async function importBackup(file: File): Promise<number> {
-  return mergeSnapshot(JSON.parse(await file.text()) as Snapshot);
+  const n = await mergeSnapshot(JSON.parse(await file.text()) as Snapshot);
+  if (n) { toutRenvoyer(); notifyLocalChange(); } // la synchro part tout de suite
+  return n;
 }

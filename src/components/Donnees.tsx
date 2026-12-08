@@ -5,6 +5,7 @@ import { downloadBackup, importBackup } from "../core/sync";
 import { JOURS_CORBEILLE, joursRestants, libelle } from "../core/corbeille";
 import { elementsCorbeille, fusionner, purger, mesSauvegardes, restaurer, sauvegarder, telecharger } from "../core/donnees";
 import { lireJournal, texteJournal, viderJournal } from "../core/erreurs";
+import { listerSauvegardesServeur, lireSauvegardeServeur, type SauvegardeServeur } from "../core/sauvegardesServeur";
 
 const MODULE_DE: Record<string, string> = Object.fromEntries([
   ["hub_settings", "Réglages"],
@@ -14,7 +15,7 @@ const date = (t: number) => new Date(t).toLocaleString("fr-FR", { day: "numeric"
 const taille = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} Mo` : `${Math.max(1, Math.round(n / 1e3))} ko`);
 
 /** Page Données (#/donnees) : corbeille, sauvegardes automatiques, export et import. */
-export function Donnees() {
+export function Donnees({ userId }: { userId?: string }) {
   const [msg, setMsg] = useState("");
   const [tick, setTick] = useState(0); // relit la corbeille après une action
   const corbeille = useLiveQuery(() => elementsCorbeille(), [tick]);
@@ -87,6 +88,8 @@ export function Donnees() {
         </ul>
       </section>
 
+      <SauvegardesServeur userId={userId} action={action} setMsg={setMsg} />
+
       <JournalErreurs />
 
       <section className="card gap-4" aria-label="Export et import">
@@ -142,6 +145,48 @@ function JournalErreurs() {
           {copie && <p className="text-sm text-muted" role="status">{copie}</p>}
         </>
       ) : <p className="text-sm text-muted">Aucune erreur enregistrée.</p>}
+    </section>
+  );
+}
+
+/** Copies prises chaque nuit par le serveur (7 jours) : pour le jour où tous les appareils sont perdus ou abîmés. */
+function SauvegardesServeur({ userId, action, setMsg }: { userId?: string; action: (f: () => Promise<unknown>, ok: string) => Promise<void>; setMsg: (m: string) => void }) {
+  const [liste, setListe] = useState<SauvegardeServeur[] | "absente" | "erreur" | null>(null);
+  const [essai, setEssai] = useState(0);
+  useEffect(() => {
+    if (!userId) return;
+    let actuel = true; // changement de compte pendant la lecture : on ignore l'ancienne réponse
+    setListe(null);
+    listerSauvegardesServeur().then((l) => { if (actuel) setListe(l); }, () => { if (actuel) setListe("erreur"); });
+    return () => { actuel = false; };
+  }, [userId, essai]);
+  return (
+    <section className="card gap-4" aria-label="Sauvegardes du serveur">
+      <h2 className="text-base font-semibold">Sauvegardes du serveur</h2>
+      <p className="text-sm text-muted">Chaque nuit, le serveur garde une copie de ton compte (sans les éléments supprimés) ; les 7 dernières sont gardées. Utile si tous tes appareils sont perdus ou abîmés. « Récupérer » remet ce qui manque sans rien écraser de plus récent.</p>
+      {!userId ? <p className="text-sm text-muted">Connecte-toi au cloud pour les voir.</p>
+        : liste === null ? <p className="text-sm text-muted" role="status">Chargement…</p>
+        : liste === "absente" ? <p className="text-sm text-muted">Pas encore activées sur le serveur (supabase/entretien.sql).</p>
+        : liste === "erreur" ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted">Lecture impossible : vérifie la connexion.
+            <button className="btn btn-sm" onClick={() => setEssai((x) => x + 1)}>Réessayer</button></p>
+        )
+        : (
+          <ul className="flex flex-col gap-0.5">
+            {liste.map((s) => (
+              <li key={s.jour} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-1.5 text-sm hover:bg-panel-2">
+                {/* téléphone : date et taille sur une ligne, boutons dessous ; plus large : tout sur une ligne */}
+                <span className="flex basis-full items-baseline justify-between gap-2 sm:basis-0 sm:flex-1">
+                  {new Date(`${s.jour}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
+                  <span className="whitespace-nowrap text-xs text-muted">{s.lignes} élément{s.lignes > 1 ? "s" : ""} · {taille(s.taille)}</span>
+                </span>
+                <button className="btn btn-sm" aria-label={`Récupérer la sauvegarde du serveur du ${s.jour}`} onClick={() => action(async () => setMsg(`${await fusionner(await lireSauvegardeServeur(s))} élément(s) récupéré(s).`), "")}>Récupérer</button>
+                <button className="btn-ghost btn-sm" aria-label={`Télécharger la sauvegarde du serveur du ${s.jour}`} onClick={() => action(async () => telecharger(await lireSauvegardeServeur(s)), "")}>Télécharger</button>
+              </li>
+            ))}
+            {!liste.length && <li className="text-sm text-muted">Aucune pour l'instant : la première est prise cette nuit.</li>}
+          </ul>
+        )}
     </section>
   );
 }

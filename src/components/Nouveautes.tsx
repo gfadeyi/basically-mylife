@@ -3,6 +3,13 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-serveur", date: "2026-12-08", titre: "Sauvegardes du serveur",
+    points: [
+      "Chaque nuit, le serveur garde une copie de ton compte (7 jours) : Données → Sauvegardes du serveur.",
+      "Ce que tu récupères d'une sauvegarde ou d'un fichier part maintenant aussi vers tes autres appareils.",
+    ],
+  },
+  {
     id: "2026-12-chargement", date: "2026-12-08", titre: "Ouverture plus rapide",
     points: ["Les pages des modules se chargent après l'accueil, en arrière-plan : l'appli s'ouvre plus vite et reste utilisable hors ligne."],
   },

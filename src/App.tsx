@@ -203,7 +203,7 @@ export default function App() {
       {/* écran d'erreur : un écran qui plante laisse la navigation en place ; changer d'écran repart d'un écran neuf */}
       <Erreur key={route} zone={head || "accueil"}>
       {special === "donnees" ? (
-        <main className="flex-1"><Donnees /></main>
+        <main className="flex-1"><Donnees userId={sync.session?.user.id} /></main>
       ) : special === "nouveautes" ? (
         <main className="flex-1"><Nouveautes onSeen={seen} /></main>
       ) : !current && modules.some((m) => m.id === head) ? (
