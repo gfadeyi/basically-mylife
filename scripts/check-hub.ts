@@ -73,3 +73,22 @@ console.log("check-hub : OK");
   assert.equal(ligneEcole([], J, "2026-12-09"), null);
   console.log("check-hub (résumé du jour) : OK");
 }
+
+{
+  const { normaliserCode, nouveauCode, afficherCode, verifierInscription, ALPHABET } = await import("../src/core/inscription.ts");
+  assert.equal(ALPHABET.length, 32);
+  assert.equal(normaliserCode(" abcd-efgh "), "ABCDEFGH");
+  assert.equal(normaliserCode("ABCDEFG0"), null); // 0 exclu
+  assert.equal(normaliserCode("ABC"), null);
+  const c = nouveauCode(); assert.equal(normaliserCode(c), c);
+  assert.equal(nouveauCode(() => new Uint8Array([0, 31, 32, 255, 1, 2, 3, 4])), "A9A9BCDE");
+  assert.equal(afficherCode("ABCDEFGH"), "ABCD-EFGH");
+  const ok = { email: "sam@exemple.test", password: "unlongmotdepasse", code: "abcd-efgh" };
+  assert.equal(verifierInscription(ok), null);
+  assert.match(verifierInscription({ ...ok, email: "sam@" })!, /e-mail/);
+  assert.match(verifierInscription({ ...ok, password: "court" })!, /trop court/);
+  assert.match(verifierInscription({ ...ok, password: "x".repeat(73) })!, /trop long/);
+  assert.match(verifierInscription({ ...ok, code: "ZZZ" })!, /Code/);
+  assert.match(verifierInscription({})!, /e-mail/);
+  console.log("check-hub (invitations) : OK");
+}

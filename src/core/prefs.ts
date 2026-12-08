@@ -16,8 +16,9 @@ export interface Prefs {
   hidden: string[];
   sizes: Record<string, TileSize>;
   resume: string; // heure du résumé du jour (« 08:00 »), "" = désactivé
+  accueil: boolean; // écran de bienvenue déjà vu
 }
-export const PREFS_DEFAUT: Prefs = { theme: "sombre", motion: true, accents: {}, order: [], hidden: [], sizes: {}, resume: "" };
+export const PREFS_DEFAUT: Prefs = { theme: "sombre", motion: true, accents: {}, order: [], hidden: [], sizes: {}, resume: "", accueil: false };
 
 // Une ligne par réglage (« pref.theme », « pref.order »…) : la synchro garde la plus récente de chaque ligne,
 // donc changer le thème sur un appareil n'efface pas le prénom ou la disposition choisis sur un autre.

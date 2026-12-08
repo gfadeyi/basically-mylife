@@ -35,7 +35,7 @@ test("corbeille : une tâche supprimée se restaure, une note se supprime défin
 
 test("corbeille : après 30 jours, le contenu est vidé mais la suppression est gardée pour la synchro", async ({ page }) => {
   await page.goto("#/");
-  await expect(page.getByText(/^Bonjour/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.evaluate(() => new Promise<void>((r) => {
     const o = indexedDB.open("basically-mylife");
     o.onsuccess = () => {

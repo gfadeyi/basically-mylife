@@ -13,6 +13,7 @@ import { AideRaccourcis, Palette } from "./components/Palette";
 import { Nouveautes, nonVues } from "./components/Nouveautes";
 import { usePaletteBureau } from "./components/Bureau";
 import { useResumeQuotidien } from "./components/Notifications";
+import { Accueil, aAccueillir } from "./components/Accueil";
 
 /** Pages et onglets de tous les modules, pour la palette. */
 const COMMANDES: Commande[] = [
@@ -243,6 +244,7 @@ export default function App() {
       {syncOpen && <SyncPanel sync={sync} onClose={() => setSyncOpen(false)} />}
       {palette && <Palette commandes={COMMANDES} actions={actions} onClose={() => setPalette(false)} />}
       {aide && <AideRaccourcis onClose={() => setAide(false)} />}
+      {aAccueillir(prefs, sync.state === "local" || sync.state === "signed-out" || !!sync.lastSync) && <Accueil />}
     </div>
   );
 }

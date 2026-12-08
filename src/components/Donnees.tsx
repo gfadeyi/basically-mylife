@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { modules } from "../modules/registry";
 import { downloadBackup, importBackup } from "../core/sync";
 import { JOURS_CORBEILLE, joursRestants, libelle } from "../core/corbeille";
-import { elementsCorbeille, fusionner, purger, restaurer, sauvegarder, sauvegardes, telecharger } from "../core/donnees";
+import { elementsCorbeille, fusionner, purger, mesSauvegardes, restaurer, sauvegarder, telecharger } from "../core/donnees";
 
 const MODULE_DE: Record<string, string> = Object.fromEntries([
   ["hub_settings", "Réglages"],
@@ -17,7 +17,7 @@ export function Donnees() {
   const [msg, setMsg] = useState("");
   const [tick, setTick] = useState(0); // relit la corbeille après une action
   const corbeille = useLiveQuery(() => elementsCorbeille(), [tick]);
-  const liste = useLiveQuery(() => sauvegardes.snapshots.orderBy("at").reverse().toArray(), []);
+  const liste = useLiveQuery(() => mesSauvegardes(), []);
   const file = useRef<HTMLInputElement>(null);
   const action = async (f: () => Promise<unknown>, ok: string) => {
     try { await f(); if (ok) setMsg(ok); } catch (e) {

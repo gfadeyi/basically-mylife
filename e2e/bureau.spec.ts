@@ -37,7 +37,7 @@ test.beforeEach(async ({ page }) => {
 
 test("raccourci global : l'événement « palette » ouvre la recherche", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /^Bonjour/ })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect.poll(async () => {
     await page.evaluate(() => (window as unknown as { __emettre: (e: string) => void }).__emettre("palette"));
     return page.getByRole("combobox").count();

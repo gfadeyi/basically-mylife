@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "../core/supabase";
 import { downloadBackup, importBackup } from "../core/sync";
+import { verifierInscription } from "../core/inscription";
 import { LAST_EMAIL_KEY, type useSync } from "./useSync";
 
 const LABEL = {
@@ -66,12 +67,31 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
   const [email, setEmail] = useState(() => localStorage.getItem(LAST_EMAIL_KEY) ?? "");
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [mode, setMode] = useState<"connexion" | "inscription">("connexion");
+  const [code, setCode] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function signIn(e: FormEvent) {
     e.preventDefault();
     const { error } = await supabase!.auth.signInWithPassword({ email, password });
     setMsg(error ? error.message : "Connecté. Synchronisation en cours…");
+  }
+
+  /** Création de compte avec un code d'invitation (fonction serveur « inscription »), puis connexion. */
+  async function inscrire(e: FormEvent) {
+    e.preventDefault();
+    const err = verifierInscription({ email, password, code });
+    if (err) { setMsg(err); return; }
+    setMsg("Création du compte…");
+    const { error } = await supabase!.functions.invoke("inscription", { body: { email, password, code } });
+    if (error) {
+      let m = "Création du compte impossible : vérifie ta connexion puis réessaie.";
+      try { m = ((await (error as { context?: Response }).context?.json()) as { erreur?: string })?.erreur ?? m; } catch { /* message par défaut */ }
+      setMsg(m);
+      return;
+    }
+    const r = await supabase!.auth.signInWithPassword({ email, password });
+    setMsg(r.error ? "Compte créé. Connecte-toi avec ton e-mail et ton mot de passe." : "Compte créé, bienvenue !");
   }
 
   async function onImport(file?: File) {
@@ -103,12 +123,23 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
               partager les mêmes données entre tous tes appareils.
             </p>
           )}
-          {supabase && !sync.session && (
-            <form onSubmit={signIn} className="space-y-2">
+          {supabase && !sync.session && mode === "connexion" && (
+            <form onSubmit={signIn} className="space-y-2" aria-label="Connexion">
               <p className="text-sm text-muted">Une seule fois par appareil : la session reste ensuite ouverte.</p>
-              <input className="input" type="email" autoComplete="username" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <input className="input" type="password" autoComplete="current-password" placeholder="Mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <input className="input" type="email" autoComplete="username" placeholder="E-mail" aria-label="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input className="input" type="password" autoComplete="current-password" placeholder="Mot de passe" aria-label="Mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
               <button className="btn-accent w-full">Se connecter</button>
+              <button type="button" className="btn-ghost w-full" onClick={() => { setMode("inscription"); setMsg(null); }}>J'ai un code d'invitation</button>
+            </form>
+          )}
+          {supabase && !sync.session && mode === "inscription" && (
+            <form onSubmit={inscrire} className="space-y-2" aria-label="Créer un compte">
+              <p className="text-sm text-muted">Les comptes se créent sur invitation : demande un code à la personne qui t'a fait découvrir l'appli.</p>
+              <input className="input uppercase placeholder:normal-case" autoComplete="off" placeholder="Code d'invitation (ex. ABCD-EFGH)" aria-label="Code d'invitation" value={code} onChange={(e) => setCode(e.target.value)} />
+              <input className="input" type="email" autoComplete="username" placeholder="E-mail" aria-label="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input className="input" type="password" autoComplete="new-password" placeholder="Mot de passe (10 caractères au moins)" aria-label="Mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <button className="btn-accent w-full">Créer mon compte</button>
+              <button type="button" className="btn-ghost w-full" onClick={() => { setMode("connexion"); setMsg(null); }}>J'ai déjà un compte</button>
             </form>
           )}
           {supabase && sync.session && (
@@ -149,7 +180,7 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
           </div>
         </section>
 
-        {msg && <p className="text-sm text-lime">{msg}</p>}
+        {msg && <p className="text-sm text-lime" role="status">{msg}</p>}
       </div>
     </div>
   );

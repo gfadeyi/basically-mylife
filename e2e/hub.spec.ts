@@ -64,6 +64,8 @@ test("accessibilité : accueil, Aujourd'hui, Réglages, en sombre et en clair", 
     for (const r of ["#/", "#/aujourdhui", "#/reglages", "#/ecole/devoirs", "#/career/stats", "#/sport"]) {
       await page.goto(r);
       await page.waitForTimeout(500);
+      // animations d'apparition finies : un bouton à demi transparent fausserait le contraste mesuré
+      await page.waitForFunction(() => document.getAnimations().every((x) => x.playState !== "running"));
       const res = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
       expect(res.violations.map((v) => `${theme} ${r}: ${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
     }
@@ -72,7 +74,7 @@ test("accessibilité : accueil, Aujourd'hui, Réglages, en sombre et en clair", 
 
 test("palette Ctrl+K : aller à un onglet, ajouter une tâche ; raccourcis g et ?", async ({ page }) => {
   await page.goto("#/");
-  await expect(page.getByText(/^Bonjour/)).toBeVisible(); // appli montée avant les raccourcis
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible(); // appli montée avant les raccourcis
   await page.keyboard.press("Control+K");
   const pal = page.getByRole("dialog", { name: "Palette de commandes" });
   await pal.getByRole("combobox").fill("ecole emploi");
@@ -127,7 +129,7 @@ test("nouveautés : pastille tant que la page n'est pas vue", async ({ page }) =
 
 test("accessibilité de la palette et de l'aide", async ({ page }) => {
   await page.goto("#/");
-  await expect(page.getByText(/^Bonjour/)).toBeVisible(); // appli montée avant les raccourcis
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible(); // appli montée avant les raccourcis
   await page.keyboard.press("Control+K");
   await page.getByRole("combobox").fill("z");
   await expect(page.getByText("Rien ne correspond.")).toBeVisible();
