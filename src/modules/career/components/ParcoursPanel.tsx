@@ -85,7 +85,8 @@ function Competences() {
   async function add(e: FormEvent) {
     e.preventDefault();
     if (!f.name.trim()) return;
-    await save<Competence>(T.skills, { name: f.name.trim(), kind: f.kind, level: f.kind === "competence" ? 3 : undefined, obtainedAt: f.obtainedAt || undefined, expiresAt: f.expiresAt || undefined, url: f.url.trim() || undefined });
+    const cert = f.kind === "certification"; // dates et lien seulement pour une certification (champs cachés sinon)
+    await save<Competence>(T.skills, { name: f.name.trim(), kind: f.kind, level: cert ? undefined : 3, obtainedAt: cert ? f.obtainedAt || undefined : undefined, expiresAt: cert ? f.expiresAt || undefined : undefined, url: cert ? f.url.trim() || undefined : undefined });
     setF({ ...f, name: "", obtainedAt: "", expiresAt: "", url: "" });
   }
   const comps = list.filter((c) => c.kind === "competence").sort((a, b) => (b.level ?? 0) - (a.level ?? 0) || a.name.localeCompare(b.name));
@@ -142,7 +143,7 @@ function Portfolio() {
   const [edit, setEdit] = useState<Rec<Projet> | "new" | null>(null);
   return (
     <Card title="Portfolio" action={<button className="btn-accent" onClick={() => setEdit("new")}>+ Projet</button>}>
-      {edit && <ProjetForm p={edit === "new" ? null : edit} onDone={() => setEdit(null)} />}
+      {edit && <ProjetForm key={edit === "new" ? "new" : edit.id} p={edit === "new" ? null : edit} onDone={() => setEdit(null)} />}
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {list.map((p) => (
           <li key={p.id} className="flex flex-col gap-2 rounded-xl border border-line p-3">

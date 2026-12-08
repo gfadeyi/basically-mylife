@@ -126,6 +126,16 @@ test("entretiens : fiche, prompt à copier, débrief et banque STAR avec entraî
   await page.getByLabel("Préparer une autre candidature").selectOption({ label: "Globex · Administrateur réseau" });
   await expect(page.getByRole("region", { name: "Débrief" }).getByLabel("À améliorer la prochaine fois")).toHaveValue("Mieux expliquer le VLAN");
 
+  // une saisie non enregistrée dans la fiche survit à l'enregistrement du débrief ; « Effacer » garde le débrief
+  await page.getByLabel("Notes après l'entretien").fill("Vu le responsable infra");
+  await page.getByRole("region", { name: "Débrief" }).getByLabel("Suite annoncée").fill("Réponse vendredi");
+  await page.getByRole("region", { name: "Débrief" }).getByRole("button", { name: "Enregistrer le débrief" }).click();
+  await expect(page.getByLabel("Notes après l'entretien")).toHaveValue("Vu le responsable infra");
+  await page.getByRole("region", { name: "Fiche d'entretien" }).getByRole("button", { name: "Effacer" }).click();
+  await expect(page.getByRole("region", { name: "Débrief" }).getByLabel("Suite annoncée")).toHaveValue("Réponse vendredi");
+  await page.getByLabel("Préparer une autre candidature").selectOption({ label: "Choisir…" });
+  await expect(page.getByText("Choisis une candidature pour la préparer.")).toBeVisible();
+
   await page.getByRole("button", { name: "S'entraîner" }).click();
   const t = page.getByRole("region", { name: "Entraînement" });
   await expect(t).toContainText("Une panne difficile ?");

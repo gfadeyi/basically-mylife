@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { patch, remove, save, table, type Rec } from "../../../core/db";
 import { todayKey } from "../../../core/platform";
 import { T, updateApplication, useApplications, useListe } from "../data";
@@ -8,6 +8,7 @@ import { InterviewPanel } from "./InterviewPanel";
 import { RdvPanel } from "./RdvPanel";
 import { Card, StatusBadge } from "./ui";
 
+const debriefRempli = (d?: Debrief) => !!d && (d.ressenti > 0 || !!(d.questions || d.bien || d.ameliorer || d.suite)?.trim());
 const quand = (at: string) => new Date(at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Onglet Entretiens : préparation par candidature, débrief, et banque de réponses STAR avec entraînement. */
@@ -16,9 +17,10 @@ export function EntretiensPanel() {
   const d = new Date();
   const now = `${todayKey(d)}T${d.toTimeString().slice(0, 5)}`; // heure locale, comme la fiche d'entretien
   const avenir = apps.filter((a) => a.rdv?.at && a.rdv.at >= now).sort((a, b) => a.rdv!.at!.localeCompare(b.rdv!.at!));
-  const aDebriefer = apps.filter((a) => a.rdv?.at && a.rdv.at < now && !a.rdv.debrief);
-  const [sel, setSel] = useState<string>("");
-  const app = apps.find((a) => a.id === (sel || avenir[0]?.id || aDebriefer[0]?.id));
+  const aDebriefer = apps.filter((a) => a.rdv?.at && a.rdv.at < now && !debriefRempli(a.rdv.debrief));
+  // undefined : rien choisi encore (on propose le prochain entretien) ; "" : « Choisir… » explicitement
+  const [sel, setSel] = useState<string | undefined>(undefined);
+  const app = apps.find((a) => a.id === (sel ?? avenir[0]?.id ?? aDebriefer[0]?.id));
 
   return (
     <div className="flex flex-col gap-4">
@@ -87,10 +89,21 @@ function PromptCard({ app }: { app: Application }) {
 }
 
 function DebriefCard({ app }: { app: Application }) {
-  const [d, setD] = useState<Debrief>(app.rdv?.debrief ?? { ressenti: 0 });
+  const saved = app.rdv?.debrief ?? { ressenti: 0 };
+  const [d, setD] = useState<Debrief>(saved);
   const [ok, setOk] = useState(false);
+  const dirty = JSON.stringify(d) !== JSON.stringify(saved);
+  const savedKey = JSON.stringify(app.rdv?.debrief ?? null);
+  // relit le débrief s'il change ailleurs (synchro, autre onglet, fiche effacée) tant qu'on n'est pas en train de l'écrire
+  const lastKey = useRef(savedKey);
+  useEffect(() => {
+    if (savedKey === lastKey.current) return;
+    lastKey.current = savedKey;
+    setD((cur) => (JSON.stringify(cur) === savedKey ? cur : app.rdv?.debrief ?? { ressenti: 0 }));
+  }, [savedKey, app.rdv?.debrief]);
   const set = (k: keyof Debrief, v: string | number) => { setD({ ...d, [k]: v }); setOk(false); };
   async function enregistrer() {
+    if (!debriefRempli(d)) return;
     const fresh = await table<Application>(T.apps).get(app.id); // relu : la fiche d'entretien a pu changer à côté
     await updateApplication(app.id, { rdv: { ...(fresh?.rdv ?? {}), debrief: d } });
     setOk(true);
@@ -108,7 +121,7 @@ function DebriefCard({ app }: { app: Application }) {
           <textarea className="input" rows={k === "suite" ? 1 : 2} value={d[k] ?? ""} onChange={(e) => set(k, e.target.value)} /></label>
       ))}
       <div className="flex items-center gap-3">
-        <button className="btn" onClick={enregistrer}>Enregistrer le débrief</button>
+        <button className="btn" disabled={!dirty || !debriefRempli(d)} onClick={enregistrer}>Enregistrer le débrief</button>
         {ok && <span role="status" className="text-sm text-muted">Débrief enregistré.</span>}
       </div>
     </section>
@@ -149,7 +162,7 @@ function BanqueStar() {
           )}
         </section>
       )}
-      {edit && <StarForm r={edit === "new" ? null : edit} onDone={() => setEdit(null)} />}
+      {edit && <StarForm key={edit === "new" ? "new" : edit.id} r={edit === "new" ? null : edit} onDone={() => setEdit(null)} />}
       <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
         {list.map((r) => {
           const manque = starManquant(r);
