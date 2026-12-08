@@ -58,7 +58,7 @@ export function TodoTile() {
             <span className={`flex-1 text-sm ${t.done ? "text-muted line-through" : ""}`}>{t.text}</span>
             <button
               onClick={() => remove("todos", t.id)}
-              className="grid h-6 w-6 place-items-center rounded text-base text-muted opacity-0 transition group-hover/item:opacity-100 focus:opacity-100 hover:text-coral"
+              className="grid h-6 w-6 place-items-center rounded text-base text-muted opacity-0 transition [@media(hover:none)]:opacity-100 group-hover/item:opacity-100 focus:opacity-100 hover:text-coral"
               aria-label={`Supprimer « ${t.text} »`}
             >
               ×

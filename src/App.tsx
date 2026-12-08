@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { modules } from "./modules/registry";
 import { Tile } from "./components/Tile";
-import { SyncBadge, SyncPanel } from "./components/SyncPanel";
+import { SignedOutBanner, SyncBadge, SyncPanel } from "./components/SyncPanel";
 import { useSync } from "./components/useSync";
 
 function useHashRoute() {
@@ -73,6 +73,8 @@ export default function App() {
           <SyncBadge sync={sync} onClick={() => setSyncOpen(true)} />
         </nav>
       </header>
+
+      <SignedOutBanner sync={sync} onClick={() => setSyncOpen(true)} />
 
       {Page ? (
         <main style={{ "--accent": current.accent } as CSSProperties} className="flex-1">

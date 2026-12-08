@@ -37,6 +37,14 @@ export function defineSchema(mods: ModuleDefinition[]): void {
   db.version(SCHEMA_VERSION).stores(stores);
 }
 
+/** Abonnés prévenus à chaque écriture locale (save/patch/remove) : la synchro pousse sans attendre. */
+const listeners = new Set<() => void>();
+export function onLocalChange(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+const notify = () => listeners.forEach((cb) => cb());
+
 export function table<T>(name: string): Table<Rec<T>, string> {
   return db.table(name);
 }
@@ -50,16 +58,19 @@ export async function save<T extends object>(name: string, data: T & { id?: stri
     deleted: 0,
   } as Rec<T>;
   await table<T>(name).put(rec);
+  notify();
   return rec;
 }
 
 export async function patch<T>(name: string, id: string, changes: Partial<T>): Promise<void> {
   await table<T>(name).update(id, { ...changes, updatedAt: Date.now() } as never);
+  notify();
 }
 
 /** Suppression logique : l'enregistrement reste pour que la synchro propage la suppression. */
 export async function remove(name: string, id: string): Promise<void> {
   await db.table(name).update(id, { deleted: 1, updatedAt: Date.now() });
+  notify();
 }
 
 /** Tous les enregistrements vivants d'une table. */
