@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
-import { patch } from "../../../core/db";
-import { todayKey } from "../../../core/platform";
+import { patch } from "../../core/db";
+import { todayKey } from "../../core/platform";
 import { T, fmtJour, useEcheances, useExamens } from "./data";
-import { REVISION_COLOR, TYPES, addDays, type Echeance, type Examen } from "./revisions";
+import { REVISION_COLOR, TYPES, addDays, statutPatch, type Echeance, type Examen } from "./revisions";
 
 const tint = (color: string) => ({ "--tint": color } as CSSProperties);
 
@@ -40,7 +40,7 @@ export function EcheancesTile() {
       {echeances.map((e) => (
         <li key={e.id}>
           <label className="flex items-center gap-3 rounded-lg px-1.5 py-1.5 hover:bg-panel-2">
-            <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" onChange={() => patch<Echeance>(T.echeances, e.id, { done: 1 })} />
+            <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" onChange={() => patch<Echeance>(T.echeances, e.id, statutPatch("fait"))} />
             <span className="min-w-0 flex-1 truncate text-sm">{e.subject} · {e.title}</span>
             <span style={tint(e.date < today ? "var(--color-coral)" : TYPES.find((t) => t.id === e.type)!.color)} className="badge first-letter:uppercase">
               {e.date < today ? "En retard" : e.date === today ? "Aujourd'hui" : fmtJour(e.date)}

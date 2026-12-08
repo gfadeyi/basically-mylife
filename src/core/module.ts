@@ -25,4 +25,6 @@ export interface ModuleDefinition {
   tiles: TileDefinition[];
   /** Vue plein écran optionnelle, ouverte via #/<id>. */
   page?: ComponentType;
+  /** Composant invisible toujours monté, quelle que soit la page (rappels…). */
+  service?: ComponentType;
 }

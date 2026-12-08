@@ -1,8 +1,8 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
-import { patch, remove, save, type Rec } from "../../../core/db";
-import { todayKey } from "../../../core/platform";
-import { T, fmtJour, useEcheances, useExamens } from "./data";
-import { REVISION_COLOR, TYPES, addDays, type Echeance, type EcheanceType, type Examen } from "./revisions";
+import { patch, save, type Rec } from "../../core/db";
+import { todayKey } from "../../core/platform";
+import { T, fmtJour, supprimerDevoir, useEcheances, useExamens } from "./data";
+import { REVISION_COLOR, TYPES, addDays, statutPatch, type Echeance, type EcheanceType, type Examen } from "./revisions";
 
 type Vue = "semaine" | "mois";
 
@@ -24,13 +24,12 @@ function itemLabel(it: Item) {
 }
 
 /** Calendrier des devoirs, partiels et rendus, avec les examens et les révisions prévues. */
-export function Calendrier() {
+export function Calendrier({ onOpen }: { onOpen: (e: Rec<Echeance>) => void }) {
   const today = todayKey();
   const echeances = useEcheances() ?? [];
   const examens = useExamens() ?? [];
   const [vue, setVue] = useState<Vue>("semaine");
   const [jour, setJour] = useState(today);
-  const [edit, setEdit] = useState<Rec<Echeance> | null>(null);
 
   const itemsDu = (d: string): Item[] => [
     ...examens.filter((x) => x.date === d).map((x) => ({ kind: "examen" as const, x })),
@@ -111,8 +110,8 @@ export function Calendrier() {
         </div>
       )}
 
-      <Jour jour={jour} items={itemsDu(jour)} onEdit={setEdit} />
-      <EcheanceForm key={edit?.id ?? jour} jour={jour} edit={edit} onDone={() => setEdit(null)} />
+      <Jour jour={jour} items={itemsDu(jour)} onEdit={onOpen} />
+      <EcheanceForm key={jour} jour={jour} />
     </div>
   );
 }
@@ -131,7 +130,7 @@ function Jour({ jour, items, onEdit }: { jour: string; items: Item[]; onEdit: (e
               {it.kind === "examen" ? <span className="h-4 w-4" /> : (
                 <input type="checkbox" checked={l.done} aria-label={`Fait : ${l.text}`} className="h-4 w-4 accent-[var(--accent)]"
                   onChange={() => it.kind === "echeance"
-                    ? patch<Echeance>(T.echeances, it.e.id, { done: it.e.done ? 0 : 1 })
+                    ? patch<Echeance>(T.echeances, it.e.id, statutPatch(it.e.done ? "a_faire" : "fait"))
                     : patch<Examen>(T.examens, it.x.id, { slots: it.x.slots.map((s, i) => (i === it.i ? { ...s, done: !s.done } : s)) })} />
               )}
               <span style={tint(l.color)} className="badge">{it.kind === "echeance" ? typeOf(it.e.type).label : it.kind === "examen" ? "Examen" : "Révision"}</span>
@@ -141,7 +140,7 @@ function Jour({ jour, items, onEdit }: { jour: string; items: Item[]; onEdit: (e
               {it.kind === "echeance" && (
                 <span className="ml-auto flex">
                   <button className="btn-ghost btn-sm" onClick={() => onEdit(it.e)}>Modifier</button>
-                  <button className="btn-ghost btn-sm hover:text-coral" onClick={() => remove(T.echeances, it.e.id)} aria-label={`Supprimer ${l.text}`}>Supprimer</button>
+                  <button className="btn-ghost btn-sm hover:text-coral" onClick={() => supprimerDevoir(it.e.id)} aria-label={`Supprimer ${l.text}`}>Supprimer</button>
                 </span>
               )}
             </li>
@@ -152,20 +151,20 @@ function Jour({ jour, items, onEdit }: { jour: string; items: Item[]; onEdit: (e
   );
 }
 
-function EcheanceForm({ jour, edit, onDone }: { jour: string; edit: Rec<Echeance> | null; onDone: () => void }) {
-  const [f, setF] = useState<Echeance>(edit ?? { title: "", subject: "", date: jour, type: "devoir", done: 0 });
+/** Ajout rapide ; le détail (priorité, étapes, pièce jointe…) se règle dans la fiche du devoir. */
+function EcheanceForm({ jour }: { jour: string }) {
+  const [f, setF] = useState<Echeance>({ title: "", subject: "", date: jour, type: "devoir", done: 0 });
   const set = <K extends keyof Echeance>(k: K, v: Echeance[K]) => setF((x) => ({ ...x, [k]: v }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!f.title.trim() || !f.subject.trim() || !f.date) return;
-    await save<Echeance>(T.echeances, { ...f, title: f.title.trim(), subject: f.subject.trim(), id: edit?.id });
+    await save<Echeance>(T.echeances, { ...f, title: f.title.trim(), subject: f.subject.trim() });
     setF({ title: "", subject: f.subject, date: f.date, type: f.type, done: 0 });
-    onDone();
   }
 
   return (
-    <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-[1fr_1.5fr_auto_auto_auto] md:items-end" aria-label={edit ? "Modifier l'échéance" : "Ajouter une échéance"}>
+    <form onSubmit={submit} className="grid grid-cols-2 gap-3 md:grid-cols-[1fr_1.5fr_auto_auto_auto] md:items-end" aria-label="Ajouter une échéance">
       <label className="flex flex-col gap-1.5"><span className="label">Matière</span>
         <input className="input" required value={f.subject} onChange={(e) => set("subject", e.target.value)} placeholder="Réseaux" /></label>
       <label className="flex flex-col gap-1.5"><span className="label">Intitulé</span>
@@ -177,8 +176,7 @@ function EcheanceForm({ jour, edit, onDone }: { jour: string; edit: Rec<Echeance
           {TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
         </select></label>
       <div className="col-span-2 flex gap-2 md:col-span-1">
-        <button className="btn-accent" type="submit">{edit ? "Enregistrer" : "Ajouter"}</button>
-        {edit && <button className="btn-ghost" type="button" onClick={onDone}>Annuler</button>}
+        <button className="btn-accent" type="submit">Ajouter</button>
       </div>
     </form>
   );

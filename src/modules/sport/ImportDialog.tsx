@@ -48,7 +48,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <dialog ref={ref} onClose={onClose} className="panel m-auto w-[min(56rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-0 text-text backdrop:bg-black/70" aria-labelledby="imp-h">
+    <dialog ref={ref} onClose={onClose} className="panel m-auto bg-panel w-[min(56rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-0 text-text backdrop:bg-black/70" aria-labelledby="imp-h">
       <div className="flex flex-col gap-4 p-5">
         <header className="flex items-center justify-between gap-3">
           <h2 id="imp-h" className="text-xl font-semibold">Importer un programme</h2>
