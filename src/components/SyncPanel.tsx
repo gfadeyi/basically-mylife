@@ -66,7 +66,7 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/70 p-4 backdrop-blur-sm" onClick={props.onClose}>
+    <div data-overlay className="fixed inset-0 z-50 grid place-items-center bg-ink/70 p-4 backdrop-blur-sm" onClick={props.onClose}>
       <div
         style={{ "--accent": "var(--color-lime)" } as React.CSSProperties}
         className="w-full max-w-md space-y-5 rounded-2xl border border-line bg-panel p-6"

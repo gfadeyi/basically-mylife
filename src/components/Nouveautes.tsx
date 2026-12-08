@@ -1,0 +1,49 @@
+import { useEffect } from "react";
+
+/** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
+export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
+  {
+    id: "2026-12-hub-nav", date: "2026-12-08", titre: "Palette de commandes et raccourcis",
+    points: ["Ctrl + K (ou /) pour aller n'importe où ou ajouter une tâche sans quitter le clavier.", "« g » puis une lettre pour changer de page, « ? » pour la liste des raccourcis.", "Cette page Nouveautés."],
+  },
+  {
+    id: "2026-12-hub", date: "2026-12-08", titre: "Accueil à ta main et thème clair",
+    points: ["Réglages : prénom, thème clair ou sombre, couleur de chaque module, animations.", "Tuiles à déplacer, agrandir ou masquer (« Personnaliser »).", "Page Aujourd'hui et barre de navigation en bas sur téléphone."],
+  },
+  {
+    id: "2026-12-carriere", date: "2026-12-08", titre: "Carrière : suivi complet",
+    points: ["Statistiques, entonnoir et objectif de la semaine.", "Contacts, fiches entreprise, écoles et dates limites, modèles de lettres et relances.", "Entretiens : méthode STAR, prompt à copier, débrief. Parcours : frise, compétences, portfolio."],
+  },
+  {
+    id: "2026-12-ecole", date: "2026-12-08", titre: "École : tout au même endroit",
+    points: ["Devoirs en Kanban, examens avec révisions espacées, notes et moyennes.", "Emploi du temps (.ics), rythme d'alternance, absences, projets de groupe.", "Pomodoro par matière, fiches avec quiz, notes de cours en Markdown."],
+  },
+  {
+    id: "2026-12-sport", date: "2026-12-07", titre: "Sport : programme et progression",
+    points: ["Programme importé ou créé, séance en direct avec charges calculées.", "Progression, carte du corps, mesures, nutrition et cardio."],
+  },
+];
+
+export const DERNIERE = NOUVEAUTES[0].id;
+const KEY = "bml:nouveautes-vues";
+// stockage bloqué (navigation privée stricte) : on considère tout vu plutôt que de planter
+export const nonVues = () => { try { return localStorage.getItem(KEY) !== DERNIERE; } catch { return false; } };
+
+/** Page Nouveautés (#/nouveautes). L'ouvrir marque tout comme vu sur cet appareil. */
+export function Nouveautes({ onSeen }: { onSeen: () => void }) {
+  useEffect(() => { try { localStorage.setItem(KEY, DERNIERE); } catch { /* rien à retenir */ } onSeen(); }, [onSeen]);
+  return (
+    <section className="card mx-auto w-full max-w-2xl gap-6" aria-label="Nouveautés">
+      <h2 className="text-xl font-semibold">Nouveautés</h2>
+      <ol className="flex flex-col gap-6">
+        {NOUVEAUTES.map((n) => (
+          <li key={n.id} className="flex flex-col gap-2">
+            <p className="text-xs text-muted">{new Date(`${n.date}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</p>
+            <h3 className="font-semibold">{n.titre}</h3>
+            <ul className="list-disc space-y-1 pl-5 text-sm text-muted">{n.points.map((p) => <li key={p}>{p}</li>)}</ul>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

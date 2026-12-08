@@ -1,7 +1,7 @@
 // Module Carrière : tracker de candidatures d'alternance + veille d'offres + profils de CV.
 import type { ModuleDefinition } from "../../core/module";
 import { TABLES } from "./data";
-import CareerPage from "./components/CareerPage";
+import CareerPage, { TABS } from "./components/CareerPage";
 import { OffersTile, TodayTile, StatsTile } from "./components/Tiles";
 
 export const career: ModuleDefinition = {
@@ -15,6 +15,7 @@ export const career: ModuleDefinition = {
     { id: "career-offers", title: "Veille offres", size: "wide", component: OffersTile },
   ],
   page: CareerPage,
+  sections: TABS.map(({ id, label }) => ({ id, label })),
 };
 
 export default career;

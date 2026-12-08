@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import type { ModuleDefinition } from "../../core/module";
 import { alive, patch, remove, save } from "../../core/db";
 import { todayKey } from "../../core/platform";
-import SportPage from "./SportPage";
+import SportPage, { TABS } from "./SportPage";
 import { TodayTile } from "./TodayTile";
 import { TABLES } from "./model";
 
@@ -173,4 +173,5 @@ export const sport: ModuleDefinition = {
     { id: "week", title: "Semaine d'entraînement", size: "tall", component: SportTile },
   ],
   page: SportPage,
+  sections: TABS.map(({ id, label }) => ({ id, label })),
 };

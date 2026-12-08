@@ -69,3 +69,78 @@ test("accessibilité : accueil, Aujourd'hui, Réglages, en sombre et en clair", 
     }
   }
 });
+
+test("palette Ctrl+K : aller à un onglet, ajouter une tâche ; raccourcis g et ?", async ({ page }) => {
+  await page.goto("#/");
+  await expect(page.getByText(/^Bonjour/)).toBeVisible(); // appli montée avant les raccourcis
+  await page.keyboard.press("Control+K");
+  const pal = page.getByRole("dialog", { name: "Palette de commandes" });
+  await pal.getByRole("combobox").fill("ecole emploi");
+  await expect(pal.getByRole("option").first()).toHaveText(/École : Emploi du temps/);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#\/ecole\/edt$/);
+  await expect(pal).toBeHidden();
+
+  await page.keyboard.press("/");
+  await pal.getByRole("combobox").fill("Acheter du café");
+  await expect(pal.getByRole("option").first()).toHaveText(/Ajouter « Acheter du café » à la todo du jour/);
+  await page.keyboard.press("Enter");
+  await page.goto("#/aujourdhui");
+  await expect(page.getByRole("region", { name: /Todo du jour/ })).toContainText("Acheter du café");
+
+  // flèches + Échap rend le focus
+  await page.keyboard.press("Control+K");
+  await pal.getByRole("combobox").fill("reglages");
+  await page.keyboard.press("Escape");
+  await expect(pal).toBeHidden();
+
+  await page.keyboard.press("g");
+  await page.keyboard.press("x");
+  await page.keyboard.press("s");
+  await expect(page).not.toHaveURL(/#\/sport$/); // « g » désarmé par une autre touche
+  await page.keyboard.press("g");
+  await page.keyboard.press("s");
+  await expect(page).toHaveURL(/#\/sport$/);
+  // une fenêtre ouverte bloque les raccourcis
+  await page.keyboard.press("?");
+  await page.keyboard.press("Control+K");
+  await expect(page.getByRole("dialog", { name: "Palette de commandes" })).toBeHidden();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("?");
+  await expect(page.getByRole("dialog", { name: "Raccourcis clavier" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Raccourcis clavier" })).toBeHidden();
+});
+
+test("nouveautés : pastille tant que la page n'est pas vue", async ({ page }) => {
+  await page.goto("#/");
+  await expect(page.getByRole("link", { name: "Nouveautés" })).toBeVisible();
+  await page.getByRole("link", { name: "Nouveautés" }).click();
+  await expect(page.getByRole("region", { name: "Nouveautés" })).toContainText("Palette de commandes");
+  await expect(page.getByRole("navigation", { name: "Modules" }).getByRole("link", { name: "Nouveautés" })).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Modules" }).getByRole("link", { name: "Nouveautés" })).toBeHidden();
+});
+
+test("accessibilité de la palette et de l'aide", async ({ page }) => {
+  await page.goto("#/");
+  await expect(page.getByText(/^Bonjour/)).toBeVisible(); // appli montée avant les raccourcis
+  await page.keyboard.press("Control+K");
+  await page.getByRole("combobox").fill("z");
+  await expect(page.getByText("Rien ne correspond.")).toBeVisible();
+  let r = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+  await page.getByRole("combobox").fill("sport");
+  r = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("?");
+  r = await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(r.violations.map((v) => v.id)).toEqual([]);
+});
+
+test("palette ouvrable sans clavier (bouton Rechercher)", async ({ page }) => {
+  await page.goto("#/");
+  await page.getByRole("button", { name: /Palette de commandes/ }).click();
+  await expect(page.getByRole("dialog", { name: "Palette de commandes" })).toBeVisible();
+});

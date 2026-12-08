@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { modules } from "./modules/registry";
 import { Tile } from "./components/Tile";
 import { SignedOutBanner, SyncBadge, SyncPanel } from "./components/SyncPanel";
@@ -6,6 +6,44 @@ import { useSync } from "./components/useSync";
 import { Reglages } from "./components/Reglages";
 import { accentOf, appliquerTheme, arrange, deplacer, setPrefs, usePrefs, type Prefs } from "./core/prefs";
 import type { ModuleDefinition, TileDefinition, TileSize } from "./core/module";
+import { ALLER, dansUnChamp, fenetreOuverte, filtrer, type Commande } from "./core/commands";
+import { AideRaccourcis, Palette } from "./components/Palette";
+import { Nouveautes, nonVues } from "./components/Nouveautes";
+
+/** Pages et onglets de tous les modules, pour la palette. */
+const COMMANDES: Commande[] = [
+  { id: "p-auj", label: "Aujourd'hui", group: "Aller à", href: "#/aujourdhui" },
+  { id: "p-tout", label: "Accueil (toutes les tuiles)", group: "Aller à", href: "#/", keywords: "tout hub" },
+  { id: "p-reg", label: "Réglages", group: "Aller à", href: "#/reglages", keywords: "prenom theme couleur animations" },
+  { id: "p-new", label: "Nouveautés", group: "Aller à", href: "#/nouveautes", keywords: "version changements" },
+  ...modules.flatMap((m) => [
+    { id: `m-${m.id}`, label: m.name, group: "Module", href: `#/${m.id}` },
+    ...(m.sections ?? []).map((s) => ({ id: `m-${m.id}-${s.id}`, label: `${m.name} : ${s.label}`, group: "Onglet", href: `#/${m.id}/${s.id}` })),
+  ]),
+];
+
+/** Raccourcis globaux : Ctrl+K ou / (palette), ? (aide), « g » puis une lettre (aller à une page). */
+function useRaccourcis(open: { palette: () => void; aide: () => void }) {
+  useEffect(() => {
+    let g = 0;
+    const on = (e: KeyboardEvent) => {
+      const ctrlK = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k";
+      // Ctrl+K referme aussi la palette (elle gère sa propre touche) ; ailleurs, une fenêtre ouverte bloque tout
+      if (ctrlK && document.querySelector('[aria-label="Palette de commandes"]')) return;
+      if (fenetreOuverte()) return;
+      if (ctrlK) { e.preventDefault(); open.palette(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey || dansUnChamp(e.target)) return;
+      const armed = Date.now() - g < 1200;
+      g = 0; // n'importe quelle autre touche désarme « g »
+      if (e.key === "/") { e.preventDefault(); open.palette(); }
+      else if (e.key === "?") { e.preventDefault(); open.aide(); }
+      else if (e.key === "g") g = Date.now();
+      else if (armed && ALLER[e.key]) { e.preventDefault(); window.location.hash = ALLER[e.key].href.slice(1); }
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [open]);
+}
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#\/?/, "") || null;
@@ -68,10 +106,26 @@ export default function App() {
   const [syncOpen, setSyncOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const intro = useIntro();
+  const [palette, setPalette] = useState(false);
+  const [aide, setAide] = useState(false);
+  const [nouveau, setNouveau] = useState(nonVues);
+  const openers = useMemo(() => ({ palette: () => setPalette((x) => !x), aide: () => setAide(true) }), []);
+  useRaccourcis(openers);
+  const seen = useCallback(() => setNouveau(false), []);
+  const actions = useCallback((q: string) => [
+    ...modules.flatMap((m) => m.actions?.(q) ?? []),
+    ...filtrer([
+      { id: "a-clair", label: "Passer en thème clair", group: "Action", keywords: "theme jour", run: () => setPrefs(() => ({ theme: "clair" })) },
+      { id: "a-sombre", label: "Passer en thème sombre", group: "Action", keywords: "theme nuit", run: () => setPrefs(() => ({ theme: "sombre" })) },
+      { id: "a-perso", label: "Personnaliser l'accueil", group: "Action", keywords: "tuiles disposition", href: "#/", run: () => setEditing(true) },
+      { id: "a-sync", label: "Synchronisation", group: "Action", keywords: "cloud compte connexion", run: () => setSyncOpen(true) },
+      { id: "a-aide", label: "Raccourcis clavier", group: "Action", keywords: "aide clavier", run: () => setAide(true) },
+    ], q),
+  ], []);
 
   const head = route?.split("/")[0] ?? "";
   const current = modules.find((m) => m.id === head) ?? null; // #/sport/seance -> module sport
-  const special = head === "aujourdhui" || head === "reglages" ? head : null;
+  const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" ? head : null;
   const Page = current?.page;
   // sur la page d'un module, toutes ses tuiles s'affichent (le masquage ne vaut que pour l'accueil, où on peut l'annuler)
   const { shown, hidden } = arrange(current ? allTiles.filter((x) => x.m === current) : allTiles, current ? { ...prefs, hidden: [] } : prefs);
@@ -102,6 +156,10 @@ export default function App() {
             <a key={n.href} href={n.href} aria-current={n.on ? "page" : undefined} className={`chip max-md:hidden ${n.on ? "chip-on" : ""}`} style={{ "--accent": n.accent } as CSSProperties}>{n.label}</a>
           ))}
           {modules.map((m) => m.badge && <m.badge key={`badge-${m.id}`} />)}
+          {nouveau && <a href="#/nouveautes" className="chip chip-on" style={{ "--accent": "var(--color-lime)" } as CSSProperties}>Nouveautés</a>}
+          <button className="chip" onClick={() => setPalette(true)} aria-label="Palette de commandes (Ctrl + K)" title="Ctrl + K">
+            Rechercher <kbd className="ml-1.5 font-sans text-muted max-md:hidden">Ctrl K</kbd>
+          </button>
           <SyncBadge sync={sync} onClick={() => setSyncOpen(true)} />
           <a href="#/reglages" className={`chip ${special === "reglages" ? "chip-on" : ""}`} aria-label="Réglages" title="Réglages">
             <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10" cy="10" r="2.6" /><path d="M10 1.8v2.4M10 15.8v2.4M18.2 10h-2.4M4.2 10H1.8M15.8 4.2l-1.7 1.7M5.9 14.1l-1.7 1.7M15.8 15.8l-1.7-1.7M5.9 5.9 4.2 4.2" /></svg>
@@ -111,7 +169,9 @@ export default function App() {
 
       <SignedOutBanner sync={sync} onClick={() => setSyncOpen(true)} />
 
-      {special === "reglages" ? (
+      {special === "nouveautes" ? (
+        <main className="flex-1"><Nouveautes onSeen={seen} /></main>
+      ) : special === "reglages" ? (
         <main className="flex-1"><Reglages /></main>
       ) : special === "aujourdhui" ? (
         <main className="flex-1">
@@ -170,6 +230,8 @@ export default function App() {
 
       {modules.map((m) => m.service && <m.service key={m.id} />)}
       {syncOpen && <SyncPanel sync={sync} onClose={() => setSyncOpen(false)} />}
+      {palette && <Palette commandes={COMMANDES} actions={actions} onClose={() => setPalette(false)} />}
+      {aide && <AideRaccourcis onClose={() => setAide(false)} />}
     </div>
   );
 }

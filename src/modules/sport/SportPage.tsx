@@ -8,7 +8,7 @@ import { CardioTab, CorpsTab, NutritionTab, OutilsTab } from "./SuiviTabs";
 import { Retour, SeanceEnCours } from "./SeanceEnCours";
 import { parseDay, type Log } from "./model";
 
-const TABS = [
+export const TABS = [
   { id: "programme", label: "Mon programme", C: ProgrammeTab },
   { id: "progression", label: "Progression", C: ProgressionTab },
   { id: "corps", label: "Corps", C: CorpsTab },
