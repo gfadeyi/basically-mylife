@@ -70,12 +70,12 @@ export function Donnees() {
       <section className="card gap-4" aria-label="Sauvegardes automatiques">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-semibold">Sauvegardes automatiques</h2>
-          <button className="btn btn-sm" onClick={() => action(async () => { if (!(await sauvegarder())) throw new Error("vide"); }, "Sauvegarde faite.")}>Sauvegarder maintenant</button>
+          <button className="btn btn-sm" onClick={() => action(async () => setMsg((await sauvegarder()) ? "Sauvegarde faite." : "Rien à sauvegarder pour l'instant : ajoute d'abord des données."), "")}>Sauvegarder maintenant</button>
         </div>
         <p className="text-sm text-muted">Une copie de toutes tes données est prise chaque jour sur cet appareil ; les 7 dernières sont gardées. « Récupérer » remet ce qui manque sans rien écraser de plus récent.</p>
         <ul className="flex flex-col gap-0.5">
           {(liste ?? []).map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-panel-2">
+            <li key={s.day} className="flex flex-wrap items-center gap-3 rounded-lg px-2 py-1.5 text-sm hover:bg-panel-2">
               <span className="flex-1">{date(s.at)}</span>
               <span className="text-xs text-muted">{s.rows} éléments · {taille(s.size)}</span>
               <button className="btn btn-sm" onClick={() => action(async () => setMsg(`${await fusionner(s)} élément(s) récupéré(s).`), "")}>Récupérer</button>

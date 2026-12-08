@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { table } from "../../core/db";
+import { getVivant } from "../../core/db";
 import { finishLog, getCurrent, setCurrent, useCurrent } from "./current";
 import { lastFor, setExercises, useCustomExercises, useLogs, type R } from "./data";
 import { ExerciseForm } from "./ProgrammeTab";
@@ -80,10 +80,10 @@ function Live({ log, onFinished }: { log: Log; onFinished: (l: R<Log>) => void }
   };
 
   async function rest(i: number) {
-    const plan = log.sessionId ? (await table<Session>(T.sessions).get(log.sessionId))?.exercises.find((e) => e.id === log.exercises[i].planId) : undefined;
+    const plan = log.sessionId ? (await getVivant<Session>(T.sessions, log.sessionId))?.exercises.find((e) => e.id === log.exercises[i].planId) : undefined;
     // dans un superset/circuit, on enchaîne : repos seulement après le dernier exercice du groupe
     const next = log.exercises[i + 1];
-    const nextPlan = plan?.group && next ? (await table<Session>(T.sessions).get(log.sessionId!))?.exercises.find((e) => e.id === next.planId) : undefined;
+    const nextPlan = plan?.group && next ? (await getVivant<Session>(T.sessions, log.sessionId!))?.exercises.find((e) => e.id === next.planId) : undefined;
     if (plan?.group && nextPlan?.group === plan.group) return;
     const secs = plan?.rest ?? 90;
     setRestTotal(secs);
@@ -252,14 +252,14 @@ export function Retour({ log, onClose }: { log: R<Log>; onClose: () => void }) {
   useEffect(() => {
     if (!logs) return;
     void (async () => {
-      const prog = log.programId ? await table<Program>(T.programs).get(log.programId) : undefined;
+      const prog = log.programId ? await getVivant<Program>(T.programs, log.programId) : undefined;
       setDeload(deloadAdvice(logs, todayKey(), prog?.startedOn));
     })();
   }, [logs, log.programId]);
 
   async function apply() {
     if (!log.sessionId) return;
-    const s = await table<Session>(T.sessions).get(log.sessionId);
+    const s = await getVivant<Session>(T.sessions, log.sessionId);
     if (!s) return;
     await setExercises(s, s.exercises.map((e) => {
       const a = advice.find((x) => x.ex.planId === e.id);

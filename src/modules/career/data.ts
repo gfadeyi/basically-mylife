@@ -1,6 +1,6 @@
 // Accès données du module Carrière, au-dessus du socle commun (src/core/db.ts).
 import { useLiveQuery } from "dexie-react-hooks";
-import { alive, patch, save, table } from "../../core/db";
+import { alive, patch, save, table, getVivant } from "../../core/db";
 import type { Application, JobOffer, JobSource } from "./types";
 import { statusChange } from "./automation";
 import { classifyOffer } from "./classify";
@@ -70,7 +70,7 @@ export const useApplications = () =>
 export const useOffers = () =>
   useLiveQuery(() => alive<JobOffer>(T.offers).toArray(), []) ?? [];
 export const useOffer = (id?: string) =>
-  useLiveQuery(() => (id ? table<JobOffer>(T.offers).get(id) : undefined), [id]);
+  useLiveQuery(() => (id ? getVivant<JobOffer>(T.offers, id) : undefined), [id]);
 export const useSources = () =>
   useLiveQuery(() => alive<JobSource>(T.sources).toArray(), []) ?? [];
 

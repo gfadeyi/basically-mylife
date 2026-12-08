@@ -1,7 +1,7 @@
 // Offre ajoutée par lien + CV adapté, côté app.
 // Flux : lien (ou texte collé) -> offre classée -> candidature « À postuler » -> plan de CV (aperçu)
 //        -> texte adapté à copier dans une copie du CV modèle Canva.
-import { alive, patch, save, table } from "../../core/db";
+import { alive, patch, save, table, getVivant } from "../../core/db";
 import { httpFetch, isDesktop } from "../../core/platform";
 import { supabase } from "../../core/supabase";
 import { apercu, cvComplet, planDepuisReponse, promptManuel, type Entretien, type Kit, type PlanCv } from "./cv-canva/index.ts";
@@ -113,7 +113,7 @@ async function savePlan(app: Application, offer: JobOffer, detected: boolean, pl
 
 /** Offre liée à la candidature (ou notes à défaut) et si sa catégorie est déjà connue. */
 async function offerFor(app: Application): Promise<{ offer: JobOffer; detected: boolean }> {
-  const offer = app.offerId ? await table<JobOffer>(T.offers).get(app.offerId) : undefined;
+  const offer = app.offerId ? await getVivant<JobOffer>(T.offers, app.offerId) : undefined;
   const fallback: JobOffer = {
     id: "", sourceId: LINK_SOURCE, externalId: "", title: app.position, company: app.company, location: app.location,
     description: app.notes, matchedKeywords: [], score: 0, inIdf: false, status: "converted", fetchedAt: "",
@@ -188,7 +188,7 @@ export async function importCompany(input: { url?: string; text?: string }): Pro
   const externalId = url ?? `texte:${page.text.slice(0, 200)}`;
   const id = await offerId(SPONTANEOUS_SOURCE, externalId);
   const linked = await alive<Application>(T.apps).filter((a) => a.offerId === id).first();
-  const existing = await table<JobOffer>(T.offers).get(id);
+  const existing = await getVivant<JobOffer>(T.offers, id);
   if (linked && existing) return { app: linked, offer: existing, detected: true };
 
   const c = classifyOffer({ title: page.name, description: page.text, location: page.location });
@@ -209,7 +209,7 @@ export async function importCompany(input: { url?: string; text?: string }): Pro
 
 /** Prépare message, lettre, réponses aux questions et contacts ; complète la fiche (entreprise, poste, lieu). */
 export async function prepareKit(app: Application): Promise<Kit> {
-  const offer = app.offerId ? await table<JobOffer>(T.offers).get(app.offerId) : undefined;
+  const offer = app.offerId ? await getVivant<JobOffer>(T.offers, app.offerId) : undefined;
   const page = offer ? offerText(offer) : [app.position, app.company, app.notes].filter(Boolean).join("\n");
   if (page.length < 80) throw new Error("Pas assez d'infos sur l'offre ou l'entreprise pour préparer le kit.");
   const spontaneous = app.kind === "spontanee";
@@ -234,7 +234,7 @@ export const linkedinSearch = (keywords: string) =>
 
 /** Préparation d'entretien : pitch, questions probables avec réponses, questions à poser, notions à réviser. */
 export async function prepareInterview(app: Application): Promise<Entretien> {
-  const offer = app.offerId ? await table<JobOffer>(T.offers).get(app.offerId) : undefined;
+  const offer = app.offerId ? await getVivant<JobOffer>(T.offers, app.offerId) : undefined;
   const page = offer ? offerText(offer) : [app.position, app.company, app.notes].filter(Boolean).join("\n");
   if (page.length < 40) throw new Error("Pas assez d'infos sur l'offre pour préparer l'entretien.");
   const entretien = await invoke<Entretien>("cv-adapt", { action: "entretien", page, categorie: app.profile });

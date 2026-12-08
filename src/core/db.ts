@@ -74,8 +74,15 @@ export async function patch<T>(name: string, id: string, changes: Partial<T>): P
 
 /** Suppression logique : l'enregistrement reste pour que la synchro propage la suppression. */
 export async function remove(name: string, id: string): Promise<void> {
-  await db.table(name).update(id, { deleted: 1, updatedAt: Date.now() });
+  const now = Date.now();
+  await db.table(name).update(id, { deleted: 1, deletedAt: now, updatedAt: now }); // deletedAt : départ des 30 jours de corbeille
   notify();
+}
+
+/** Un enregistrement par son id, ou undefined s'il est supprimé (une fiche vidée de la corbeille n'a plus ses champs). */
+export async function getVivant<T>(name: string, id: string): Promise<Rec<T> | undefined> {
+  const r = await table<T>(name).get(id);
+  return r && !r.deleted ? r : undefined;
 }
 
 /** Tous les enregistrements vivants d'une table. */

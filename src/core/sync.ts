@@ -108,7 +108,7 @@ export async function downloadBackup(): Promise<void> {
   a.href = URL.createObjectURL(blob);
   a.download = `basically-mylife-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); // libéré après le début du téléchargement
 }
 
 export async function importBackup(file: File): Promise<number> {

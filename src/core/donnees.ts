@@ -3,7 +3,8 @@ import Dexie, { type Table } from "dexie";
 import { useEffect } from "react";
 import { db, notifyLocalChange } from "./db";
 import { exportSnapshot, mergeSnapshot, type Snapshot } from "./sync";
-import { aPurger, aSauvegarder, dansCorbeille, enTrop, pierreTombale } from "./corbeille";
+import { aPurger, dansCorbeille, enTrop, pierreTombale } from "./corbeille";
+import { todayKey } from "./platform";
 
 type Rec = { id: string; updatedAt: number; deleted?: number; purged?: number; [k: string]: unknown };
 
@@ -23,10 +24,12 @@ export async function restaurer(table: string, id: string) {
   notifyLocalChange();
 }
 
-/** Vide le contenu d'un élément supprimé (sa date ne bouge pas : rien n'est renvoyé au cloud). */
+/** Vide le contenu d'un élément supprimé ; la synchro propage la version vidée au cloud et aux autres appareils. */
 export async function purger(table: string, id: string) {
   const r = (await db.table(table).get(id)) as Rec | undefined;
-  if (r?.deleted === 1) await db.table(table).put(pierreTombale(r));
+  if (r?.deleted !== 1) return;
+  await db.table(table).put(pierreTombale(r, Date.now()));
+  notifyLocalChange();
 }
 
 /** Vide tout ce qui est dans la corbeille depuis plus de 30 jours. Renvoie le nombre d'éléments vidés. */
@@ -35,40 +38,41 @@ export async function purgerVieux(now = Date.now()): Promise<number> {
   for (const t of db.tables) {
     const rows = (await t.where("deleted").equals(1).toArray()) as Rec[];
     const vieux = rows.filter((r) => aPurger(r, now));
-    if (vieux.length) await t.bulkPut(vieux.map(pierreTombale));
+    if (vieux.length) await t.bulkPut(vieux.map((r) => pierreTombale(r, now)));
     n += vieux.length;
   }
+  if (n) notifyLocalChange();
   return n;
 }
 
 // --- sauvegardes automatiques : base séparée, jamais synchronisée ---
-export interface Sauvegarde { id?: number; at: number; size: number; rows: number; json: string }
+/** Une sauvegarde par jour : la clé est le jour, deux onglets ou deux clics le même jour ne font pas de doublon. */
+export interface Sauvegarde { day: string; at: number; size: number; rows: number; json: string }
 class BaseSauvegardes extends Dexie {
-  snapshots!: Table<Sauvegarde, number>;
+  snapshots!: Table<Sauvegarde, string>;
   constructor() {
     super("basically-mylife-sauvegardes");
-    this.version(1).stores({ snapshots: "++id, at" });
+    this.version(1).stores({ snapshots: "day, at" });
   }
 }
 export const sauvegardes = new BaseSauvegardes();
 
-/** Prend une sauvegarde maintenant (et ne garde que les 7 plus récentes). */
+/** Prend (ou remplace) la sauvegarde du jour, et ne garde que les 7 derniers jours. */
 export async function sauvegarder(): Promise<Sauvegarde | null> {
   const snap = await exportSnapshot();
   const rows = Object.values(snap.tables).reduce((s, r) => s + r.length, 0);
   if (!rows) return null; // base vide : rien à garder
   const json = JSON.stringify(snap);
-  const s: Sauvegarde = { at: snap.exportedAt, size: json.length, rows, json };
-  s.id = await sauvegardes.snapshots.add(s);
+  const s: Sauvegarde = { day: todayKey(), at: snap.exportedAt, size: new Blob([json]).size, rows, json };
+  await sauvegardes.snapshots.put(s);
   const tout = await sauvegardes.snapshots.toArray();
-  await sauvegardes.snapshots.bulkDelete(enTrop(tout).map((x) => x.id!));
+  await sauvegardes.snapshots.bulkDelete(enTrop(tout).map((x) => x.day));
   return s;
 }
 
-/** Sauvegarde du jour si la dernière a plus de 24 h. */
-export async function sauvegardeAuto(now = Date.now()) {
-  const derniere = await sauvegardes.snapshots.orderBy("at").last();
-  if (aSauvegarder(derniere?.at, now)) await sauvegarder();
+/** Sauvegarde du jour si elle n'existe pas encore. */
+export async function sauvegardeAuto() {
+  if (!(await sauvegardes.snapshots.get(todayKey()))) await sauvegarder();
 }
 
 /** Fusionne une sauvegarde dans la base : ce qui manque revient, rien de plus récent n'est écrasé. */
@@ -86,13 +90,21 @@ export function telecharger(s: Sauvegarde) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** Au démarrage : corbeille de plus de 30 jours vidée, sauvegarde du jour prise. Les erreurs ne bloquent pas l'appli. */
+/**
+ * Corbeille de plus de 30 jours vidée et sauvegarde du jour prise : peu après l'ouverture, puis toutes les heures
+ * et au retour sur l'appli (une appli laissée ouverte plusieurs jours a bien sa sauvegarde quotidienne).
+ * Les erreurs ne bloquent pas l'appli.
+ */
 export function useEntretienDonnees() {
   useEffect(() => {
-    const t = window.setTimeout(() => {
+    const entretien = () => {
       void purgerVieux().catch(() => {});
       void sauvegardeAuto().catch(() => {});
-    }, 3000); // après l'affichage, pour ne pas ralentir l'ouverture
-    return () => window.clearTimeout(t);
+    };
+    const t = window.setTimeout(entretien, 3000); // après l'affichage, pour ne pas ralentir l'ouverture
+    const h = window.setInterval(entretien, 3_600_000);
+    const vis = () => { if (document.visibilityState === "visible") entretien(); };
+    document.addEventListener("visibilitychange", vis);
+    return () => { window.clearTimeout(t); window.clearInterval(h); document.removeEventListener("visibilitychange", vis); };
   }, []);
 }
