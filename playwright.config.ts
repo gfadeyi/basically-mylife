@@ -11,7 +11,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   // état de départ : écran de bienvenue déjà vu (testé à part dans e2e/accueil.spec.ts)
-  use: { baseURL: "http://localhost:1420/", storageState: "e2e/etat-initial.json", ...browser },
+  // CI : trace gardée pour le premier échec d'un test (même s'il passe à la relance), pour comprendre sans deviner
+  use: { baseURL: "http://localhost:1420/", storageState: "e2e/etat-initial.json", ...browser, ...(process.env.CI ? { trace: "retain-on-first-failure" as const } : {}) },
   projects: [
     { name: "pc", use: { ...devices["Desktop Chrome"], ...browser } },
     { name: "telephone", use: { ...devices["Pixel 7"], ...browser } },

@@ -44,10 +44,11 @@ jobs:
       - name: Tests de bout en bout
         run: npx playwright test
 
-      - name: Rapport en cas d'échec
-        if: failure()
+      - name: Traces des tests en échec (même rattrapés à la relance)
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rapport-playwright
           path: test-results/
+          if-no-files-found: ignore
           retention-days: 7
