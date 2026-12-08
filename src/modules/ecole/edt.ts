@@ -29,35 +29,55 @@ const addDaysStamp = (stamp: string, n: number) => {
   return localStamp(d);
 };
 
+/** Sépare « NOM;PARAM="a:b":valeur » : le « : » séparateur est le premier hors guillemets. */
+function splitProp(line: string): [string, string] | null {
+  let q = false;
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] === '"') q = !q;
+    else if (line[i] === ":" && !q) return [line.slice(0, i).split(";")[0].toUpperCase(), line.slice(i + 1)];
+  }
+  return null;
+}
+
 /**
- * Lit un fichier .ics : événements simples et récurrences hebdomadaires (RRULE FREQ=WEEKLY, INTERVAL, UNTIL, COUNT, BYDAY),
- * dépliées jusqu'à `horizon` (AAAA-MM-JJ). Les exceptions EXDATE sont retirées.
+ * Lit un fichier .ics : événements simples et récurrences (RRULE WEEKLY/DAILY, INTERVAL, UNTIL, COUNT, BYDAY),
+ * dépliées jusqu'à `horizon` (AAAA-MM-JJ). Retire EXDATE et les occurrences modifiées (RECURRENCE-ID, remplacées
+ * par leur version modifiée), ignore les annulés, les journées entières (vacances, fériés) et les sous-blocs (VALARM).
  */
 export function parseIcs(text: string, horizon: string): Cours[] {
   const lines = text.replace(/\r?\n[ \t]/g, "").split(/\r?\n/); // dépliage des lignes longues
-  const out: Cours[] = [];
-  let ev: Record<string, string> | null = null;
-  const exdates: string[] = [];
+  type Ev = { p: Record<string, string>; ex: string[] };
+  const events: Ev[] = [];
+  let ev: Ev | null = null;
+  let depth = 0; // sous-blocs dans l'événement (VALARM…) : leurs propriétés ne sont pas celles du cours
   for (const line of lines) {
-    if (line === "BEGIN:VEVENT") { ev = {}; exdates.length = 0; continue; }
-    if (line === "END:VEVENT" && ev) {
-      const start = ev.DTSTART && icsDate(ev.DTSTART);
-      const end = (ev.DTEND && icsDate(ev.DTEND)) || start;
-      if (start && end && ev.STATUS !== "CANCELLED") {
-        const base: Cours = { title: unescape(ev.SUMMARY ?? "Cours"), start, end, location: ev.LOCATION ? unescape(ev.LOCATION) || undefined : undefined, uid: ev.UID, source: "ics" };
-        const skip = new Set(exdates.map((x) => icsDate(x)).filter(Boolean));
-        for (const occ of expand(base, ev.RRULE, horizon)) if (!skip.has(occ.start)) out.push(occ);
-      }
-      ev = null;
-      continue;
-    }
+    if (line === "BEGIN:VEVENT") { ev = { p: {}, ex: [] }; depth = 0; continue; }
     if (!ev) continue;
-    const i = line.indexOf(":");
-    if (i < 0) continue;
-    const key = line.slice(0, i).split(";")[0].toUpperCase();
-    const val = line.slice(i + 1);
-    if (key === "EXDATE") exdates.push(...val.split(","));
-    else ev[key] = val;
+    if (line === "END:VEVENT") { events.push(ev); ev = null; continue; }
+    if (line.startsWith("BEGIN:")) { depth++; continue; }
+    if (line.startsWith("END:")) { depth--; continue; }
+    if (depth > 0) continue;
+    const kv = splitProp(line);
+    if (!kv) continue;
+    if (kv[0] === "EXDATE") ev.ex.push(...kv[1].split(","));
+    else ev.p[kv[0]] = kv[1];
+  }
+  // occurrences modifiées d'une série : UID -> débuts remplacés
+  const moved = new Map<string, Set<string>>();
+  for (const e of events) {
+    const r = e.p["RECURRENCE-ID"] && icsDate(e.p["RECURRENCE-ID"]);
+    if (r && e.p.UID) moved.set(e.p.UID, (moved.get(e.p.UID) ?? new Set()).add(r));
+  }
+  const out: Cours[] = [];
+  for (const { p, ex } of events) {
+    if (!p.DTSTART || !/T/.test(p.DTSTART) || p.STATUS === "CANCELLED") continue; // journée entière : pas un cours
+    const start = icsDate(p.DTSTART);
+    const end = (p.DTEND && icsDate(p.DTEND)) || start;
+    if (!start || !end) continue;
+    const base: Cours = { title: unescape(p.SUMMARY ?? "Cours"), start, end, location: p.LOCATION ? unescape(p.LOCATION) || undefined : undefined, uid: p.UID, source: "ics" };
+    const skip = new Set(ex.map((x) => icsDate(x)).filter(Boolean));
+    if (!p["RECURRENCE-ID"] && p.UID) for (const m of moved.get(p.UID) ?? []) skip.add(m);
+    for (const occ of expand(base, p["RECURRENCE-ID"] ? undefined : p.RRULE, horizon)) if (!skip.has(occ.start)) out.push(occ);
   }
   return out.sort((a, b) => a.start.localeCompare(b.start));
 }
@@ -67,14 +87,17 @@ const BYDAY = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
 function expand(c: Cours, rrule: string | undefined, horizon: string): Cours[] {
   if (!rrule) return [c];
   const r = Object.fromEntries(rrule.split(";").map((p) => p.split("=") as [string, string]));
+  // shortcut: MONTHLY/YEARLY gardent seulement la première date, rare dans un emploi du temps
   if (r.FREQ !== "WEEKLY" && r.FREQ !== "DAILY") return [c];
   const step = (Number(r.INTERVAL) || 1) * (r.FREQ === "WEEKLY" ? 7 : 1);
   const until = r.UNTIL ? icsDate(r.UNTIL)! : `${horizon}T23:59`;
   const limit = until < `${horizon}T23:59` ? until : `${horizon}T23:59`;
   const count = r.COUNT ? Number(r.COUNT) : Infinity;
-  // BYDAY : plusieurs jours dans la semaine, décalés depuis le jour de DTSTART
-  const startDow = (new Date(`${c.start}:00`).getDay() + 6) % 7;
-  const offsets = r.FREQ === "WEEKLY" && r.BYDAY ? r.BYDAY.split(",").map((d: string) => BYDAY.indexOf(d.slice(-2))).filter((d: number) => d >= 0).map((d: number) => d - startDow).sort((a: number, b: number) => a - b) : [0];
+  const days: number[] = r.BYDAY ? r.BYDAY.split(",").map((d: string) => BYDAY.indexOf(d.slice(-2))).filter((d: number) => d >= 0) : [];
+  const dow = (stamp: string) => (new Date(`${stamp}:00`).getDay() + 6) % 7;
+  // WEEKLY + BYDAY : plusieurs jours dans la semaine, décalés depuis le jour de DTSTART ; DAILY + BYDAY : jours filtrés
+  const startDow = dow(c.start);
+  const offsets = r.FREQ === "WEEKLY" && days.length ? days.map((d) => d - startDow).sort((a, b) => a - b) : [0];
   const out: Cours[] = [];
   for (let k = 0; out.length < count && k < 1000; k++) {
     for (const off of offsets) {
@@ -82,6 +105,7 @@ function expand(c: Cours, rrule: string | undefined, horizon: string): Cours[] {
       const s = addDaysStamp(c.start, k * step + off);
       if (s > limit) return out;
       if (s < c.start) continue;
+      if (r.FREQ === "DAILY" && days.length && !days.includes(dow(s))) continue;
       out.push({ ...c, start: s, end: addDaysStamp(c.end, k * step + off) });
     }
   }

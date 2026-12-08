@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
-import { alive, remove, save, type Rec } from "../../core/db";
+import { alive, db, remove, save, type Rec } from "../../core/db";
 import { todayKey } from "../../core/platform";
 import { T, fmtJour, saveRythme, useCours, useRythme, RYTHME_DEFAUT } from "./data";
 import { LIEU_LABEL, lieuDu, parseIcs, type Cours, type Lieu, type Rythme } from "./edt";
@@ -22,16 +22,25 @@ export function EdtTab() {
   const shown = days.filter((d, i) => i < 5 || cours.some((c) => c.start.startsWith(d)));
 
   async function importIcs(file: File) {
+    let list: Cours[];
     try {
-      const list = parseIcs(await file.text(), addDays(today, 200));
-      if (!list.length) { setMsg("Aucun cours trouvé dans ce fichier."); return; }
-      // réimport : on remplace les cours déjà importés à partir d'aujourd'hui (les cours manuels restent)
-      const old = await alive<Cours>(T.cours).filter((c) => c.source === "ics" && c.start >= today).toArray();
-      for (const c of old) await remove(T.cours, c.id);
-      for (const c of list.filter((x) => x.start.slice(0, 10) >= today)) await save<Cours>(T.cours, c);
-      setMsg(`${list.filter((x) => x.start.slice(0, 10) >= today).length} cours importés.`);
+      list = parseIcs(await file.text(), addDays(today, 200)).filter((x) => x.start.slice(0, 10) >= today);
     } catch {
       setMsg("Fichier illisible : exporte ton emploi du temps au format .ics (iCalendar).");
+      return;
+    }
+    if (!list.length) { setMsg("Aucun cours à venir dans ce fichier : rien n'a été changé."); return; }
+    // réimport : seuls les cours à venir de ce même fichier (mêmes UID) sont remplacés ; les autres imports et les cours manuels restent
+    const uids = new Set(list.map((c) => c.uid ?? `${c.title}|${c.start}`));
+    try {
+      await db.transaction("rw", T.cours, async () => {
+        const old = await alive<Cours>(T.cours).filter((c) => c.source === "ics" && c.start >= today && uids.has(c.uid ?? `${c.title}|${c.start}`)).toArray();
+        for (const c of old) await remove(T.cours, c.id);
+        for (const c of list) await save<Cours>(T.cours, c);
+      });
+      setMsg(`${list.length} cours importés.`);
+    } catch {
+      setMsg("L'import n'a pas pu être enregistré sur cet appareil ; rien n'a été changé. Réessaie.");
     }
   }
 
@@ -137,17 +146,17 @@ export function AlternanceTab() {
             <label key={j} className="flex items-center justify-between gap-3 text-sm sm:flex-col sm:gap-1 sm:text-xs">
               <span className="text-muted">{j}</span>
               <select className="w-40 rounded-md border border-line bg-panel px-1 py-1 text-sm sm:w-full sm:px-0.5 sm:text-xs" value={r.semaine[i]}
-                onChange={(e) => saveRythme({ ...r, semaine: r.semaine.map((x, k) => (k === i ? (e.target.value as Lieu) : x)) })} aria-label={`Lieu du ${j.toLowerCase()}`}>
+                onChange={(e) => { const v = e.target.value as Lieu; void saveRythme((c) => ({ ...c, semaine: c.semaine.map((x, k) => (k === i ? v : x)) })); }} aria-label={`Lieu du ${j.toLowerCase()}`}>
                 {LIEUX.map((l) => <option key={l} value={l}>{LIEU_LABEL[l]}</option>)}
               </select>
             </label>
           ))}
         </div>
-        {!saved && <button className="btn-accent self-start" onClick={() => saveRythme(r)}>Enregistrer ce rythme</button>}
+        {!saved && <button className="btn-accent self-start" onClick={() => saveRythme((c) => c)}>Enregistrer ce rythme</button>}
 
         <h3 className="mt-2 font-semibold">Périodes particulières</h3>
         <p className="text-sm text-muted">Semaines entières en entreprise, vacances… Elles remplacent la semaine type.</p>
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (p.to >= p.from) void saveRythme({ ...r, periodes: [...r.periodes, p] }); }}>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (p.to >= p.from) void saveRythme((c) => ({ ...c, periodes: [...c.periodes, p] })); }}>
           <label className="flex flex-col gap-1"><span className="label">Du</span><input className="input" type="date" value={p.from} onChange={(e) => setP({ ...p, from: e.target.value })} /></label>
           <label className="flex flex-col gap-1"><span className="label">Au</span><input className="input" type="date" min={p.from} value={p.to} onChange={(e) => setP({ ...p, to: e.target.value })} /></label>
           <label className="flex flex-col gap-1"><span className="label">Lieu</span>
@@ -159,7 +168,7 @@ export function AlternanceTab() {
             <li key={i} className="flex items-center gap-2">
               <span className="badge" style={tint(LIEU_COLOR[x.lieu])}>{LIEU_LABEL[x.lieu]}</span>
               <span className="flex-1">du {fmtJour(x.from)} au {fmtJour(x.to)}</span>
-              <button className="btn-ghost btn-sm" onClick={() => saveRythme({ ...r, periodes: r.periodes.filter((_, k) => k !== i) })} aria-label={`Supprimer la période du ${x.from}`}>×</button>
+              <button className="btn-ghost btn-sm" onClick={() => saveRythme((c) => ({ ...c, periodes: c.periodes.filter((y) => !(y.from === x.from && y.to === x.to && y.lieu === x.lieu)) }))} aria-label={`Supprimer la période du ${x.from}`}>×</button>
             </li>
           ))}
         </ul>

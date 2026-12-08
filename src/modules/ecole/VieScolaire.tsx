@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { alive, patch, remove, save, type Rec } from "../../core/db";
 import { todayKey } from "../../core/platform";
@@ -37,7 +37,7 @@ export function AbsencesTab() {
         {[["Absences", abs.length], ["Heures manquées", hours], ["Dont non justifiées", unjust], ["Retards", ret.length]].map(([l, v]) => (
           <div key={l} className="rounded-xl border border-line p-3">
             <dt className="text-sm text-muted">{l}</dt>
-            <dd className={`text-2xl font-semibold tabular-nums ${l === "Dont non justifiées" && Number(v) > 0 ? "text-coral" : ""}`}>{String(v).replace(".", ",")}</dd>
+            <dd className={`text-2xl font-semibold tabular-nums ${l === "Dont non justifiées" && Number(v) > 0 ? "text-coral" : ""}`}>{(Math.round(Number(v) * 100) / 100).toLocaleString("fr-FR")}</dd>
           </div>
         ))}
       </dl>
@@ -116,7 +116,7 @@ function ProjetCard({ p }: { p: Rec<Projet> }) {
       <div className="flex flex-wrap items-center gap-1.5">
         {p.members.map((m) => (
           <span key={m} className="flex items-center gap-1 rounded-full border border-line py-0.5 pl-2.5 pr-1 text-sm">
-            {m}<button className="px-1 text-muted hover:text-coral" onClick={() => up({ members: p.members.filter((x) => x !== m) })} aria-label={`Retirer ${m}`}>×</button>
+            {m}<button className="px-1 text-muted hover:text-coral" onClick={() => { void up({ members: p.members.filter((x) => x !== m), tasks: p.tasks.map((y) => (y.who === m ? { ...y, who: undefined } : y)) }); if (t.who === m) setT({ ...t, who: "" }); }} aria-label={`Retirer ${m}`}>×</button>
           </span>
         ))}
         <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); const m = member.trim(); if (m && !p.members.includes(m)) void up({ members: [...p.members, m] }); setMember(""); }}>
@@ -150,12 +150,20 @@ function ProjetCard({ p }: { p: Rec<Projet> }) {
 
 // ---------- Accueil et en-tête ----------
 
+/** Heure courante, rafraîchie chaque minute (cours en cours, lieu du jour après minuit). */
+function useMinute() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
+  return now;
+}
+
 /** Tuile d'accueil : lieu du jour (alternance) et cours de la journée. */
 export function CoursDuJourTile() {
-  const today = todayKey();
+  const clock = useMinute();
+  const today = todayKey(clock);
   const cours = useCours(today, today) ?? [];
   const lieu = useLieu(today);
-  const now = new Date().toTimeString().slice(0, 5);
+  const now = clock.toTimeString().slice(0, 5);
   return (
     <div className="flex flex-1 flex-col gap-3">
       {lieu && <p className="flex items-center gap-2 text-sm"><span className="badge" style={{ "--tint": LIEU_COLOR[lieu] } as CSSProperties}>{LIEU_LABEL[lieu]}</span> aujourd'hui</p>}
@@ -179,7 +187,7 @@ export function CoursDuJourTile() {
 
 /** Pastille de l'en-tête : « École » ou « Entreprise » aujourd'hui, visible sur toutes les pages. */
 export function LieuBadge() {
-  const lieu = useLieu(todayKey());
+  const lieu = useLieu(todayKey(useMinute()));
   if (!lieu || lieu === "libre") return null;
   return (
     <a href="#/ecole/alternance" className="chip" style={{ "--accent": LIEU_COLOR[lieu] } as CSSProperties} title="Rythme d'alternance">

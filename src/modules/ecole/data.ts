@@ -1,7 +1,7 @@
 // Accès aux données École (devoirs, partiels, rendus, examens et leurs créneaux), au-dessus du socle commun.
 import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { alive, patch, remove, save, table } from "../../core/db";
+import { alive, db, patch, remove, save, table } from "../../core/db";
 import { localFiles } from "../../core/localFiles";
 import { todayKey } from "../../core/platform";
 import { aRateUnCreneau, planifier, type Echeance, type Examen } from "./revisions";
@@ -90,7 +90,13 @@ export function useRythme(): Rythme | null | undefined {
     return r && !r.deleted ? r : null;
   }, []);
 }
-export const saveRythme = (r: Rythme) => save<Rythme & { id: string }>(T.reglages, { semaine: r.semaine, periodes: r.periodes, id: "rythme" });
+/** Modifie le rythme en relisant la version enregistrée (deux changements rapides ne s'écrasent pas). */
+export const saveRythme = (update: (r: Rythme) => Rythme) =>
+  db.transaction("rw", T.reglages, async () => {
+    const cur = await table<Rythme>(T.reglages).get("rythme");
+    const r = update(cur && !cur.deleted ? cur : RYTHME_DEFAUT);
+    await save<Rythme & { id: string }>(T.reglages, { semaine: r.semaine, periodes: r.periodes, id: "rythme" });
+  });
 export function useLieu(day: string): Lieu | null {
   const r = useRythme();
   return r ? lieuDu(r, day) : null;

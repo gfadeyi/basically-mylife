@@ -109,5 +109,20 @@ console.log("check-ecole : OK");
   assert.equal(lieuDu(r, "2026-12-09"), "entreprise"); // mercredi
   assert.equal(lieuDu(r, "2026-12-12"), "libre"); // samedi
   assert.equal(lieuDu(r, "2026-12-21"), "entreprise"); // période qui remplace le lundi école
+  // occurrence déplacée (RECURRENCE-ID), journée entière ignorée, VALARM ignoré, paramètre entre guillemets avec « : », DAILY + BYDAY
+  const ics2 = [
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT", "UID:r", "SUMMARY:Réseaux", "DTSTART:20261207T083000", "DTEND:20261207T103000", "RRULE:FREQ=WEEKLY;COUNT=3",
+    "BEGIN:VALARM", "SUMMARY:Rappel", "TRIGGER:-PT10M", "END:VALARM", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:r", "RECURRENCE-ID:20261214T083000", "SUMMARY:Réseaux", "DTSTART:20261214T140000", "DTEND:20261214T160000", 'LOCATION;ALTREP="http://plan.example/b12":B12', "END:VEVENT",
+    "BEGIN:VEVENT", "UID:v", "SUMMARY:Vacances", "DTSTART;VALUE=DATE:20261221", "DTEND;VALUE=DATE:20270104", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:d", "SUMMARY:Stand-up", "DTSTART:20261211T090000", "DTEND:20261211T091500", "RRULE:FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;COUNT=3", "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const c2 = parseIcs(ics2, "2027-01-31");
+  assert.deepEqual(c2.filter((c) => c.title === "Réseaux").map((c) => c.start), ["2026-12-07T08:30", "2026-12-14T14:00", "2026-12-21T08:30"]);
+  assert.equal(c2.find((c) => c.start === "2026-12-14T14:00")?.location, "B12");
+  assert.ok(!c2.some((c) => c.title === "Vacances" || c.title === "Rappel"));
+  assert.deepEqual(c2.filter((c) => c.title === "Stand-up").map((c) => c.start.slice(0, 10)), ["2026-12-11", "2026-12-14", "2026-12-15"]); // vendredi puis lundi, mardi
   console.log("check-ecole (edt, alternance) : OK");
 }
