@@ -42,3 +42,29 @@ assert.equal(pertinence({ score: 45, title: "Poste", description: "" }), 45);
 for (const s of [0, 100]) { const p = pertinence({ ...offre, score: s }); assert.ok(p >= 0 && p <= 100); }
 
 console.log("check-carriere : OK");
+
+{
+  const { etapeAtteinte, entonnoir, envoisParSemaine, filActivite, remplir } = await import("../src/modules/career/suivi.ts");
+  const base = { events: [], createdAt: "2026-11-01T10:00:00Z" } as never as import("../src/modules/career/types.ts").Application;
+  const apps = [
+    { ...base, id: "a", company: "A", position: "Dev", status: "a_postuler" },
+    { ...base, id: "b", company: "B", position: "Dev", status: "postule", appliedAt: "2026-12-07" },
+    { ...base, id: "c", company: "C", position: "Dev", status: "refuse", appliedAt: "2026-12-01",
+      events: [{ at: "2026-12-02T09:00:00Z", type: "status", detail: "Postulé → Entretien" }, { at: "2026-12-05T09:00:00Z", type: "status", detail: "Entretien → Refusé" }] },
+    { ...base, id: "d", company: "D", position: "Dev", status: "offre", appliedAt: "2026-11-20" },
+  ] as never as import("../src/modules/career/types.ts").Application[];
+  assert.deepEqual(apps.map(etapeAtteinte), [0, 1, 2, 3]); // C refusée après un entretien compte comme entretien
+  assert.deepEqual(entonnoir(apps).map((s) => [s.n, s.taux]), [[4, null], [3, 75], [2, 67], [1, 50]]);
+  const w = envoisParSemaine(apps, "2026-12-08", 3);
+  assert.deepEqual(w, [{ semaine: "2026-11-23", n: 0 }, { semaine: "2026-11-30", n: 1 }, { semaine: "2026-12-07", n: 1 }]);
+  assert.equal(filActivite(apps)[0].detail, "Entretien → Refusé");
+  assert.equal(remplir("Bonjour {contact},\nPoste {poste} chez {entreprise} {inconnu}", { company: "Acme", position: "Dev" }), "Bonjour,\nPoste Dev chez Acme {inconnu}");
+  assert.equal(remplir("Bonjour {contact},", { contactName: "Mme Martin (RH)" }), "Bonjour Mme Martin,");
+  // candidature spontanée, date d'envoi absente, « $ » dans un nom
+  const { MODELES_DEFAUT } = await import("../src/modules/career/suivi.ts");
+  const r0 = MODELES_DEFAUT[0].body;
+  assert.ok(remplir(r0, { kind: "spontanee", company: "Acme", position: "À préciser" }).includes("concernant ma candidature spontanée en alternance."));
+  assert.ok(remplir(r0, { company: "Acme", position: "Dev", appliedAt: "2026-12-01" }).includes("au poste de Dev en alternance, envoyée le 1 décembre."));
+  assert.equal(remplir("Bonjour {contact},", { contactName: "Jean $& Co" }), "Bonjour Jean $& Co,");
+  console.log("check-carriere (suivi) : OK");
+}

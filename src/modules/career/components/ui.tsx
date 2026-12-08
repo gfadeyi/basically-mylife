@@ -18,7 +18,7 @@ export function StatusBadge({ id }: { id: ApplicationStatus }) {
 
 export function Card({ title, action, className, children }: { title?: ReactNode; action?: ReactNode; className?: string; children: ReactNode }) {
   return (
-    <section className={cx("card", className)}>
+    <section className={cx("card", className)} aria-label={typeof title === "string" ? title : undefined}>
       {(title || action) && (
         <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="min-w-0 max-w-full text-base font-semibold">{title}</h2>

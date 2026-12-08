@@ -8,6 +8,10 @@ import { Pipeline } from "./Pipeline";
 import { StatsTile, TodayTile, useCareerStats } from "./Tiles";
 import { Card } from "./ui";
 import { LinkImport } from "./LinkImport";
+import { StatsPanel } from "./StatsPanel";
+import { ReseauPanel } from "./ReseauPanel";
+import { EcolesPanel } from "./EcolesPanel";
+import { ModelesPanel } from "./ModelesPanel";
 
 type View = "pipeline" | "offres" | "lien" | "spontanee";
 const VIEWS: [View, string][] = [
@@ -17,8 +21,38 @@ const VIEWS: [View, string][] = [
   ["spontanee", "Candidature spontanée"],
 ];
 
-/** Vue plein écran du module (#/career) : grille Bento. */
+const TABS = [
+  { id: "suivi", label: "Candidatures", C: Suivi },
+  { id: "stats", label: "Statistiques", C: StatsPanel },
+  { id: "reseau", label: "Contacts et entreprises", C: ReseauPanel },
+  { id: "ecoles", label: "Écoles", C: EcolesPanel },
+  { id: "modeles", label: "Modèles", C: ModelesPanel },
+];
+const sub = () => window.location.hash.replace(/^#\/?career\/?/, "");
+
+/** Vue plein écran du module (#/career/<onglet>). */
 export default function CareerPage() {
+  const [tab, setTab] = useState(sub);
+  useEffect(() => {
+    const on = () => setTab(sub());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  const active = TABS.find((t) => t.id === tab) ?? TABS[0];
+  return (
+    <div className="flex flex-col gap-4">
+      <nav className="tabs flex-wrap" role="tablist" aria-label="Carrière">
+        {TABS.map((t) => (
+          <a key={t.id} role="tab" aria-selected={active.id === t.id} href={`#/career/${t.id}`} className={`tab ${active.id === t.id ? "tab-on" : ""}`}>{t.label}</a>
+        ))}
+      </nav>
+      <div role="tabpanel" aria-label={active.label}><active.C /></div>
+    </div>
+  );
+}
+
+/** Onglet Candidatures : grille Bento. */
+function Suivi() {
   const apps = useApplications();
   const { byProfile, total } = useCareerStats();
   const [drawer, setDrawer] = useState<{ open: boolean; app: Application | null }>({ open: false, app: null });
