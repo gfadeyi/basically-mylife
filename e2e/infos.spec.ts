@@ -12,7 +12,8 @@ async function simuler(page: Page) {
     { name: "Lyon", admin1: "Mississippi", country: "États-Unis", latitude: 34.2, longitude: -90.5 } ] })));
   await page.route("https://api.open-meteo.com/**", (r) => { previsions++; return r.fulfill(json({
     current: { temperature_2m: 6.4, apparent_temperature: 3.1, weather_code: 61, wind_speed_10m: 20 },
-    daily: { time: ["2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"], weather_code: [61, 3, 0, 71, 95],
+    // à partir d'aujourd'hui (date locale) : la tuile masque les jours passés
+    daily: { time: [0, 1, 2, 3, 4].map((i) => { const d = new Date(); d.setDate(d.getDate() + i); return d.toLocaleDateString("sv-SE"); }), weather_code: [61, 3, 0, 71, 95],
       temperature_2m_max: [8, 9, 10, 2, 7], temperature_2m_min: [3, 4, 1, -2, 5], precipitation_probability_max: [80, 20, 0, 60, 90] } })); });
   return () => previsions;
 }
