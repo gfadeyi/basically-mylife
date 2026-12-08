@@ -47,7 +47,9 @@ export async function analyserCv(texte: string): Promise<{ m: ModeleCv; alertes:
     return { m: r.m, alertes: controler(r.m, r.alertes), note: "Champs rangés par l'IA puis vérifiés : tout ce qui reste vient du texte du CV." };
   } catch (e) {
     const m = decouperParTitres(texte);
-    const raison = e instanceof Error ? e.message : String(e);
+    const lu = e instanceof Error ? e.message : String(e);
+    // fonction cv-adapt antérieure à l'action « structurer » : elle réclame un CV modèle, ce qui égarerait l'utilisateur
+    const raison = /CV modèle manquant/.test(lu) ? "fonction du serveur pas encore à jour" : lu;
     return { m, alertes: controler(m), note: `Sans IA (${raison.replace(/\.$/, "")}) : texte rangé sous les titres reconnus.` };
   }
 }

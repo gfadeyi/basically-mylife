@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { genererJson } from "./gemini.ts";
 import { LIMITES } from "./plan.ts";
-import { SECTION_IDS, type ModeleCv, type SectionId } from "./modele.ts";
+import { SECTION_IDS, TITRES_SECTIONS, type ModeleCv, type SectionId } from "./modele.ts";
 
 export type Champ = "nom" | "coordonnees" | "titre" | "accroche" | "competences" | SectionId;
 export type Alertes = Partial<Record<Champ, string>>;
@@ -101,7 +101,9 @@ export function garderLeTexte(b: ModeleCv, source: string): { m: ModeleCv; alert
     nom: texte("nom", b.nom), coordonnees: texte("coordonnees", b.coordonnees), contexte: "",
     titre: texte("titre", b.titre), accroche: texte("accroche", b.accroche),
     competences: filtre("competences", b.competences),
-    sections: b.sections.map((s) => ({ ...s, lignes: filtre(s.id, s.lignes) })).filter((s) => s.lignes.length),
+    // titre de section introuvable dans le texte : titre par défaut plutôt qu'un titre inventé
+    sections: b.sections.map((s) => ({ ...s, titre: vient(s.titre) && s.titre.trim() ? s.titre : TITRES_SECTIONS[s.id], lignes: filtre(s.id, s.lignes) }))
+      .filter((s) => s.lignes.length),
   };
   return { m, alertes };
 }
@@ -110,7 +112,8 @@ export function garderLeTexte(b: ModeleCv, source: string): { m: ModeleCv; alert
 export function controler(m: ModeleCv, deja: Alertes = {}): Alertes {
   const a: Alertes = { ...deja };
   const vide = (c: Champ, v: string | string[]) => { if (!v.length) a[c] ??= "Vide : à compléter (absent du texte lu)."; };
-  vide("nom", m.nom); vide("titre", m.titre); vide("accroche", m.accroche); vide("competences", m.competences);
+  vide("nom", m.nom); vide("titre", m.titre);
+  if (m.nom.length > 80) a.nom = `Nom trop long (${m.nom.length} caractères, 80 au maximum) : le début du CV a sans doute été mal lu.`; vide("accroche", m.accroche); vide("competences", m.competences);
   if (m.titre.length > LIMITES.titre) a.titre = `Titre long (${m.titre.length} caractères, ${LIMITES.titre} tiennent sur le CV).`;
   if (m.accroche.length > LIMITES.accroche) a.accroche = `Accroche longue (${m.accroche.length} caractères, ${LIMITES.accroche} tiennent sur le CV).`;
   if (m.coordonnees.length > 200) a.coordonnees = `Coordonnées trop longues (${m.coordonnees.length} caractères, 200 au maximum).`;
@@ -149,7 +152,7 @@ export function depuisStructure(s: Structure, source: string): { m: ModeleCv; al
   const net = (x: string) => x.trim();
   const b: ModeleCv = {
     designId: "", contexte: "", profils: {},
-    nom: net(s.nom).slice(0, 80), coordonnees: net(s.coordonnees), titre: net(s.titre), accroche: net(s.accroche),
+    nom: net(s.nom), coordonnees: net(s.coordonnees), titre: net(s.titre), accroche: net(s.accroche),
     competences: s.competences.map(net).filter(Boolean),
     sections: s.sections.filter((x, i, t) => t.findIndex((y) => y.id === x.id) === i)
       .map((x) => ({ id: x.id, titre: net(x.titre).slice(0, 80), lignes: x.lignes.map(net).filter(Boolean) })),

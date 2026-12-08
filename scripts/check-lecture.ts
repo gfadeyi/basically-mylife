@@ -53,6 +53,12 @@ assert.deepEqual(r.m.competences, ["Systèmes : Windows, Active Directory, insta
 assert.deepEqual(r.m.sections[0].lignes, ["- Accueillir les clients"]);
 assert.deepEqual(Object.keys(r.alertes).sort(), ["competences", "experiences", "titre"]);
 assert.match(controler(r.m, r.alertes).titre!, /introuvable/);
+// titre de section inventé : remplacé par le titre par défaut
+const t = depuisStructure({ nom: "", coordonnees: "", titre: "", accroche: "", competences: [],
+  sections: [{ id: "experiences", titre: "MISSIONS ET RÉALISATIONS", lignes: ["- Accueillir les clients"] }] }, TEXTE);
+assert.equal(t.m.sections[0].titre, "EXPÉRIENCES PROFESSIONNELLES");
+// nom trop long (en-tête mal lu) : signalé avant l'enregistrement
+assert.match(controler({ ...b, nom: "x".repeat(81) }).nom!, /trop long/);
 
 // limites des compétences : 7 lignes, ≤ 115 caractères, une seule jusqu'à 130
 const l = (n: number) => "x".repeat(n);

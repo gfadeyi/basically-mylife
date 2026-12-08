@@ -1,14 +1,11 @@
 import { useState, type DragEvent, type FormEvent, type ReactNode } from "react";
 import { remplacerModeleCv, enregistrerModeleCv, restaurerModeleCv, useModeleCv, useSauvegardeCv } from "../data";
 import { controler, limitesCompetences, ModeleCvSchema, type Alertes, type Champ, type ModeleCv } from "../cv-canva/index.ts";
-import { CATEGORIES, SECTION_IDS, type SectionId } from "../cv-canva/modele.ts";
+import { CATEGORIES, SECTION_IDS, TITRES_SECTIONS as TITRES, type SectionId } from "../cv-canva/modele.ts";
 import { analyserCv } from "../cv";
 import { FORMATS, lireFichier, texteDuJson } from "../extraction";
 import { Card, Field, Input, Textarea } from "./ui";
 
-const TITRES: Record<SectionId, string> = {
-  experiences: "EXPÉRIENCES PROFESSIONNELLES", projets: "PROJETS", formation: "FORMATION", centres_interet: "CENTRES D'INTÉRÊT",
-};
 const lignes = (t: string) => t.split("\n").map((l) => l.trim()).filter(Boolean);
 /** Lien Canva collé ou identifiant seul. */
 const idCanva = (v: string) => v.match(/design\/([A-Za-z0-9_-]+)/)?.[1] ?? v.trim();
@@ -31,7 +28,12 @@ export function MonCvPanel() {
   async function analyser(texte: string, origine: string) {
     if (!texte.trim()) return setMsg({ ok: false, t: `Aucun texte trouvé dans ${origine} (PDF scanné en image ?) : colle le texte à la main.` });
     setLecture(`Analyse de ${origine}…`);
-    try { setApercu({ ...(await analyserCv(texte)), origine }); setMsg(null); }
+    try {
+      const r = await analyserCv(texte);
+      // ce qu'un CV ne contient pas (lien Canva, situation, angles de candidature) est repris du CV actuel
+      const garde = { designId: m?.designId ?? "", contexte: m?.contexte ?? "", profils: m?.profils ?? {} };
+      setApercu({ ...r, m: { ...r.m, ...garde }, origine }); setMsg(null);
+    }
     finally { setLecture(null); }
   }
   async function importer(file: File | undefined) {
@@ -43,6 +45,10 @@ export function MonCvPanel() {
         const r = ModeleCvSchema.safeParse(lu.json);
         // fichier exporté par Mon CV : repris tel quel, sans IA
         if (r.success) { setApercu({ m: r.data, alertes: controler(r.data), origine: file.name }); setMsg(null); return; }
+        if ((lu.json as { format?: unknown } | null)?.format === "basically-mylife/cv-modele") {
+          const i = r.error.issues[0];
+          return setMsg({ ok: false, t: `À corriger dans le fichier : ${i.path.join(" › ") || "fichier"} (${i.message}).` });
+        }
         return await analyser(texteDuJson(lu.json), file.name);
       }
       await analyser(lu.texte, file.name);
@@ -53,6 +59,8 @@ export function MonCvPanel() {
   function deposer(e: DragEvent) {
     e.preventDefault();
     setSurvol(false);
+    // pendant une lecture ou un aperçu, un dépôt (même accidentel) n'écrase pas le travail en cours
+    if (lecture || apercu) return setMsg({ ok: false, t: "Termine ou annule l'aperçu en cours avant d'importer un autre fichier." });
     void importer(e.dataTransfer.files[0]);
   }
   async function restaurer() {
@@ -129,7 +137,8 @@ function Formulaire({ m, actuel, msg, setMsg, apercu, outils, fin, annuler, chil
       const i = r.error.issues[0];
       return setMsg({ ok: false, t: `À corriger : ${i.path.join(" › ") || "fichier"} (${i.message}).` });
     }
-    const limite = limitesCompetences(r.data.competences);
+    // à l'import seulement : un CV déjà enregistré au-delà des limites reste modifiable
+    const limite = apercu && limitesCompetences(r.data.competences);
     if (limite) return setMsg({ ok: false, t: `À corriger : ${limite}` });
     try { await (apercu ? remplacerModeleCv(r.data) : enregistrerModeleCv(r.data)); }
     catch { return setMsg({ ok: false, t: "Enregistrement impossible sur cet appareil (stockage plein ou bloqué) : réessaie." }); }

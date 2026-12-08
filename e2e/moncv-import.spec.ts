@@ -60,6 +60,13 @@ test("Mon CV : import d'un PDF et d'un DOCX sans IA, aperçu, remplacement et re
   const a = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(a.violations.map((v) => v.id)).toEqual([]);
 
+  // un second import juste après ne perd pas la sauvegarde du CV d'avant le premier
+  await zone.getByText("Coller le texte du CV").click();
+  await zone.getByLabel("Texte du CV").fill("NOA EXEMPLE\nTechnicien support\nPROFIL\nJe cherche une alternance.\nCOMPÉTENCES\nSupport : GLPI");
+  await zone.getByRole("button", { name: "Analyser le texte" }).click();
+  await apercu.getByRole("button", { name: "Remplacer mon CV" }).click();
+  await expect(zone.getByLabel("Nom (tel qu'écrit sur le CV)")).toHaveValue("NOA EXEMPLE");
+
   await zone.getByRole("button", { name: "Restaurer le CV d'avant l'import" }).click();
   await expect(zone.getByLabel("Nom (tel qu'écrit sur le CV)")).toHaveValue("LÉA EXEMPLE");
 });

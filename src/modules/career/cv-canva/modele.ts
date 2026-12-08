@@ -11,6 +11,9 @@ export const LIBELLES: Record<Categorie, string> = {
 };
 export const SECTION_IDS = ["experiences", "projets", "formation", "centres_interet"] as const;
 export type SectionId = (typeof SECTION_IDS)[number];
+export const TITRES_SECTIONS: Record<SectionId, string> = {
+  experiences: "EXPÉRIENCES PROFESSIONNELLES", projets: "PROJETS", formation: "FORMATION", centres_interet: "CENTRES D'INTÉRÊT",
+};
 
 const texte = (max: number) => z.string().trim().max(max);
 const lignes = z.array(texte(400)).max(40);

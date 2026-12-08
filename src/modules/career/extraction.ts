@@ -30,7 +30,11 @@ async function textePdf(donnees: ArrayBuffer): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
   const tache = pdfjs.getDocument({ data: donnees });
-  const doc = await tache.promise;
+  try { return await pagesPdf(await tache.promise); }
+  finally { await tache.destroy(); } // aussi quand un PDF abîmé échoue en route : pas de worker qui traîne
+}
+
+async function pagesPdf(doc: import("pdfjs-dist").PDFDocumentProxy): Promise<string> {
   const pages: string[] = [];
   for (let n = 1; n <= doc.numPages; n++) {
     const { items } = await (await doc.getPage(n)).getTextContent();
@@ -56,7 +60,6 @@ async function textePdf(donnees: ArrayBuffer): Promise<string> {
       !!apres && l.fin >= marge && !/[.:]$/.test(l.t) && !titre(l.t) && !titre(apres.t) && !/^[•▪●◦■*-]| : | \| /.test(apres.t);
     pages.push(pleines.map((l, i) => l.t + (suite(l, pleines[i + 1]) ? " " : "\n")).join(""));
   }
-  await tache.destroy();
   return pages.join("\n");
 }
 
@@ -69,5 +72,5 @@ export function texteDuJson(v: unknown): string {
     else if (x && typeof x === "object") Object.values(x).forEach(visiter);
   };
   visiter(v);
-  return out.join(" ");
+  return out.join("\n"); // une chaîne par ligne : les titres restent reconnaissables sans IA
 }
