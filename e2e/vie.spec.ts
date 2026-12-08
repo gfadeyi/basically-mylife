@@ -42,6 +42,10 @@ test("journal : humeur et texte gardés, jour précédent, recherche", async ({ 
   await expect(page.getByRole("textbox", { name: "Ce que je retiens de la journée" })).toHaveValue("");
   await page.getByRole("textbox", { name: "Ce que je retiens de la journée" }).fill("Hier");
   await page.getByRole("button", { name: "Jour suivant" }).click();
+  // les deux textes sont en base (la recherche lit la base) avant de recharger
+  await page.getByRole("searchbox", { name: "Rechercher dans le journal" }).fill("hier");
+  await expect(page.getByRole("list", { name: "Résultats" }).getByRole("button")).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Rechercher dans le journal" }).fill("");
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Ce que je retiens de la journée" })).toHaveValue("Bonne séance de révisions SQL.");
   await expect(page.getByRole("radio", { name: "Bonne", exact: true })).toBeChecked();

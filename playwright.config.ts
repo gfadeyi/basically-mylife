@@ -7,6 +7,8 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 30_000,
   fullyParallel: true,
+  // CI (machine plus lente) : une seule relance ; un test qui ne passe qu'à la relance est signalé « flaky » dans le rapport
+  retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   // état de départ : écran de bienvenue déjà vu (testé à part dans e2e/accueil.spec.ts)
   use: { baseURL: "http://localhost:1420/", storageState: "e2e/etat-initial.json", ...browser },
