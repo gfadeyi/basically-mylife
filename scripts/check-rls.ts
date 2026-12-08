@@ -111,6 +111,16 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   assert.equal((await db.query("select * from invitations where code = 'ABCDEFGH'")).rows.length, 1);
   await db.query("delete from invitations where code = 'ZZZZ2345'");
   assert.equal((await db.query("select * from invitations where code = 'ZZZZ2345'")).rows.length, 0);
+  // compte invité supprimé : son code reste utilisé (ni réutilisable, ni retirable)
+  await db.exec("reset role");
+  await db.query("delete from auth.users where id = $1", [B]);
+  await en(db, "service_role");
+  assert.equal(await ok("select public.invitation_valable('ABCDEFGH') v"), false);
+  assert.equal(await ok("select public.utiliser_invitation('ABCDEFGH', $1) v", [A]), false);
+  await en(db, O);
+  await db.query("delete from invitations where code = 'ABCDEFGH'");
+  assert.equal((await db.query("select * from invitations where code = 'ABCDEFGH'")).rows.length, 1);
+  await refuse(db.query("insert into invitations (code, used_at) values ('MMMM2345', now())"));
   // compte propriétaire supprimé : le compte suivant ne devient pas propriétaire
   await db.exec("reset role");
   await db.query("delete from auth.users where id = $1", [O]);

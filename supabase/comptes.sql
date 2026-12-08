@@ -66,22 +66,23 @@ create table if not exists public.invitations (
 );
 alter table public.invitations enable row level security;
 
+-- « Utilisé » se lit sur used_at : used_by redevient null si le compte invité est supprimé, le code ne doit pas revivre.
 -- Seul le propriétaire voit, crée et retire des codes. Personne ne les « utilise » directement : c'est la fonction
 -- « inscription » (clé service, côté serveur) qui passe par utiliser_invitation().
 drop policy if exists "invitations : propriétaire" on public.invitations;
 create policy "invitations : propriétaire" on public.invitations for select using (public.est_proprietaire());
 drop policy if exists "invitations : création" on public.invitations;
 create policy "invitations : création" on public.invitations for insert
-  with check (public.est_proprietaire() and created_by = auth.uid() and used_by is null);
+  with check (public.est_proprietaire() and created_by = auth.uid() and used_by is null and used_at is null);
 drop policy if exists "invitations : retrait" on public.invitations;
-create policy "invitations : retrait" on public.invitations for delete using (public.est_proprietaire() and used_by is null);
+create policy "invitations : retrait" on public.invitations for delete using (public.est_proprietaire() and used_at is null);
 
 revoke update on public.invitations from anon, authenticated;
 
 -- Un code valable (pas utilisé, pas expiré) ?
 create or replace function public.invitation_valable(p_code text) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from public.invitations where code = upper(p_code) and used_by is null and expires_at > now());
+  select exists (select 1 from public.invitations where code = upper(p_code) and used_at is null and expires_at > now());
 $$;
 
 -- Marque le code utilisé par ce compte, en une seule écriture (deux inscriptions simultanées : une seule gagne).
@@ -89,7 +90,7 @@ create or replace function public.utiliser_invitation(p_code text, p_user uuid) 
 language plpgsql security definer set search_path = public as $$
 begin
   update public.invitations set used_by = p_user, used_at = now()
-    where code = upper(p_code) and used_by is null and expires_at > now();
+    where code = upper(p_code) and used_at is null and expires_at > now();
   return found;
 end $$;
 

@@ -12,7 +12,8 @@ async function proprietaire(page: Page, role = "owner") {
     { code: "ABCDEFGH", created_at: jours(-2), expires_at: jours(28), used_by: null, used_at: null },
     { code: "JKLMNPQR", created_at: jours(-10), expires_at: jours(20), used_by: AUTRE, used_at: jours(-9) },
     { code: "STUVWXYZ", created_at: jours(-40), expires_at: jours(-10), used_by: null, used_at: null },
-  ];
+    { code: "23456789", created_at: jours(-20), expires_at: jours(10), used_by: null, used_at: jours(-19) }, // compte invité supprimé
+  ] as { code: string; created_at: string; expires_at: string; used_by: string | null; used_at: string | null }[];
   await supabaseSimule(page, () => ({ status: 200, body: { ok: true } }), { display_name: "Sam", role });
   await page.route("**/rest/v1/profiles**", (r) => {
     if (r.request().url().includes("user_id=eq")) return r.fallback(); // profil du compte connecté
@@ -28,7 +29,7 @@ async function proprietaire(page: Page, role = "owner") {
     if (q.method() === "DELETE") {
       const code = new URL(q.url()).searchParams.get("code")!.replace("eq.", "");
       const avant = invitations.length;
-      invitations = invitations.filter((i) => i.code !== code || i.used_by);
+      invitations = invitations.filter((i) => i.code !== code || i.used_at);
       return r.fulfill(json(avant === invitations.length ? [] : [{ code }]));
     }
     return r.fulfill(json(invitations));
@@ -46,8 +47,10 @@ test("administration : invitations (créer, copier, retirer) et comptes", async 
   await page.getByRole("link", { name: "Administration (invitations, comptes)" }).click();
   const inv = page.getByRole("region", { name: "Invitations" });
   await expect(inv.locator("code", { hasText: "ABCD-EFGH" })).toBeVisible();
-  await expect(inv.locator("li", { hasText: "JKLM-NPQR" })).toContainText(/utilisées*par Alex/);
+  await expect(inv.locator("li", { hasText: "JKLM-NPQR" })).toContainText(/utilisée\s*par Alex/);
   await expect(inv.locator("li", { hasText: "STUV-WXYZ" })).toContainText("expirée");
+  await expect(inv.locator("li", { hasText: "2345-6789" })).toContainText("utilisée");
+  await expect(inv.getByRole("button", { name: "Copier le code 2345-6789" })).toHaveCount(0);
   await expect(inv.getByRole("button", { name: "Retirer l'invitation JKLM-NPQR" })).toHaveCount(0); // utilisée : rien à retirer
   const comptes = page.getByRole("region", { name: "Comptes" });
   await expect(comptes).toContainText("Comptes (2)");
@@ -70,7 +73,7 @@ test("administration : invitations (créer, copier, retirer) et comptes", async 
   await expect(inv.getByRole("status")).toHaveText("Invitation ABCD-EFGH retirée.");
   await expect(inv.locator("code", { hasText: "ABCD-EFGH" })).toHaveCount(0);
   const retrait = appels.find((a) => a.methode === "DELETE")!.url;
-  expect(retrait).toContain("used_by=is.null"); // jamais une invitation déjà utilisée
+  expect(retrait).toContain("used_at=is.null"); // jamais une invitation déjà utilisée
 
   const a = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(a.violations.map((v) => v.id)).toEqual([]);

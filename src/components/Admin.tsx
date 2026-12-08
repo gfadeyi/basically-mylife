@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "../core/supabase";
 import { afficherCode, nouveauCode } from "../core/inscription";
@@ -8,7 +8,8 @@ interface Invitation { code: string; created_at: string; expires_at: string; use
 interface Compte { user_id: string; display_name: string; role: Role; created_at: string }
 
 const jour = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
-const etat = (i: Invitation, now: number) => (i.used_by ? "utilisée" : Date.parse(i.expires_at) <= now ? "expirée" : "valable");
+// utilisée : used_at fait foi (used_by redevient null si le compte invité est supprimé)
+const etat = (i: Invitation, now: number) => (i.used_at || i.used_by ? "utilisée" : Date.parse(i.expires_at) <= now ? "expirée" : "valable");
 
 /**
  * Page Administration (#/admin), réservée au propriétaire : invitations (créer, copier, retirer) et comptes.
@@ -22,13 +23,19 @@ export function Admin({ role, session }: { role: Role | null; session: Session |
   const uid = session?.user.id;
   const proprio = role === "owner" && !!uid && !!supabase;
 
+  const demande = useRef(0);
   const charger = useCallback(async () => {
     if (!supabase) return;
+    const n = ++demande.current; // une réponse plus ancienne n'écrase jamais une plus récente
     const [inv, prof] = await Promise.all([
       supabase.from("invitations").select("code, created_at, expires_at, used_by, used_at").order("created_at", { ascending: false }),
       supabase.from("profiles").select("user_id, display_name, role, created_at").order("created_at"),
     ]);
-    if (inv.error || prof.error) { setMsg({ ok: false, t: "Lecture impossible : vérifie la connexion (et que comptes.sql a été exécuté)." }); setInvitations([]); return; }
+    if (n !== demande.current) return;
+    if (inv.error || prof.error) {
+      setMsg({ ok: false, t: `Lecture ${inv.error ? "des invitations" : "des comptes"} impossible : vérifie la connexion (et que comptes.sql a été exécuté).` });
+      return; // on garde ce qui était affiché plutôt que des listes vides trompeuses
+    }
     setInvitations(inv.data as Invitation[]);
     setComptes(prof.data as Compte[]);
   }, []);
@@ -51,12 +58,18 @@ export function Admin({ role, session }: { role: Role | null; session: Session |
     } finally { setOccupe(false); }
   }
   async function retirer(code: string) {
-    setMsg(null);
-    const { data, error } = await supabase!.from("invitations").delete().eq("code", code).is("used_by", null).select("code");
-    setMsg(error || !data?.length ? { ok: false, t: "Retrait impossible (invitation déjà utilisée ?)." } : { ok: true, t: `Invitation ${afficherCode(code)} retirée.` });
-    await charger();
+    setOccupe(true); setMsg(null);
+    try {
+      const { data, error } = await supabase!.from("invitations").delete().eq("code", code).is("used_at", null).select("code");
+      setMsg(error ? { ok: false, t: "Retrait impossible : vérifie la connexion." }
+        : !data?.length ? { ok: false, t: "Retrait impossible : invitation déjà utilisée." }
+        : { ok: true, t: `Invitation ${afficherCode(code)} retirée.` });
+      await charger();
+    } finally { setOccupe(false); }
   }
-  async function copier(code: string) {
+  async function copier(i: Invitation) {
+    const code = i.code;
+    if (etat(i, Date.now()) !== "valable") { setMsg({ ok: false, t: `Le code ${afficherCode(code)} vient d'expirer.` }); await charger(); return; }
     try { await navigator.clipboard.writeText(afficherCode(code)); setMsg({ ok: true, t: `Code ${afficherCode(code)} copié.` }); }
     catch { setMsg({ ok: false, t: "Copie impossible : recopie le code à la main." }); }
   }
@@ -80,14 +93,14 @@ export function Admin({ role, session }: { role: Role | null; session: Session |
                 <li key={i.code} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
                   <code className="font-semibold tracking-wider">{afficherCode(i.code)}</code>
                   <span className={e === "valable" ? "text-lime" : "text-muted"}>{e}</span>
-                  <span className="text-muted">{e === "utilisée" ? `par ${nomDe(i.used_by)}, le ${jour(i.used_at!)}` : `créée le ${jour(i.created_at)}, jusqu'au ${jour(i.expires_at)}`}</span>
+                  <span className="text-muted">{e === "utilisée" ? `par ${nomDe(i.used_by)}${i.used_at ? `, le ${jour(i.used_at)}` : ""}` : `créée le ${jour(i.created_at)}, jusqu'au ${jour(i.expires_at)}`}</span>
                   {e === "valable" && (
                     <span className="ml-auto flex gap-2">
-                      <button className="btn btn-sm" onClick={() => void copier(i.code)} aria-label={`Copier le code ${afficherCode(i.code)}`}>Copier</button>
-                      <button className="btn btn-sm" onClick={() => void retirer(i.code)} aria-label={`Retirer l'invitation ${afficherCode(i.code)}`}>Retirer</button>
+                      <button className="btn btn-sm" onClick={() => void copier(i)} aria-label={`Copier le code ${afficherCode(i.code)}`}>Copier</button>
+                      <button className="btn btn-sm" disabled={occupe} onClick={() => void retirer(i.code)} aria-label={`Retirer l'invitation ${afficherCode(i.code)}`}>Retirer</button>
                     </span>
                   )}
-                  {e === "expirée" && <button className="btn btn-sm ml-auto" onClick={() => void retirer(i.code)} aria-label={`Retirer l'invitation ${afficherCode(i.code)}`}>Retirer</button>}
+                  {e === "expirée" && <button className="btn btn-sm ml-auto" disabled={occupe} onClick={() => void retirer(i.code)} aria-label={`Retirer l'invitation ${afficherCode(i.code)}`}>Retirer</button>}
                 </li>
               );
             })}
