@@ -3,6 +3,10 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-defis", date: "2026-12-08", titre: "Défis entre amis",
+    points: ["Page Amis : lance un défi de la semaine (séances, étude, tâches ou habitudes) avec tes amis et suivez votre progression."],
+  },
+  {
     id: "2026-12-amis", date: "2026-12-08", titre: "Amis et classement de la semaine",
     points: [
       "Page Amis (recherche « amis ») : échange ton code ami, accepte les demandes.",

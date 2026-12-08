@@ -221,5 +221,54 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   await db.exec("reset role");
   await refuse(db.query("insert into amis (de, vers) values ($1, $2), ($2, $1)", [O, B]), /duplicate key|unique/);
   console.log("check-rls (social : amis, partages) : OK");
+
+  // défis : A (ami de B) crée un défi et y inscrit B ; O, ni ami ni participant, ne voit rien
+  const C = "00000000-0000-0000-0000-00000000000e";
+  await ajouterCompte(db, C, "2026-05-01");
+  await en(db, A);
+  const id = (await db.query<{ id: string }>("insert into defis (titre, metrique, objectif, semaine) values ('3 séances', 'seances', 3, $1) returning id", [SEM])).rows[0].id;
+  await db.query("insert into defi_participants (defi_id, user_id) values ($1, $2), ($1, $3)", [id, A, B]);
+  await refuse(db.query("insert into defi_participants (defi_id, user_id) values ($1, $2)", [id, C])); // pas son ami
+  await refuse(db.query("insert into defis (createur, titre, metrique, objectif, semaine) values ($1, 'x', 'seances', 1, $2)", [B, SEM]));
+  await refuse(db.query("insert into defis (titre, metrique, objectif, semaine) values ('x', 'poids', 1, $1)", [SEM]), /check constraint/);
+  await refuse(db.query("update defis set objectif = 1"));
+  await refuse(db.query("insert into defis (titre, metrique, objectif, semaine) values ('x', 'seances', 1, '2020-W01')")); // semaine passée
+  const prog = async () => (await db.query<{ nom: string; valeur: string | null }>("select nom, valeur from public.progression_defi($1) order by nom", [id])).rows;
+  // B partage (3 séances) ; A ne partage pas : sa valeur reste inconnue
+  assert.deepEqual((await prog()).map((r) => (r.valeur === null ? null : Number(r.valeur))).sort(), [3, null]);
+  await en(db, B);
+  assert.equal((await db.query("select * from defis")).rows.length, 1);
+  assert.equal((await db.query("select * from defi_participants")).rows.length, 2);
+  await refuse(db.query("insert into defi_participants (defi_id, user_id) values ($1, $2)", [id, C])); // seul le créateur inscrit
+  await db.query("delete from defis"); // pas le créateur : rien ne s'efface
+  assert.equal((await db.query("select * from defis")).rows.length, 1);
+  for (const qui of [O, C]) {
+    await en(db, qui);
+    assert.equal((await db.query("select * from defis")).rows.length, 0);
+    assert.equal((await db.query("select * from defi_participants")).rows.length, 0);
+    assert.equal((await prog()).length, 0);
+  }
+  // C, ami de A mais pas de B, rejoint le défi et partage : B ne voit ni son nom ni sa valeur
+  await en(db, C);
+  await db.query("insert into partages (semaine, stats) values ($1, '{\"seances\": 9}')", [SEM]);
+  await db.exec("reset role");
+  await db.query("insert into amis (de, vers, accepte) values ($1, $2, true)", [A, C]);
+  await db.query("update profiles set display_name = 'Cam' where user_id = $1", [C]);
+  await en(db, A);
+  await db.query("insert into defi_participants (defi_id, user_id) values ($1, $2)", [id, C]);
+  assert.ok((await prog()).some((r) => r.nom === "Cam" && Number(r.valeur) === 9)); // A est son ami
+  await en(db, B);
+  const vuParB = await prog();
+  assert.equal(vuParB.length, 3);
+  assert.ok(!vuParB.some((r) => r.nom === "Cam" || Number(r.valeur) === 9));
+  assert.ok(vuParB.some((r) => r.nom === "Participant" && r.valeur === null));
+  // B quitte le défi : il ne le voit plus
+  await en(db, B);
+  await db.query("delete from defi_participants where user_id = $1", [B]);
+  assert.equal((await db.query("select * from defis")).rows.length, 0);
+  await en(db, A);
+  await db.query("delete from defis");
+  assert.equal((await db.query("select * from defi_participants")).rows.length, 0);
+  console.log("check-rls (défis) : OK");
 }
 
