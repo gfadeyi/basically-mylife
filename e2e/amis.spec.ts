@@ -36,6 +36,7 @@ test("amis : code, demandes, partage des totaux et classement de la semaine", as
     if (q.method() === "DELETE") { if (!q.url().includes("semaine=neq")) partages = partages.filter((p) => p.user_id !== ID); return r.fulfill(vide); }
     return r.fulfill(json(partages));
   });
+  await page.route("**/rest/v1/defis**", (r) => r.fulfill(json([]))); // pas de défi (voir defis.spec.ts)
   await page.route("**/rest/v1/rpc/demander_ami", (r) => { appels.push({ m: "RPC", url: "", corps: r.request().postDataJSON() }); return r.fulfill(json(r.request().postDataJSON().p_code.toUpperCase() === "FFFFFFFFFF" ? "envoye" : "introuvable")); });
   await seConnecter(page);
   await expect(page.getByText("sam@exemple.test")).toBeVisible();

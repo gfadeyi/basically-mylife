@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import type { Session } from "@supabase/supabase-js";
 import { setPrefs, usePrefs } from "../core/prefs";
-import { accepterAmi, demanderAmi, mesStats, publier, retirerLien, retirerPartage, useSocial, type Personne } from "../core/social";
+import { accepterAmi, creerDefi, demanderAmi, finirDefi, mesStats, publier, retirerLien, retirerPartage, useSocial, type Defi, type Personne } from "../core/social";
 import { classement, METRIQUES, type Metrique } from "../core/stats";
 
 type Message = { ok: boolean; t: string } | null;
@@ -134,6 +134,81 @@ function Contenu({ uid, nom }: { uid: string; nom: string }) {
         ) : <p className="text-sm text-muted">Personne ne partage encore cette semaine.</p>}
         {silencieux > 0 && <p className="text-xs text-muted">{silencieux} ami(s) ne partage(nt) pas ses totaux.</p>}
       </section>
+
+      <Defis uid={uid} defis={social.defis} amis={social.amis} partage={p.partage}
+        lancer={(f, ok) => action(f, ok)} occupe={occupe} />
     </div>
   );
 }
+
+const unites = (n: number, m: Metrique) => { const u = METRIQUES.find((x) => x.id === m)!.unite; return `${n} ${u}${n > 1 && u !== "min" && u !== "fois" ? "s" : ""}`; };
+
+/** Défis de la semaine : une mesure, un objectif, des amis. La progression vient des totaux partagés. */
+function Defis({ uid, defis, amis, partage, lancer, occupe }: {
+  uid: string; defis: Defi[]; amis: Personne[]; partage: boolean; occupe: boolean;
+  lancer: (f: () => Promise<boolean>, ok: string) => Promise<void>;
+}) {
+  const [metrique, setMetrique] = useState<Metrique>("seances");
+  const [objectif, setObjectif] = useState(3);
+  const [titre, setTitre] = useState("");
+  const [choisis, setChoisis] = useState<string[]>([]);
+  function creer(e: FormEvent) {
+    e.preventDefault();
+    const d = { titre: titre.trim() || `${unites(objectif, metrique)} cette semaine`, metrique, objectif, amis: choisis };
+    void lancer(async () => { const ok = await creerDefi(uid, d); if (ok) { setTitre(""); setChoisis([]); } return ok; }, "Défi lancé.");
+  }
+  return (
+    <section className="card gap-3 lg:col-span-2" aria-label="Défis de la semaine">
+      <h2 className="text-base font-semibold">Défis de la semaine</h2>
+      {!partage && <p className="text-xs text-muted">Active le partage de tes totaux pour que ta progression compte dans les défis.</p>}
+      {defis.length === 0 && <p className="text-sm text-muted">Aucun défi en cours cette semaine.</p>}
+      <ul className="grid gap-3 md:grid-cols-2">
+        {defis.map((d) => (
+          <li key={d.id} className="rounded-lg border border-line p-3">
+            <div className="flex items-start gap-2">
+              <div className="flex-1"><p className="font-semibold">{d.titre}</p>
+                <p className="text-xs text-muted">{METRIQUES.find((x) => x.id === d.metrique)!.label} : objectif {unites(d.objectif, d.metrique)}</p></div>
+              <button className="btn btn-sm" disabled={occupe} onClick={() => void lancer(() => finirDefi(d, uid), d.createur === uid ? "Défi supprimé." : "Tu as quitté le défi.")}
+                aria-label={`${d.createur === uid ? "Supprimer" : "Quitter"} le défi ${d.titre}`}>{d.createur === uid ? "Supprimer" : "Quitter"}</button>
+            </div>
+            <ul className="mt-2 flex flex-col gap-2">
+              {d.participants.map((x) => (
+                <li key={x.id} className="text-sm">
+                  <span className="flex justify-between gap-2"><span className="truncate">{x.nom}{x.id === uid ? " (toi)" : ""}</span>
+                    <span className="text-muted">{x.valeur === null ? "ne partage pas" : `${unites(x.valeur, d.metrique)}${x.valeur >= d.objectif ? " · réussi ✓" : ""}`}</span></span>
+                  {x.valeur !== null && <progress className="h-1.5 w-full appearance-none overflow-hidden rounded-full bg-panel-2 [&::-webkit-progress-bar]:bg-panel-2 [&::-webkit-progress-value]:bg-[var(--accent)] [&::-moz-progress-bar]:bg-[var(--accent)]" max={d.objectif} value={Math.min(x.valeur, d.objectif)} aria-label={`Progression de ${x.nom}`} />}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      {amis.length > 0 ? (
+        <form onSubmit={creer} className="flex flex-col gap-3 border-t border-line pt-3" aria-label="Nouveau défi">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1"><span className="label">Mesure</span>
+              <select className="input" value={metrique} onChange={(e) => setMetrique(e.target.value as Metrique)}>
+                {METRIQUES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              </select></label>
+            <label className="flex flex-col gap-1"><span className="label">Objectif</span>
+              <input className="input w-24" type="number" min={1} max={100000} required value={objectif} onChange={(e) => setObjectif(Math.max(1, Math.round(Number(e.target.value)) || 1))} /></label>
+            <label className="flex flex-1 flex-col gap-1"><span className="label">Nom du défi (facultatif)</span>
+              <input className="input" maxLength={60} value={titre} onChange={(e) => setTitre(e.target.value)} placeholder={`${unites(objectif, metrique)} cette semaine`} /></label>
+          </div>
+          <fieldset className="flex flex-wrap gap-2"><legend className="label mb-1">Avec</legend>
+            {amis.map((a) => {
+              const on = choisis.includes(a.id);
+              return (
+                <label key={a.id} className={`chip cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--accent)] ${on ? "chip-on" : ""}`}>
+                  <input type="checkbox" className="sr-only" checked={on} onChange={(e) => { const v = e.target.checked; setChoisis((c) => (v ? [...c, a.id] : c.filter((i) => i !== a.id))); }} />{a.nom}
+                </label>
+              );
+            })}
+          </fieldset>
+          <div><button className="btn-accent" disabled={occupe || choisis.length === 0}>Lancer le défi</button></div>
+        </form>
+      ) : <p className="text-sm text-muted">Ajoute un ami pour lancer un défi.</p>}
+    </section>
+  );
+}
+

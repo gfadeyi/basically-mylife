@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { alive, onLocalChange } from "./db";
 import { supabase } from "./supabase";
 import { todayKey } from "./platform";
-import { semaineIso, statsSemaine, type Stats } from "./stats";
+import { semaineIso, statsSemaine, type Metrique, type Stats } from "./stats";
 
 /** Totaux de la semaine calculés sur cet appareil (tables synchronisées : le même résultat partout). */
 export async function mesStats(jour = todayKey()): Promise<Stats> {
@@ -61,6 +61,12 @@ export interface Social {
   recues: Personne[];
   envoyees: Personne[];
   partages: { id: string; stats: Partial<Stats> }[];
+  defis: Defi[];
+}
+export interface Defi {
+  id: string; titre: string; metrique: Metrique; objectif: number; createur: string;
+  /** valeur null : ce participant ne partage pas ses totaux */
+  participants: { id: string; nom: string; valeur: number | null }[];
 }
 
 /** Amis, demandes et totaux de la semaine des amis qui partagent. null : pas encore lu (ou erreur dans `erreur`). */
@@ -78,9 +84,16 @@ export function useSocial(userId: string | undefined) {
       supabase.from("profiles").select("user_id, display_name"),
       supabase.from("partages").select("user_id, stats").eq("semaine", semaineIso(todayKey())),
     ]);
+    // défis de la semaine (la règle d'accès ne renvoie que ceux où l'on participe) et leur progression
+    const d = await supabase.from("defis").select("id, titre, metrique, objectif, createur").eq("semaine", semaineIso(todayKey())).order("created_at");
+    const defis: Defi[] = await Promise.all(((d.data ?? []) as Omit<Defi, "participants">[]).map(async (x) => {
+      const { data } = await supabase!.rpc("progression_defi", { p_defi: x.id });
+      return { ...x, participants: ((data ?? []) as { user_id: string; nom: string; valeur: number | null }[])
+        .map((p) => ({ id: p.user_id, nom: p.nom, valeur: p.valeur === null ? null : Number(p.valeur) })) };
+    }));
     if (n !== demande.current) return; // réponse dépassée (autre compte ou rechargement plus récent)
-    const err = moi.error ?? liens.error ?? profils.error ?? parts.error;
-    if (err) { setErreur(/code_ami|amis|partages|PGRST205|42P01|42703/.test(`${err.code} ${err.message}`) ? "Le social n'est pas encore installé sur le serveur (supabase/social.sql)." : "Lecture impossible : vérifie la connexion."); return; }
+    const err = moi.error ?? liens.error ?? profils.error ?? parts.error ?? d.error;
+    if (err) { setErreur(/code_ami|amis|partages|defis|PGRST205|42P01|42703/.test(`${err.code} ${err.message}`) ? "Le social n'est pas encore installé sur le serveur (supabase/social.sql)." : "Lecture impossible : vérifie la connexion."); return; }
     const noms = new Map((profils.data ?? []).map((p: { user_id: string; display_name: string }) => [p.user_id, p.display_name || "Sans nom"]));
     const p = (id: string): Personne => ({ id, nom: noms.get(id) ?? "Sans nom" });
     const l = (liens.data ?? []) as Lien[];
@@ -91,6 +104,7 @@ export function useSocial(userId: string | undefined) {
       recues: l.filter((x) => !x.accepte && x.vers === userId).map((x) => p(x.de)),
       envoyees: l.filter((x) => !x.accepte && x.de === userId).map((x) => p(x.vers)),
       partages: (parts.data ?? []).map((x: { user_id: string; stats: Partial<Stats> }) => ({ id: x.user_id, stats: x.stats })),
+      defis,
     });
   }, [userId]);
   useEffect(() => { void charger(); }, [charger]);
@@ -117,3 +131,22 @@ export async function retirerLien(autre: string, moi: string) {
   if (![autre, moi].every((x) => /^[0-9a-f-]{36}$/i.test(x))) return false; // insérés dans un filtre : uniquement des uuid
   return !(await supabase!.from("amis").delete().or(`and(de.eq.${moi},vers.eq.${autre}),and(de.eq.${autre},vers.eq.${moi})`)).error;
 }
+
+/** Crée un défi pour la semaine en cours et y inscrit le créateur et les amis choisis (tout ou rien). */
+export async function creerDefi(uid: string, d: { titre: string; metrique: Metrique; objectif: number; amis: string[] }): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.from("defis")
+    .insert({ createur: uid, titre: d.titre.trim().slice(0, 60), metrique: d.metrique, objectif: d.objectif, semaine: semaineIso(todayKey()) })
+    .select("id").single();
+  if (error || !data) return false;
+  const { error: e2 } = await supabase.from("defi_participants").insert([uid, ...d.amis].map((user_id) => ({ defi_id: data.id, user_id })));
+  if (e2) { await supabase.from("defis").delete().eq("id", data.id); return false; }
+  return true;
+}
+/** Le créateur supprime le défi ; un participant le quitte. */
+export async function finirDefi(d: Defi, uid: string): Promise<boolean> {
+  const r = d.createur === uid ? await supabase!.from("defis").delete().eq("id", d.id)
+    : await supabase!.from("defi_participants").delete().eq("defi_id", d.id).eq("user_id", uid);
+  return !r.error;
+}
+

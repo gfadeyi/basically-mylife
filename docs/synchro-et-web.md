@@ -122,6 +122,7 @@ Sur un appareil partagé : quand un autre compte se connecte, les données du co
 Supabase > SQL Editor : exécuter `supabase/social.sql` (après `comptes.sql` ; ré-exécutable).
 Chaque compte reçoit un **code ami** (page Amis). Deux personnes ne voient rien l'une de l'autre tant que la demande
 n'est pas acceptée ; ensuite, seulement le nom visible et, si chacun l'a activé, 4 totaux de la semaine.
+Le même fichier crée les **défis de la semaine** : visibles des seuls participants, inscrits par le créateur parmi ses amis.
 
 ## Vérifier que la synchro marche (2 min)
 
