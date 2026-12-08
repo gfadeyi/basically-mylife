@@ -5,6 +5,7 @@ import type { Todo } from "./types";
 import { NotesTile } from "./NotesTile";
 import { ShortcutsTile } from "./ShortcutsTile";
 import { TodoTile } from "./TodoTile";
+import ProductivitePage, { TABS } from "./ProductivitePage";
 
 export const productivity: ModuleDefinition = {
   id: "productivity",
@@ -14,7 +15,10 @@ export const productivity: ModuleDefinition = {
     shortcuts: "category, order",
     notes: "",
     todos: "day, order",
+    prod_revues: "",
   },
+  page: ProductivitePage,
+  sections: TABS.map(({ id, label }) => ({ id, label })),
   // palette : le texte tapé devient une tâche du jour
   actions: (q) => (q.trim().length < 2 ? [] : [{
     id: "todo-add", label: `Ajouter « ${q.trim()} » à la todo du jour`, group: "Action",

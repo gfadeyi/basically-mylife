@@ -1,0 +1,35 @@
+import { useEffect, useState } from "react";
+import { TachesTab } from "./TachesTab";
+import { NotesTab } from "./NotesTab";
+import { RevueTab } from "./RevueTab";
+
+export const TABS = [
+  { id: "taches", label: "Tâches", C: TachesTab },
+  { id: "notes", label: "Notes", C: NotesTab },
+  { id: "revue", label: "Revue de la semaine", C: RevueTab },
+];
+
+const sub = () => window.location.hash.replace(/^#\/?productivity\/?/, "");
+
+/** Page Productivité (#/productivity/<onglet>). */
+export default function ProductivitePage() {
+  const [tab, setTab] = useState(sub);
+  useEffect(() => {
+    const on = () => setTab(sub());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  const active = TABS.find((t) => t.id === tab) ?? TABS[0];
+  return (
+    <div className="card gap-4">
+      <div className="tabs flex-wrap" role="tablist" aria-label="Productivité">
+        {TABS.map((t) => (
+          <a key={t.id} role="tab" aria-selected={active.id === t.id} href={`#/productivity/${t.id}`} className={`tab ${active.id === t.id ? "tab-on" : ""}`}>{t.label}</a>
+        ))}
+      </div>
+      <div role="tabpanel" aria-label={active.label}>
+        <active.C />
+      </div>
+    </div>
+  );
+}

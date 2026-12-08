@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { alive, patch, remove, save } from "../../core/db";
+import { alive, patch, save } from "../../core/db";
+import { trier } from "./taches";
+import { LigneTache } from "./TachesTab";
 import { todayKey } from "../../core/platform";
 import type { Todo } from "./types";
 
@@ -47,26 +49,10 @@ export function TodoTile() {
       )}
 
       <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
-        {todays.map((t) => (
-          <li key={t.id} className="group/item flex items-center gap-3 rounded-lg px-1.5 py-1.5 hover:bg-panel-2">
-            <input
-              type="checkbox"
-              checked={!!t.done}
-              onChange={() => patch<Todo>("todos", t.id, { done: t.done ? 0 : 1 })}
-              className="h-4 w-4 accent-[var(--accent)]"
-            />
-            <span className={`flex-1 text-sm ${t.done ? "text-muted line-through" : ""}`}>{t.text}</span>
-            <button
-              onClick={() => remove("todos", t.id)}
-              className="grid h-6 w-6 place-items-center rounded text-base text-muted opacity-0 transition [@media(hover:none)]:opacity-100 group-hover/item:opacity-100 focus:opacity-100 hover:text-coral"
-              aria-label={`Supprimer « ${t.text} »`}
-            >
-              ×
-            </button>
-          </li>
-        ))}
+        {trier(todays).map((t) => <LigneTache key={t.id} t={t} />)}
         {!todays.length && <li className="text-sm text-muted">Rien de prévu. Ajoute ta première tâche.</li>}
       </ul>
+      <a href="#/productivity/taches" className="text-xs text-muted hover:text-text">Priorités, répétitions et semaine : toutes les tâches</a>
 
       <form onSubmit={add}>
         <input className="input" placeholder="Nouvelle tâche + Entrée" value={text} onChange={(e) => setText(e.target.value)} />
