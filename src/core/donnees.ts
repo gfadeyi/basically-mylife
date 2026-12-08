@@ -64,6 +64,17 @@ class BaseSauvegardes extends Dexie {
 }
 export const sauvegardes = new BaseSauvegardes();
 
+/** Premier compte connecté sur l'appareil : les sauvegardes faites avant (sans compte) deviennent les siennes. */
+export async function adopterSauvegardes(compte: string) {
+  await sauvegardes.transaction("rw", sauvegardes.snapshots, async () => {
+    for (const s of await sauvegardes.snapshots.toArray()) {
+      if (s.compte) continue;
+      await sauvegardes.snapshots.delete(s.day);
+      await sauvegardes.snapshots.put({ ...s, compte, day: `${s.day}|${compte}` });
+    }
+  });
+}
+
 /** Prend (ou remplace) la sauvegarde du jour du compte, et ne garde que ses 7 derniers jours. */
 export async function sauvegarder(compte = compteActuel()): Promise<Sauvegarde | null> {
   const snap = await exportSnapshot();

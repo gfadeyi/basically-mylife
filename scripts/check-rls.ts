@@ -111,6 +111,14 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   assert.equal((await db.query("select * from invitations where code = 'ABCDEFGH'")).rows.length, 1);
   await db.query("delete from invitations where code = 'ZZZZ2345'");
   assert.equal((await db.query("select * from invitations where code = 'ZZZZ2345'")).rows.length, 0);
+  // compte propriétaire supprimé : le compte suivant ne devient pas propriétaire
+  await db.exec("reset role");
+  await db.query("delete from auth.users where id = $1", [O]);
+  const D = "00000000-0000-0000-0000-00000000000d";
+  await ajouterCompte(db, D, "2026-04-01");
+  assert.equal((await db.query<{ role: string }>("select role from profiles where user_id = $1", [D])).rows[0].role, "user");
+  assert.equal((await db.query("select * from profiles where role = 'owner'")).rows.length, 0);
+  await refuse(db.query("update profiles set role = 'owner'"), /duplicate key|unique/); // jamais deux propriétaires
   console.log("check-rls (comptes, invitations, records) : OK");
 }
 

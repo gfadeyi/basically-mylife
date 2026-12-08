@@ -21,6 +21,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ erreur: "POST uniquement" }, 405);
   let d: { email?: unknown; password?: unknown; code?: unknown };
   try { d = await req.json(); } catch { return json({ erreur: "Requête illisible." }, 400); }
+  if (!d || typeof d !== "object") return json({ erreur: "Requête illisible." }, 400);
   const erreur = verifierInscription(d as Record<string, string>);
   if (erreur) return json({ erreur }, 400);
   const email = String(d.email).trim().toLowerCase(), password = String(d.password), code = normaliserCode(String(d.code))!;

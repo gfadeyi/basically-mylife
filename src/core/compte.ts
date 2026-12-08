@@ -7,6 +7,19 @@ import { db } from "./db";
 export const COMPTE = "bml:compte";
 export const compteActuel = () => { try { return localStorage.getItem(COMPTE) ?? ""; } catch { return ""; } };
 
+/**
+ * Appareil mis à jour depuis une version sans marque : les curseurs de synchro portent l'id du compte qui s'y est
+ * synchronisé (« bml:lastPull:v12:Supabase:<id> »). On en déduit à qui sont les données, plutôt que de les donner au premier venu.
+ */
+export function compteDesCurseurs(): string {
+  const ids = new Set<string>();
+  for (const k of Object.keys(localStorage)) {
+    const m = /^bml:last(?:Pull|Push):.*:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/.exec(k);
+    if (m) ids.add(m[1]);
+  }
+  return ids.size === 1 ? [...ids][0] : ""; // plusieurs comptes ou aucun : impossible de trancher
+}
+
 /** Clés du localStorage gardées au changement de compte : la session Supabase et la marque du compte. */
 const garder = (k: string) => k === COMPTE || k.startsWith("sb-");
 
@@ -16,7 +29,7 @@ const garder = (k: string) => k === COMPTE || k.startsWith("sb-");
  * puis la base, les curseurs de synchro et les réglages locaux (clé PRIM comprise) sont vidés.
  */
 export async function preparerCompte(userId: string, sauvegarder: (compte: string) => Promise<unknown>): Promise<"meme" | "premier" | "change"> {
-  const avant = compteActuel();
+  const avant = compteActuel() || compteDesCurseurs();
   if (avant === userId) return "meme";
   if (avant) {
     await sauvegarder(avant).catch(() => {}); // sans sauvegarde possible (stockage plein) : on vide quand même, le cloud a le reste

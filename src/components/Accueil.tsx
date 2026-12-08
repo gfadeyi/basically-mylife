@@ -1,27 +1,45 @@
 import { useState, type FormEvent } from "react";
-import { setPrefs, type Theme } from "../core/prefs";
+import { useLiveQuery } from "dexie-react-hooks";
+import { db } from "../core/db";
+import { PREFS_TABLE, setPrefs, type Prefs, type Theme } from "../core/prefs";
 import { pieger } from "../modules/productivity/focusEvent";
 
 // Accueil vu sur cet appareil : ne revient pas, même avant que la synchro ait rapatrié les réglages.
 const VU = "bml:accueil";
 const dejaVu = () => { try { return !!localStorage.getItem(VU); } catch { return true; } };
 
-/** Faut-il accueillir ? Pas de prénom ni d'accueil fait, et la synchro a eu le temps de rapatrier les réglages. */
-export const aAccueillir = (p: { name?: string; accueil?: boolean }, syncPret: boolean) => syncPret && !p.name && !p.accueil && !dejaVu();
+/**
+ * Rien d'autre que des réglages dans la base : vraiment un nouveau venu (un ancien utilisateur a des données).
+ * Les éléments de départ posés par l'appli (raccourcis…) ont updatedAt = 1 et ne comptent pas.
+ */
+async function baseVide() {
+  for (const t of db.tables) if (t.name !== PREFS_TABLE && (await t.where("updatedAt").above(1).count()) > 0) return false;
+  return true;
+}
+
+/**
+ * Faut-il accueillir ? Pas de prénom ni d'accueil fait, aucune donnée, et la synchro a eu le temps de rapatrier
+ * les réglages et les données du compte (`syncPret`). La base n'est lue que dans ce cas.
+ */
+export function useAccueil(p: Pick<Prefs, "name" | "accueil">, syncPret: boolean): boolean {
+  const candidat = syncPret && !p.name && !p.accueil && !dejaVu();
+  return useLiveQuery(() => (candidat ? baseVide() : false), [candidat]) ?? false;
+}
 
 /** Premier lancement : prénom, thème et repères. Tout se change ensuite dans Réglages. */
-export function Accueil() {
+export function Accueil({ themeActuel }: { themeActuel: Theme }) {
   const [name, setName] = useState("");
-  const [theme, setTheme] = useState<Theme>("sombre");
-  function finir(e?: FormEvent) {
+  const [theme, setTheme] = useState<Theme>(themeActuel);
+  /** « C'est parti » enregistre le prénom et le thème ; « Passer » ne touche à rien d'autre que la marque. */
+  function finir(e: FormEvent | null, garder: boolean) {
     e?.preventDefault();
     const n = name.trim().slice(0, 40), t = theme; // lus maintenant : setPrefs écrit plus tard
     try { localStorage.setItem(VU, "1"); } catch { /* le réglage synchronisé suffit */ }
-    void setPrefs(() => ({ ...(n ? { name: n } : {}), theme: t, accueil: true }));
+    void setPrefs(() => (garder ? { ...(n ? { name: n } : {}), ...(t !== themeActuel ? { theme: t } : {}), accueil: true } : { accueil: true }));
   }
   return (
     <div data-overlay className="fixed inset-0 z-50 grid place-items-center bg-ink/80 p-4 backdrop-blur-sm">
-      <form role="dialog" aria-modal="true" aria-labelledby="accueil-titre" onKeyDown={pieger} onSubmit={finir}
+      <form role="dialog" aria-modal="true" aria-labelledby="accueil-titre" onKeyDown={pieger} onSubmit={(e) => finir(e, true)}
         className="flex w-full max-w-md flex-col gap-5 rounded-2xl border border-line bg-panel p-6 shadow-2xl" style={{ "--accent": "var(--color-lime)" } as React.CSSProperties}>
         <div>
           <h2 id="accueil-titre" className="text-xl font-semibold">Bienvenue</h2>
@@ -48,7 +66,7 @@ export function Accueil() {
         </ul>
         <div className="flex gap-2">
           <button className="btn btn-accent flex-1">C'est parti</button>
-          <button type="button" className="btn-ghost" onClick={() => finir()}>Passer</button>
+          <button type="button" className="btn-ghost" onClick={() => finir(null, false)}>Passer</button>
         </div>
       </form>
     </div>

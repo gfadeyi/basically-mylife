@@ -13,7 +13,7 @@ import { AideRaccourcis, Palette } from "./components/Palette";
 import { Nouveautes, nonVues } from "./components/Nouveautes";
 import { usePaletteBureau } from "./components/Bureau";
 import { useResumeQuotidien } from "./components/Notifications";
-import { Accueil, aAccueillir } from "./components/Accueil";
+import { Accueil, useAccueil } from "./components/Accueil";
 
 /** Pages et onglets de tous les modules, pour la palette. */
 const COMMANDES: Commande[] = [
@@ -119,6 +119,8 @@ export default function App() {
   const openers = useMemo(() => ({ palette: () => setPalette((x) => !x), aide: () => setAide(true) }), []);
   useRaccourcis(openers);
   useResumeQuotidien();
+  // réglages du compte arrivés : sans cloud, ou session lue sans compte, ou première synchro faite
+  const accueillir = useAccueil(prefs, sync.ready && (!sync.session || !!sync.lastSync));
   usePaletteBureau(useCallback(() => setPalette(true), []));
   const seen = useCallback(() => setNouveau(false), []);
   const actions = useCallback((q: string) => [
@@ -244,7 +246,7 @@ export default function App() {
       {syncOpen && <SyncPanel sync={sync} onClose={() => setSyncOpen(false)} />}
       {palette && <Palette commandes={COMMANDES} actions={actions} onClose={() => setPalette(false)} />}
       {aide && <AideRaccourcis onClose={() => setAide(false)} />}
-      {aAccueillir(prefs, sync.state === "local" || sync.state === "signed-out" || !!sync.lastSync) && <Accueil />}
+      {accueillir && <Accueil themeActuel={prefs.theme} />}
     </div>
   );
 }

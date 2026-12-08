@@ -11,6 +11,8 @@ create table if not exists public.profiles (
   created_at   timestamptz not null default now()
 );
 alter table public.profiles enable row level security;
+-- Un seul propriétaire, quoi qu'il arrive (deux inscriptions simultanées comprises).
+create unique index if not exists profiles_un_seul_proprietaire on public.profiles ((true)) where role = 'owner';
 
 -- Vrai pour le propriétaire de l'instance. security definer : lit profiles sans repasser par ses propres règles.
 create or replace function public.est_proprietaire() returns boolean
@@ -31,12 +33,13 @@ revoke insert, update, delete on public.profiles from anon, authenticated;
 grant select on public.profiles to authenticated;
 grant update (display_name) on public.profiles to authenticated;
 
--- Profil créé avec chaque compte. Le tout premier compte de l'instance devient propriétaire.
+-- Profil créé avec chaque compte. Seul le tout premier profil de l'instance devient propriétaire : si le compte
+-- propriétaire est supprimé un jour, aucun invité ne le devient à sa place.
 create or replace function public.nouveau_profil() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   insert into public.profiles (user_id, role)
-  values (new.id, case when exists (select 1 from public.profiles where role = 'owner') then 'user' else 'owner' end)
+  values (new.id, case when exists (select 1 from public.profiles) then 'user' else 'owner' end)
   on conflict (user_id) do nothing;
   return new;
 end $$;

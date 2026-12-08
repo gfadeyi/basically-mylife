@@ -80,17 +80,18 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
   /** Création de compte avec un code d'invitation (fonction serveur « inscription »), puis connexion. */
   async function inscrire(e: FormEvent) {
     e.preventDefault();
-    const err = verifierInscription({ email, password, code });
+    const mail = email.trim(); // le serveur crée le compte avec l'adresse nettoyée : on se connecte avec la même
+    const err = verifierInscription({ email: mail, password, code });
     if (err) { setMsg(err); return; }
     setMsg("Création du compte…");
-    const { error } = await supabase!.functions.invoke("inscription", { body: { email, password, code } });
+    const { error } = await supabase!.functions.invoke("inscription", { body: { email: mail, password, code } });
     if (error) {
       let m = "Création du compte impossible : vérifie ta connexion puis réessaie.";
       try { m = ((await (error as { context?: Response }).context?.json()) as { erreur?: string })?.erreur ?? m; } catch { /* message par défaut */ }
       setMsg(m);
       return;
     }
-    const r = await supabase!.auth.signInWithPassword({ email, password });
+    const r = await supabase!.auth.signInWithPassword({ email: mail, password });
     setMsg(r.error ? "Compte créé. Connecte-toi avec ton e-mail et ton mot de passe." : "Compte créé, bienvenue !");
   }
 

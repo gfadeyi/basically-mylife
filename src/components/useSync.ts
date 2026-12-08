@@ -4,7 +4,7 @@ import { supabase, supabaseAdapter } from "../core/supabase";
 import { resetSyncCursors, syncWith } from "../core/sync";
 import { onLocalChange } from "../core/db";
 import { preparerCompte } from "../core/compte";
-import { sauvegarder } from "../core/donnees";
+import { adopterSauvegardes, sauvegarder } from "../core/donnees";
 
 export type SyncState = "local" | "signed-out" | "idle" | "syncing" | "error" | "offline";
 
@@ -35,7 +35,9 @@ export function useSync() {
     // Session d'un compte : si les données de l'appareil sont à un autre compte, elles sont mises de côté et vidées,
     // puis la page repart de zéro (aucun état d'écran ne garde l'ancien compte) avant toute synchro.
     const adopter = async (s: Session | null) => {
-      if (s && (await preparerCompte(s.user.id, (c) => sauvegarder(c))) === "change") { window.location.reload(); return; }
+      const r = s ? await preparerCompte(s.user.id, (c) => sauvegarder(c)) : null;
+      if (r === "change") { window.location.reload(); return; }
+      if (r === "premier") await adopterSauvegardes(s!.user.id).catch(() => {});
       if (!fini) setSession(s);
     };
     // La session est gardée dans le localStorage de l'appareil et rafraîchie automatiquement.
