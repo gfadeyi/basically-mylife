@@ -10,8 +10,8 @@ export const ecole: ModuleDefinition = {
   accent: "var(--color-sky)",
   tables: TABLES,
   tiles: [
-    { id: "cours", title: "Cours du jour", size: "s", component: CoursDuJourTile },
-    { id: "echeances", title: "Prochaines échéances", size: "l", component: EcheancesTile },
+    { id: "cours", title: "Cours du jour", size: "s", component: CoursDuJourTile, today: true },
+    { id: "echeances", title: "Prochaines échéances", size: "l", component: EcheancesTile, today: true },
   ],
   badge: LieuBadge,
   page: EcolePage,

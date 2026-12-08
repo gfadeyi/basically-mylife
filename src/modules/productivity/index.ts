@@ -13,7 +13,7 @@ export const productivity: ModuleDefinition = {
     todos: "day, order",
   },
   tiles: [
-    { id: "todo", title: "Todo du jour", size: "tall", component: TodoTile },
+    { id: "todo", title: "Todo du jour", size: "tall", component: TodoTile, today: true },
     { id: "notes", title: "Bloc-notes", size: "l", component: NotesTile },
     { id: "shortcuts", title: "Raccourcis", size: "tall", component: ShortcutsTile },
   ],

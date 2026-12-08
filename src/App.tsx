@@ -3,6 +3,9 @@ import { modules } from "./modules/registry";
 import { Tile } from "./components/Tile";
 import { SignedOutBanner, SyncBadge, SyncPanel } from "./components/SyncPanel";
 import { useSync } from "./components/useSync";
+import { Reglages } from "./components/Reglages";
+import { accentOf, arrange, deplacer, setPrefs, usePrefs, type Prefs } from "./core/prefs";
+import type { ModuleDefinition, TileDefinition, TileSize } from "./core/module";
 
 function useHashRoute() {
   const read = () => window.location.hash.replace(/^#\/?/, "") || null;
@@ -31,18 +34,52 @@ function greeting(h: number) {
   return "Bonsoir";
 }
 
+/** Thème (clair, sombre, selon le système) et animations appliqués à la page entière. */
+function useApplyPrefs(p: Prefs) {
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const apply = () => {
+      const clair = p.theme === "clair" || (p.theme === "auto" && mq.matches);
+      document.documentElement.dataset.theme = clair ? "clair" : "sombre";
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", clair ? "#f3f4f7" : "#0a0b0f");
+    };
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [p.theme]);
+  useEffect(() => { document.documentElement.dataset.motion = p.motion ? "on" : "off"; }, [p.motion]);
+}
+
+type Placed = { key: string; m: ModuleDefinition; t: TileDefinition };
+const allTiles: Placed[] = modules.flatMap((m) => m.tiles.map((t) => ({ key: `${m.id}.${t.id}`, m, t })));
+
+const SIZES: { id: TileSize; label: string }[] = [
+  { id: "s", label: "Petite" }, { id: "wide", label: "Large" }, { id: "tall", label: "Haute" }, { id: "l", label: "Grande" },
+];
+
 export default function App() {
   const route = useHashRoute();
   const now = useClock();
   const sync = useSync();
+  const prefs = usePrefs();
+  useApplyPrefs(prefs);
   const [syncOpen, setSyncOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
 
-  const current = modules.find((m) => m.id === route?.split("/")[0]) ?? null; // #/sport/seance -> module sport
-  const visible = current ? [current] : modules;
+  const head = route?.split("/")[0] ?? "";
+  const current = modules.find((m) => m.id === head) ?? null; // #/sport/seance -> module sport
+  const special = head === "aujourdhui" || head === "reglages" ? head : null;
   const Page = current?.page;
+  const { shown, hidden } = arrange(current ? allTiles.filter((x) => x.m === current) : allTiles, prefs);
+
+  const nav = [
+    { href: "#/aujourdhui", label: "Aujourd'hui", on: special === "aujourdhui", accent: "var(--color-text)" },
+    { href: "#/", label: "Tout", on: !current && !special, accent: "var(--color-text)" },
+    ...modules.map((m) => ({ href: `#/${m.id}`, label: m.name, on: current?.id === m.id, accent: accentOf(m, prefs) })),
+  ];
 
   return (
-    <div className="mx-auto flex min-h-full max-w-[1440px] flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="mx-auto flex min-h-full max-w-[1440px] flex-col gap-6 px-4 pt-6 pb-28 sm:px-6 md:pb-6 lg:px-8">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
           <a href="#/" className="flex items-center gap-2 text-sm font-medium text-muted hover:text-text">
@@ -50,51 +87,101 @@ export default function App() {
             Basically myLife
           </a>
           <h1 className="mt-1 flex items-baseline gap-3 text-3xl font-semibold tracking-tight">
-            {greeting(now.getHours())}, yosh.
+            {greeting(now.getHours())}{prefs.name ? `, ${prefs.name}` : ""}.
             <span className="text-xl font-medium text-muted tabular-nums">
               {now.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
             </span>
           </h1>
         </div>
         <nav aria-label="Modules" className="flex flex-wrap items-center gap-2">
-          <a href="#/" className={`chip ${!current ? "chip-on" : ""}`} style={{ "--accent": "var(--color-text)" } as CSSProperties}>
-            Tout
-          </a>
-          {modules.map((m) => (
-            <a
-              key={m.id}
-              href={`#/${m.id}`}
-              className={`chip ${current?.id === m.id ? "chip-on" : ""}`}
-              style={{ "--accent": m.accent } as CSSProperties}
-            >
-              {m.name}
-            </a>
+          {nav.map((n) => (
+            <a key={n.href} href={n.href} aria-current={n.on ? "page" : undefined} className={`chip max-md:hidden ${n.on ? "chip-on" : ""}`} style={{ "--accent": n.accent } as CSSProperties}>{n.label}</a>
           ))}
           {modules.map((m) => m.badge && <m.badge key={`badge-${m.id}`} />)}
           <SyncBadge sync={sync} onClick={() => setSyncOpen(true)} />
+          <a href="#/reglages" className={`chip ${special === "reglages" ? "chip-on" : ""}`} aria-label="Réglages" title="Réglages">
+            <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10" cy="10" r="2.6" /><path d="M10 1.8v2.4M10 15.8v2.4M18.2 10h-2.4M4.2 10H1.8M15.8 4.2l-1.7 1.7M5.9 14.1l-1.7 1.7M15.8 15.8l-1.7-1.7M5.9 5.9 4.2 4.2" /></svg>
+          </a>
         </nav>
       </header>
 
       <SignedOutBanner sync={sync} onClick={() => setSyncOpen(true)} />
 
-      {Page ? (
-        <main style={{ "--accent": current.accent } as CSSProperties} className="flex-1">
+      {special === "reglages" ? (
+        <main className="flex-1"><Reglages /></main>
+      ) : special === "aujourdhui" ? (
+        <main className="flex-1">
+          <h2 className="mb-4 text-xl font-semibold first-letter:uppercase">{now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</h2>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {allTiles.filter((x) => x.t.today).map(({ key, m, t }, i) => (
+              <Tile key={key} title={t.title} module={m.name} accent={accentOf(m, prefs)} size="s" index={i}><t.component /></Tile>
+            ))}
+          </div>
+        </main>
+      ) : Page ? (
+        <main style={{ "--accent": accentOf(current, prefs) } as CSSProperties} className="flex-1">
           <Page />
         </main>
       ) : (
-        <main className="grid flex-1 grid-flow-dense grid-cols-1 gap-4 md:auto-rows-[minmax(13rem,auto)] md:grid-cols-2 xl:grid-cols-4">
-          {visible.flatMap((m) =>
-            m.tiles.map((t) => (
-              <Tile key={`${m.id}.${t.id}`} title={t.title} module={m.name} accent={m.accent} size={t.size}>
+        <main className="flex flex-1 flex-col gap-4">
+          {!current && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {editing && hidden.length > 0 && (
+                <span className="mr-auto flex flex-wrap items-center gap-1.5 text-sm text-muted">Masquées :
+                  {hidden.map((x) => (
+                    <button key={x.key} className="chip" onClick={() => setPrefs((p) => ({ hidden: p.hidden.filter((k) => k !== x.key) }))}>+ {x.t.title}</button>
+                  ))}
+                </span>
+              )}
+              {editing && <button className="btn-ghost btn-sm" onClick={() => setPrefs(() => ({ order: [], hidden: [], sizes: {} }))}>Disposition d'origine</button>}
+              <button className={editing ? "btn-accent btn-sm" : "btn btn-sm"} aria-pressed={editing} onClick={() => setEditing(!editing)}>{editing ? "Terminer" : "Personnaliser"}</button>
+            </div>
+          )}
+          <div className="grid flex-1 grid-flow-dense grid-cols-1 gap-4 md:auto-rows-[minmax(13rem,auto)] md:grid-cols-2 xl:grid-cols-4">
+            {shown.map(({ key, m, t }, i) => (
+              <Tile key={key} title={t.title} module={m.name} accent={accentOf(m, prefs)} size={prefs.sizes[key] ?? t.size} index={i}
+                controls={editing && !current ? <TileControls k={key} title={t.title} size={prefs.sizes[key] ?? t.size} keys={shown.map((x) => x.key)} first={i === 0} last={i === shown.length - 1} /> : undefined}>
                 <t.component />
               </Tile>
-            )),
-          )}
+            ))}
+            {shown.length === 0 && <p className="text-sm text-muted">Toutes les tuiles sont masquées : « Personnaliser » pour en réafficher.</p>}
+          </div>
         </main>
       )}
+
+      {/* Barre du bas sur téléphone, comme une appli : accès direct sans remonter en haut */}
+      <nav aria-label="Navigation principale" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <ul className="flex overflow-x-auto px-1">
+          {nav.map((n) => (
+            <li key={n.href} className="min-w-[4.5rem] flex-1">
+              <a href={n.href} aria-current={n.on ? "page" : undefined} style={{ "--accent": n.accent } as CSSProperties}
+                className={`flex flex-col items-center gap-1 px-1 py-2.5 text-xs ${n.on ? "font-semibold text-[var(--accent)]" : "text-muted"}`}>
+                <span className={`h-1 w-5 rounded-full ${n.on ? "bg-[var(--accent)]" : "bg-transparent"}`} aria-hidden="true" />
+                {n.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
 
       {modules.map((m) => m.service && <m.service key={m.id} />)}
       {syncOpen && <SyncPanel sync={sync} onClose={() => setSyncOpen(false)} />}
     </div>
+  );
+}
+
+function TileControls({ k, title, size, keys, first, last }: { k: string; title: string; size: TileSize; keys: string[]; first: boolean; last: boolean }) {
+  // l'ordre enregistré reprend toutes les tuiles visibles : un déplacement est stable même si d'autres tuiles arrivent
+  const move = (dir: -1 | 1) => setPrefs((p) => ({ order: [...deplacer(keys, k, dir), ...p.order.filter((x) => !keys.includes(x))] }));
+  return (
+    <>
+      <button className="btn btn-sm" disabled={first} onClick={() => move(-1)} aria-label={`Avancer ${title}`}>←</button>
+      <button className="btn btn-sm" disabled={last} onClick={() => move(1)} aria-label={`Reculer ${title}`}>→</button>
+      <select className="rounded-md border border-line bg-panel px-1.5 py-1 text-xs" value={size} aria-label={`Taille de ${title}`}
+        onChange={(e) => { const v = e.target.value as TileSize; void setPrefs((p) => ({ sizes: { ...p.sizes, [k]: v } })); }}>
+        {SIZES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+      </select>
+      <button className="btn-ghost btn-sm ml-auto" onClick={() => setPrefs((p) => ({ hidden: [...p.hidden, k] }))} aria-label={`Masquer ${title}`}>Masquer</button>
+    </>
   );
 }

@@ -12,6 +12,7 @@
   --color-coral: #ff8a6b;
   --color-violet: #b18cff;
   --color-amber: #f5c45e;
+  --color-mint: #5fe0c0;
   --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   /* Une seule échelle de texte : 12 / 14 / 16 / 20 / 32 px. */
   --text-xs: 0.75rem;
@@ -27,11 +28,38 @@
 
 @layer base {
   html, body, #root { min-height: 100%; }
+  :root { color-scheme: dark; --halo: #182030; --accent: var(--color-text); -webkit-tap-highlight-color: transparent; }
+  /* Thème clair : mêmes rôles, couleurs d'accent assombries pour rester lisibles sur fond blanc (AA). */
+  :root[data-theme="clair"] {
+    color-scheme: light;
+    --halo: #e3e9f7;
+    --color-ink: #f3f4f7;
+    --color-panel: #ffffff;
+    --color-panel-2: #eceef3;
+    --color-line: #d6dae3;
+    --color-muted: #4a5161;
+    --color-text: #14171f;
+    --color-lime: #2f5c05;
+    --color-sky: #1f47b3;
+    --color-coral: #9a3209;
+    --color-violet: #5b2fc0;
+    --color-amber: #6e4a00;
+    --color-mint: #085a48;
+  }
   body {
     @apply bg-ink text-text font-sans antialiased;
     /* sans répétition : sinon le halo recommence à chaque hauteur d'écran et laisse une ligne visible */
-    background-image: radial-gradient(1200px 600px at 10% -10%, #182030 0%, transparent 60%);
+    background-image: radial-gradient(1200px 600px at 10% -10%, var(--halo) 0%, transparent 60%);
     background-repeat: no-repeat;
+    touch-action: manipulation; /* pas de délai de double tape sur téléphone */
+    overscroll-behavior-y: none;
+  }
+  /* Animations : coupées si le système demande moins de mouvement ou si l'utilisateur les désactive. */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+  :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after {
+    animation: none !important; transition: none !important;
   }
   ::selection { background: color-mix(in oklab, var(--color-lime) 35%, transparent); }
   * { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
@@ -41,6 +69,10 @@
 }
 
 @layer components {
+  /* Arrivée des tuiles : une seule séquence au chargement, décalée par --i. */
+  .rise { animation: rise 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
   /* Carte : même rayon, même bordure, même marge intérieure partout. */
   .card {
     @apply flex min-h-0 flex-col rounded-2xl border border-line bg-panel p-5;

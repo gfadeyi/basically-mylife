@@ -44,7 +44,7 @@ export function OffersPanel() {
       <div className="flex flex-wrap items-center gap-2">
         {(["new", "saved", "ignored", "converted"] as OfferStatus[]).map((s) => (
           <button key={s} onClick={() => setTab(s)}
-            className={cx("rounded-full px-3 py-1 text-xs", tab === s ? "bg-[color-mix(in_oklab,var(--accent)_18%,transparent)] text-[var(--accent)]" : "bg-white/5 text-muted")}>
+            className={cx("rounded-full px-3 py-1 text-xs", tab === s ? "bg-[color-mix(in_oklab,var(--accent)_18%,transparent)] text-[var(--accent)]" : "bg-line/60 text-muted")}>
             {{ new: "Nouvelles", saved: "Gardées", ignored: "Ignorées", converted: "Candidatées" }[s]}
             <span className="ml-1 text-muted">{found.filter((o) => o.status === s).length}</span>
           </button>

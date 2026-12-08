@@ -44,7 +44,7 @@ export function CvPanel({ app }: { app: Application }) {
             <button type="button" className="btn-ghost" disabled={busy} onClick={plan}>{busy ? "Adaptation…" : "Refaire l'aperçu"}</button>
           </div>
           <p className="text-muted">Dans Canva : Fichier → Faire une copie, puis colle dans la copie. Garde les lignes « [+ À ajouter si vrai] » seulement si c'est vrai.</p>
-          <pre className="max-h-64 select-all overflow-auto whitespace-pre-wrap rounded-lg bg-black/25 p-3 font-sans text-sm leading-relaxed">{text}</pre>
+          <pre className="max-h-64 select-all overflow-auto whitespace-pre-wrap rounded-lg bg-panel-2/70 p-3 font-sans text-sm leading-relaxed">{text}</pre>
           <details className="more">
             <summary>Voir plus : analyse de l'offre et modifications</summary>
             <Apercu text={preview} />

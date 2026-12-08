@@ -20,7 +20,6 @@ const DEFAULTS: Omit<Shortcut, "order">[] = [
   { label: "GitHub", url: "https://github.com/", category: "dev" },
   { label: "MDN", url: "https://developer.mozilla.org/fr/", category: "dev" },
   { label: "PHP.net", url: "https://www.php.net/manual/fr/", category: "dev" },
-  { label: "Claude", url: "https://claude.ai/", category: "dev" },
   { label: "Instagram", url: "https://www.instagram.com/", category: "social" },
   { label: "YouTube", url: "https://www.youtube.com/", category: "social" },
   { label: "Discord", url: "https://discord.com/app", category: "social" },

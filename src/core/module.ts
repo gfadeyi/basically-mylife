@@ -8,6 +8,8 @@ export interface TileDefinition {
   title: string;
   size: TileSize;
   component: ComponentType;
+  /** Reprise dans la page « Aujourd'hui ». */
+  today?: boolean;
 }
 
 /**

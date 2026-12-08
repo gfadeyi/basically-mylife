@@ -90,6 +90,6 @@ Côté données, un module utilise uniquement `save`, `patch`, `remove`, `alive`
 
 ## Hypothèses à valider
 
-- Raccourcis par défaut (LinkedIn, France Travail, WTTJ, Canva, GitHub, MDN, PHP.net, Claude, Instagram, YouTube, Discord) : modifiables via « Modifier ».
+- Raccourcis par défaut (LinkedIn, France Travail, WTTJ, Canva, GitHub, MDN, PHP.net, Instagram, YouTube, Discord) : modifiables via « Modifier ».
 - Synchro cloud via Supabase avec un compte e-mail/mot de passe unique.
 - Les favicons des raccourcis viennent du service public de Google (le nom de domaine lui est envoyé).
