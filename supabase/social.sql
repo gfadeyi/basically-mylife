@@ -117,7 +117,9 @@ $$;
 drop policy if exists "défis : lecture" on public.defis;
 create policy "défis : lecture" on public.defis for select using (createur = auth.uid() or public.dans_defi(id));
 drop policy if exists "défis : création" on public.defis;
-create policy "défis : création" on public.defis for insert with check (createur = auth.uid());
+-- semaine en cours (ou la précédente, pour les fuseaux) : pas de défi sur une semaine passée, dont les totaux sont cachés
+create policy "défis : création" on public.defis for insert with check (createur = auth.uid()
+  and semaine >= to_char(now() - interval '7 days', 'IYYY-"W"IW'));
 drop policy if exists "défis : suppression" on public.defis;
 create policy "défis : suppression" on public.defis for delete using (createur = auth.uid());
 revoke update on public.defis from anon, authenticated;
@@ -134,17 +136,21 @@ create policy "participants : retrait" on public.defi_participants for delete us
   user_id = auth.uid() or public.createur_defi(defi_id) = auth.uid());
 revoke update on public.defi_participants from anon, authenticated;
 
--- Progression : pour chaque participant, son nom visible et SA valeur pour la mesure du défi,
--- seulement s'il partage ses totaux cette semaine-là (sinon null). Réservé aux participants.
+-- Progression : pour chaque participant, son nom visible et SA valeur pour la mesure du défi.
+-- Réservé aux participants. Même règle que le partage : nom et valeur seulement pour soi et ses amis
+-- (un participant qui n'est pas notre ami reste « Participant », sans valeur) ; valeur null s'il ne partage pas.
 create or replace function public.progression_defi(p_defi uuid)
 returns table (user_id uuid, nom text, valeur numeric)
 language sql stable security definer set search_path = public as $$
-  select dp.user_id, coalesce(nullif(p.display_name, ''), 'Sans nom'), (pa.stats ->> d.metrique)::numeric
+  select dp.user_id,
+    case when dp.user_id = auth.uid() or public.sont_amis(dp.user_id) then coalesce(nullif(p.display_name, ''), 'Sans nom') else 'Participant' end,
+    case when dp.user_id = auth.uid() or public.sont_amis(dp.user_id) then (pa.stats ->> d.metrique)::numeric end
   from public.defis d
   join public.defi_participants dp on dp.defi_id = d.id
   left join public.profiles p on p.user_id = dp.user_id
   left join public.partages pa on pa.user_id = dp.user_id and pa.semaine = d.semaine
-  where d.id = p_defi and public.dans_defi(p_defi);
+  where d.id = p_defi and public.dans_defi(p_defi)
+    and d.semaine >= to_char(now() - interval '7 days', 'IYYY-"W"IW');
 $$;
 revoke execute on function public.progression_defi(uuid) from public, anon;
 grant execute on function public.progression_defi(uuid) to authenticated;

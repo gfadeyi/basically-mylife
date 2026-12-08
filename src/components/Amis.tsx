@@ -149,12 +149,13 @@ function Defis({ uid, defis, amis, partage, lancer, occupe }: {
   lancer: (f: () => Promise<boolean>, ok: string) => Promise<void>;
 }) {
   const [metrique, setMetrique] = useState<Metrique>("seances");
-  const [objectif, setObjectif] = useState(3);
+  const [saisie, setSaisie] = useState("3"); // texte : le champ peut être vidé pendant la saisie
+  const objectif = Math.min(100000, Math.max(1, Math.round(Number(saisie)) || 1));
   const [titre, setTitre] = useState("");
   const [choisis, setChoisis] = useState<string[]>([]);
   function creer(e: FormEvent) {
     e.preventDefault();
-    const d = { titre: titre.trim() || `${unites(objectif, metrique)} cette semaine`, metrique, objectif, amis: choisis };
+    const d = { titre: titre.trim() || `${unites(objectif, metrique)} cette semaine`, metrique, objectif, amis: choisis.filter((c) => amis.some((a) => a.id === c)) };
     void lancer(async () => { const ok = await creerDefi(uid, d); if (ok) { setTitre(""); setChoisis([]); } return ok; }, "Défi lancé.");
   }
   return (
@@ -191,7 +192,7 @@ function Defis({ uid, defis, amis, partage, lancer, occupe }: {
                 {METRIQUES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
               </select></label>
             <label className="flex flex-col gap-1"><span className="label">Objectif</span>
-              <input className="input w-24" type="number" min={1} max={100000} required value={objectif} onChange={(e) => setObjectif(Math.max(1, Math.round(Number(e.target.value)) || 1))} /></label>
+              <input className="input w-24" type="number" min={1} max={100000} required value={saisie} onChange={(e) => setSaisie(e.target.value)} /></label>
             <label className="flex flex-1 flex-col gap-1"><span className="label">Nom du défi (facultatif)</span>
               <input className="input" maxLength={60} value={titre} onChange={(e) => setTitre(e.target.value)} placeholder={`${unites(objectif, metrique)} cette semaine`} /></label>
           </div>

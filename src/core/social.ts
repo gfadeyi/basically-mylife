@@ -86,14 +86,16 @@ export function useSocial(userId: string | undefined) {
     ]);
     // défis de la semaine (la règle d'accès ne renvoie que ceux où l'on participe) et leur progression
     const d = await supabase.from("defis").select("id, titre, metrique, objectif, createur").eq("semaine", semaineIso(todayKey())).order("created_at");
+    let errDefi: { code?: string; message: string } | null = null;
     const defis: Defi[] = await Promise.all(((d.data ?? []) as Omit<Defi, "participants">[]).map(async (x) => {
-      const { data } = await supabase!.rpc("progression_defi", { p_defi: x.id });
+      const { data, error } = await supabase!.rpc("progression_defi", { p_defi: x.id });
+      if (error) errDefi = error;
       return { ...x, participants: ((data ?? []) as { user_id: string; nom: string; valeur: number | null }[])
         .map((p) => ({ id: p.user_id, nom: p.nom, valeur: p.valeur === null ? null : Number(p.valeur) })) };
     }));
     if (n !== demande.current) return; // réponse dépassée (autre compte ou rechargement plus récent)
-    const err = moi.error ?? liens.error ?? profils.error ?? parts.error ?? d.error;
-    if (err) { setErreur(/code_ami|amis|partages|defis|PGRST205|42P01|42703/.test(`${err.code} ${err.message}`) ? "Le social n'est pas encore installé sur le serveur (supabase/social.sql)." : "Lecture impossible : vérifie la connexion."); return; }
+    const err = moi.error ?? liens.error ?? profils.error ?? parts.error ?? d.error ?? errDefi;
+    if (err) { setErreur(/code_ami|amis|partages|defis|progression_defi|PGRST202|PGRST205|42P01|42703|42883/.test(`${err.code} ${err.message}`) ? "Le social n'est pas encore installé sur le serveur (supabase/social.sql)." : "Lecture impossible : vérifie la connexion."); return; }
     const noms = new Map((profils.data ?? []).map((p: { user_id: string; display_name: string }) => [p.user_id, p.display_name || "Sans nom"]));
     const p = (id: string): Personne => ({ id, nom: noms.get(id) ?? "Sans nom" });
     const l = (liens.data ?? []) as Lien[];
