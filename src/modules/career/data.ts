@@ -5,11 +5,17 @@ import type { Application, JobOffer, JobSource } from "./types";
 import { statusChange } from "./automation";
 import { classifyOffer } from "./classify";
 import type { ProfileId } from "./profiles";
+import { MODELES_DEFAUT, type Modele } from "./suivi";
 
 export const T = {
   apps: "career_applications",
   offers: "career_job_offers",
   sources: "career_job_sources",
+  contacts: "career_contacts",
+  companies: "career_companies",
+  schools: "career_schools",
+  templates: "career_templates",
+  settings: "career_settings",
 } as const;
 
 // Index Dexie déclarés au socle (en plus de id / updatedAt / deleted).
@@ -17,7 +23,35 @@ export const TABLES = {
   [T.apps]: "status, profile, nextFollowupAt, offerId, createdAt",
   [T.offers]: "status, profile, score, sourceId, fetchedAt",
   [T.sources]: "adapter",
+  [T.contacts]: "company, nextContact",
+  [T.companies]: "name",
+  [T.schools]: "deadline",
+  [T.templates]: "kind",
+  [T.settings]: "",
 };
+
+export interface Contact { name: string; company?: string; role?: string; email?: string; phone?: string; linkedin?: string; notes?: string; lastContact?: string; nextContact?: string }
+export interface Company { name: string; website?: string; sector?: string; size?: string; notes?: string; rating?: number }
+export type SchoolStatus = "a_faire" | "envoye" | "entretien" | "admis" | "refuse";
+export interface School { name: string; program: string; url?: string; deadline?: string; status: SchoolStatus; rhythm?: string; notes?: string }
+export interface Objectif { weeklyGoal: number }
+
+export const useContacts = () => useLiveQuery(() => alive<Contact>(T.contacts).sortBy("name"), []) ?? [];
+export const useCompanies = () => useLiveQuery(() => alive<Company>(T.companies).sortBy("name"), []) ?? [];
+export const useSchools = () => useLiveQuery(() => alive<School>(T.schools).toArray(), []) ?? [];
+export const useObjectif = () => useLiveQuery(async () => (await table<Objectif>(T.settings).get("objectif"))?.weeklyGoal ?? 0, []) ?? 0;
+export const setObjectif = (weeklyGoal: number) => save<Objectif & { id: string }>(T.settings, { id: "objectif", weeklyGoal });
+
+/** Modèles en vigueur : ceux par défaut (remplacés par la version modifiée, même id) puis ceux créés. */
+export async function modeles(): Promise<(Modele & { id: string; custom: boolean })[]> {
+  const mine = await alive<Modele>(T.templates).toArray();
+  const byId = new Map(mine.map((m) => [m.id, m]));
+  return [
+    ...MODELES_DEFAUT.map((m, i) => ({ ...(byId.get(`defaut-${i}`) ?? m), id: `defaut-${i}`, custom: false })),
+    ...mine.filter((m) => !m.id.startsWith("defaut-")).map((m) => ({ ...m, custom: true })),
+  ];
+}
+export const useModeles = () => useLiveQuery(modeles, []) ?? [];
 
 const nowIso = () => new Date().toISOString();
 
