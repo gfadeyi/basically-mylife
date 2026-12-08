@@ -29,4 +29,11 @@ assert.equal(toks.map((t) => t.v).join(""), code.v); // rien de perdu
 assert.ok(!tokenize("a = 1 # pas un commentaire en C", "c").some((t) => t.k === "com"));
 assert.deepEqual(tokenize("SELECT * FROM t -- fin", "sql").map((t) => t.k), ["kw", "txt", "kw", "txt", "com"]);
 assert.deepEqual(parseMarkdown("```\nnon fermé"), [{ t: "code", lang: "", v: "non fermé" }]);
+// commentaires selon le langage : « -- » n'en est pas un en C, « // » n'en est pas un en Python
+assert.ok(!tokenize("for (i = n; i--; ) x[i] = 0;", "c").some((t) => t.k === "com"));
+assert.ok(!tokenize("q = a // 2", "python").some((t) => t.k === "com"));
+assert.ok(tokenize("x = 1 // fin", "js").some((t) => t.k === "com"));
+assert.deepEqual(tokenize("return None if x else True", "python").filter((t) => t.k === "kw").map((t) => t.v), ["return", "None", "if", "else", "True"]);
+// liste numérotée qui reprend à 3
+assert.deepEqual(parseMarkdown("3. assigner\n4. tester"), [{ t: "ol", start: 3, items: [[{ t: "text", v: "assigner" }], [{ t: "text", v: "tester" }]] }]);
 console.log("check-markdown : OK");

@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { parseMarkdown, tokenize, type Inline } from "../core/markdown";
+import { isDesktop, openExternal } from "../core/platform";
 
 const TOK: Record<string, string> = { kw: "text-violet", str: "text-lime", num: "text-amber", com: "text-muted italic", txt: "" };
 
@@ -12,7 +13,11 @@ function Inl({ c }: { c: Inline[] }) {
           case "code": return <code key={i} className="rounded bg-panel-2 px-1 py-0.5 font-mono text-[0.9em]">{x.v}</code>;
           case "b": return <strong key={i}><Inl c={x.c} /></strong>;
           case "i": return <em key={i}><Inl c={x.c} /></em>;
-          case "a": return <a key={i} href={x.href} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] underline underline-offset-2"><Inl c={x.c} /></a>;
+          case "a": return (
+            // dans le .exe, ouvert dans le navigateur du système comme les autres liens de l'appli
+            <a key={i} href={x.href} target="_blank" rel="noopener noreferrer" className="text-[var(--accent)] underline underline-offset-2"
+              onClick={(e) => { if (isDesktop) { e.preventDefault(); void openExternal(x.href); } }}><Inl c={x.c} /></a>
+          );
         }
       })}
     </>
@@ -30,10 +35,8 @@ export function Markdown({ text }: { text: string }) {
             return <H key={i} className={["text-xl font-semibold", "text-lg font-semibold", "font-semibold"][b.level - 1]}><Inl c={b.c} /></H>;
           }
           case "p": return <p key={i}><Inl c={b.c} /></p>;
-          case "ul": case "ol": {
-            const L = b.t;
-            return <L key={i} className={`flex flex-col gap-1 pl-5 ${L === "ul" ? "list-disc" : "list-decimal"}`}>{b.items.map((it, k) => <li key={k}><Inl c={it} /></li>)}</L>;
-          }
+          case "ul": return <ul key={i} className="flex list-disc flex-col gap-1 pl-5">{b.items.map((it, k) => <li key={k}><Inl c={it} /></li>)}</ul>;
+          case "ol": return <ol key={i} start={b.start} className="flex list-decimal flex-col gap-1 pl-5">{b.items.map((it, k) => <li key={k}><Inl c={it} /></li>)}</ol>;
           case "quote": return <blockquote key={i} className="border-l-2 border-[var(--accent)] pl-3 text-muted"><Inl c={b.c} /></blockquote>;
           case "hr": return <hr key={i} className="border-line" />;
           case "code": return (

@@ -11,7 +11,8 @@ export type Inline =
 export type Block =
   | { t: "h"; level: 1 | 2 | 3; c: Inline[] }
   | { t: "p"; c: Inline[] }
-  | { t: "ul" | "ol"; items: Inline[][] }
+  | { t: "ul"; items: Inline[][] }
+  | { t: "ol"; items: Inline[][]; start: number }
   | { t: "quote"; c: Inline[] }
   | { t: "code"; lang: string; v: string }
   | { t: "hr" };
@@ -54,10 +55,10 @@ export function parseMarkdown(src: string): Block[] {
     const li = /^\s*([-*]|\d+[.)])\s+(.*)$/.exec(l);
     if (li) {
       flush();
-      const kind = /\d/.test(li[1]) ? "ol" : "ul";
+      const n = parseInt(li[1], 10);
       const prev = out.at(-1);
-      if (prev && prev.t === kind) prev.items.push(parseInline(li[2]));
-      else out.push({ t: kind, items: [parseInline(li[2])] });
+      if (prev && prev.t === (Number.isNaN(n) ? "ul" : "ol")) prev.items.push(parseInline(li[2]));
+      else out.push(Number.isNaN(n) ? { t: "ul", items: [parseInline(li[2])] } : { t: "ol", items: [parseInline(li[2])], start: n });
       continue;
     }
     const q = /^>\s?(.*)$/.exec(l);
@@ -75,7 +76,7 @@ export type Tok = { k: "kw" | "str" | "num" | "com" | "txt"; v: string };
 
 const KW = new Set((
   "if else elif for while do return function def class const let var import from export new try catch except finally throw raise " +
-  "switch case break continue default in of is not and or async await yield lambda with as pass None True False null true false undefined " +
+  "switch case break continue default in of is not and or async await yield lambda with as pass none null true false undefined " +
   "int char float double void long short unsigned struct typedef enum include define static public private protected " +
   "select insert update delete from where join left right inner on group by order having into values create table drop alter " +
   "echo fi then esac done function param foreach"
@@ -83,9 +84,10 @@ const KW = new Set((
 
 /** Découpe une ligne de code en jetons (mots-clés, chaînes, nombres, commentaires) pour la coloration. */
 export function tokenize(code: string, lang = ""): Tok[] {
-  const hashComment = /^(py|python|sh|bash|ps1|powershell|yaml|yml|r|rb|ruby)$/.test(lang);
-  // commentaires | chaînes | nombres | mots ; « # » n'est un commentaire que dans les langages à dièse
-  const com = hashComment ? String.raw`\/\*[\s\S]*?\*\/|\/\/[^\n]*|--[^\n]*|#[^\n]*` : String.raw`\/\*[\s\S]*?\*\/|\/\/[^\n]*|--[^\n]*`;
+  // commentaires selon le langage : « # » (Python, shell…), « -- » (SQL, Lua), sinon « // » et « /* */ » (C, JS, Java…)
+  const hash = /^(py|python|sh|bash|zsh|ps1|powershell|yaml|yml|r|rb|ruby|toml|conf|ini)$/.test(lang);
+  const dash = /^(sql|mysql|psql|postgres|plsql|lua|hs|haskell)$/.test(lang);
+  const com = hash ? String.raw`#[^\n]*` : dash ? String.raw`--[^\n]*|\/\*[\s\S]*?\*\/` : String.raw`\/\*[\s\S]*?\*\/|\/\/[^\n]*`;
   const str = String.raw`"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|` + "`(?:\\\\.|[^`\\\\])*`";
   const re = new RegExp(`(${com})|(${str})|` + String.raw`(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)`, "g");
   const out: Tok[] = [];

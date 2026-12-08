@@ -42,8 +42,8 @@ function NoteForm({ subjects }: { subjects: string[] }) {
     e.preventDefault();
     const value = num(f.value), outOf = num(f.outOf) ?? 20, coef = num(f.coef) ?? 1;
     if (!f.subject.trim() || value == null || outOf <= 0 || value < 0 || value > outOf || coef <= 0) return;
-    setF({ ...f, value: "", label: "" }); // vidé avant l'écriture : une saisie commencée entre-temps n'est pas effacée
-    await save<Note>(T.notes, { subject: f.subject.trim(), value, outOf, coef, date: f.date, label: f.label.trim() || undefined });
+    setF({ ...f, value: "", label: "" }); // vidé avant l'écriture (une saisie commencée entre-temps n'est pas effacée), remis si elle échoue
+    try { await save<Note>(T.notes, { subject: f.subject.trim(), value, outOf, coef, date: f.date, label: f.label.trim() || undefined }); } catch { setF(f); }
   }
   return (
     <form onSubmit={submit} className="flex flex-wrap items-end gap-2" aria-label="Ajouter une note">

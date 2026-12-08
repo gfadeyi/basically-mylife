@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { alive, patch, remove, save, type Rec } from "../../core/db";
-import { todayKey } from "../../core/platform";
+import { systemNotify, todayKey } from "../../core/platform";
 import { Markdown } from "../../components/Markdown";
 import { T, useSubjects } from "./data";
 import { addDays } from "./revisions";
@@ -43,7 +43,7 @@ const compter = (m: Minuteur, minutes: number) =>
 
 function sonner(text: string) {
   navigator.vibrate?.([250, 120, 250]);
-  if ("Notification" in window && Notification.permission === "granted") new Notification("Pomodoro", { body: text });
+  systemNotify("Pomodoro", text);
 }
 
 function Pomodoro() {
@@ -56,6 +56,12 @@ function Pomodoro() {
   const seances = useLiveQuery(() => alive<Seance>(T.pomodoro).toArray(), []) ?? [];
 
   const set = (x: Minuteur | null) => { ecrire(x); setM(x); };
+  // un minuteur lancé dans une autre fenêtre (navigateur et appli installée) est repris ici
+  useEffect(() => {
+    const on = (e: StorageEvent) => { if (e.key === KEY) { setM(lire()); setNow(Date.now()); } };
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+  }, []);
   useEffect(() => {
     if (!m) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -67,11 +73,13 @@ function Pomodoro() {
     if (!m || now < m.endsAt) return;
     if (m.phase === "focus") {
       void compter(m, m.focus);
-      sonner(`${m.focus} min de ${m.subject} : pause de ${m.pause} min.`);
-      set({ ...m, phase: "pause", endsAt: m.endsAt + m.pause * 60_000 });
+      const fin = m.endsAt + m.pause * 60_000;
+      // retour après la pause aussi : une seule notification
+      if (now >= fin) { set(null); sonner(`${m.focus} min de ${m.subject} comptées.`); }
+      else { set({ ...m, phase: "pause", endsAt: fin }); sonner(`${m.focus} min de ${m.subject} : pause de ${m.pause} min.`); }
     } else {
-      sonner("Pause terminée.");
       set(null);
+      sonner("Pause terminée.");
     }
   }, [m, now]);
 
@@ -164,8 +172,8 @@ function Fiches() {
   async function add(e: FormEvent) {
     e.preventDefault();
     if (!f.subject.trim() || !f.q.trim() || !f.a.trim()) return;
-    setF({ ...f, q: "", a: "" });
-    await save<Fiche>(T.fiches, { subject: f.subject.trim(), q: f.q.trim(), a: f.a.trim(), box: 1, due: today });
+    setF({ ...f, q: "", a: "" }); // vidé tout de suite (saisie suivante), remis si l'écriture échoue
+    try { await save<Fiche>(T.fiches, { subject: f.subject.trim(), q: f.q.trim(), a: f.a.trim(), box: 1, due: today }); } catch { setF(f); }
   }
 
   if (quiz) return <Quiz ids={quiz} fiches={fiches} onEnd={() => setQuiz(null)} />;
@@ -209,19 +217,23 @@ function Quiz({ ids, fiches, onEnd }: { ids: string[]; fiches: Rec<Fiche>[]; onE
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(false);
   const [score, setScore] = useState(0);
-  const card = fiches.find((x) => x.id === ids[i]);
+  const [done, setDone] = useState(0);
+  // une fiche supprimée ailleurs pendant le quiz est sautée
+  const left = ids.slice(i).filter((id) => fiches.some((x) => x.id === id));
+  const card = fiches.find((x) => x.id === left[0]);
   async function answer(su: boolean) {
     if (!card) return;
     await patch<Fiche>(T.fiches, card.id, reviser(card, su, todayKey()));
     if (su) setScore(score + 1);
+    setDone(done + 1);
     setShown(false);
-    setI(i + 1);
+    setI(ids.indexOf(card.id) + 1);
   }
-  if (i >= ids.length || !card) {
+  if (!card) {
     return (
       <section className="flex flex-col items-center gap-3 rounded-xl border border-line p-6 text-center" aria-label="Résultat du quiz">
-        <p className="text-3xl font-semibold tabular-nums">{score}/{ids.length}</p>
-        <p className="text-muted">{score === ids.length ? "Tout juste. Ces fiches reviendront plus tard." : "Les fiches ratées reviennent demain."}</p>
+        <p className="text-3xl font-semibold tabular-nums">{score}/{done}</p>
+        <p className="text-muted">{score === done ? "Tout juste. Ces fiches reviendront plus tard." : "Les fiches ratées reviennent demain."}</p>
         <button className="btn-accent" onClick={onEnd}>Terminer</button>
       </section>
     );
@@ -229,7 +241,7 @@ function Quiz({ ids, fiches, onEnd }: { ids: string[]; fiches: Rec<Fiche>[]; onE
   return (
     <section className="mx-auto flex w-full max-w-xl flex-col gap-4 rounded-xl border border-line p-5" aria-label="Quiz">
       <div className="flex items-center justify-between text-sm text-muted">
-        <span>{card.subject}</span><span className="tabular-nums">{i + 1}/{ids.length}</span>
+        <span>{card.subject}</span><span className="tabular-nums">{done + 1}/{done + left.length}</span>
       </div>
       <p className="text-lg font-medium">{card.q}</p>
       {shown ? (
@@ -298,6 +310,14 @@ function Editeur({ note, subjects, onDelete }: { note: Rec<CoursNote>; subjects:
     return () => clearTimeout(t);
   }, [body, title, note]);
   const flush = () => (body !== note.body || title !== note.title) && patch<CoursNote>(T.coursNotes, note.id, { body, title });
+  // fermeture, rechargement ou changement de note avant la seconde d'attente : on enregistre quand même
+  const latest = useRef({ body, title, note });
+  latest.current = { body, title, note };
+  useEffect(() => {
+    const save = () => { const l = latest.current; if (l.body !== l.note.body || l.title !== l.note.title) void patch<CoursNote>(T.coursNotes, l.note.id, { body: l.body, title: l.title }); };
+    window.addEventListener("pagehide", save);
+    return () => { window.removeEventListener("pagehide", save); save(); };
+  }, []);
 
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label="Note de cours">
