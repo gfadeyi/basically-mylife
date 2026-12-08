@@ -83,6 +83,8 @@ async function localIsEmpty(): Promise<boolean> {
  * Éléments remis depuis une sauvegarde ou un fichier : ils gardent leur ancienne date, que le curseur d'envoi a déjà
  * dépassée. On marque donc « tout renvoyer » : le prochain envoi part de zéro (le serveur ignore ce qu'il a déjà, en
  * aussi récent ou plus récent). La marque n'est retirée que par un envoi réussi commencé après elle.
+ * shortcut: renvoie toute la base, pas seulement les éléments remis (simple et sûr pour des données perso) ;
+ * à affiner si une base dépasse quelques dizaines de milliers d'éléments (mergeSnapshot renverrait ses lignes).
  */
 const RENVOYER = "bml:toutRenvoyer";
 export function toutRenvoyer(): void { localStorage.setItem(RENVOYER, String(Date.now())); }

@@ -126,15 +126,20 @@ Le même fichier crée les **défis de la semaine** : visibles des seuls partici
 
 ## Étape 7 : sauvegarde quotidienne et purge côté serveur
 
-Supabase > SQL Editor : exécuter `supabase/entretien.sql` (après `schema.sql` ; ré-exécutable). Chaque nuit, à 3 h 17 UTC :
+Supabase > SQL Editor : exécuter `supabase/entretien.sql` (après `schema.sql` ; ré-exécutable). Chaque nuit (UTC) :
 
-- **purge** : les éléments supprimés depuis plus de 30 jours sont vidés de leur contenu, comme sur les appareils, même
+- **3 h 17, purge** : les éléments supprimés depuis plus de 30 jours sont vidés de leur contenu, comme sur les appareils, même
   pour un compte dont aucun appareil ne s'ouvre plus. La marque de suppression reste, pour la synchro ;
-- **sauvegarde** : une copie complète de chaque compte, gardée 7 jours. Dans l'appli : Données → « Sauvegardes du
+- **3 h 27, sauvegarde** : une copie des éléments de chaque compte, **sans les éléments supprimés** (une corbeille
+  vidée ne reste pas dans les copies), gardée 7 jours. Un compte dont la copie échoue est signalé dans l'historique
+  de pg_cron, sans bloquer les autres. Dans l'appli : Données → « Sauvegardes du
   serveur », avec « Récupérer » (remet ce qui manque, sans rien écraser de plus récent) et « Télécharger ».
 
 Chaque compte ne lit que ses propres sauvegardes ; personne ne peut en écrire ni lancer l'entretien depuis l'appli.
-Pour vérifier : `select * from cron.job;`. Pour lancer l'entretien tout de suite : `select public.entretien_quotidien();`.
+Pour vérifier : `select jobname, schedule from cron.job;`. Pour lancer tout de suite :
+`select public.entretien_purge(); select public.entretien_sauvegarde();`.
+**Place** : 7 copies des données vivantes s'ajoutent à la base (plan gratuit : 500 Mo pour tout le projet). Pour
+surveiller : `select pg_size_pretty(pg_total_relation_size('public.sauvegardes_serveur')), pg_size_pretty(pg_database_size(current_database()));`.
 La copie est rangée dans la même base : elle protège d'une fausse manœuvre ou d'un bug de synchro, pas d'une perte du
 projet Supabase lui-même. Contre ce dernier cas, il reste l'export JSON de l'appli (Données → Exporter).
 

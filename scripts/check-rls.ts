@@ -291,20 +291,22 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   await ecrire("recent", 1, { title: "corbeille", deletedAt: maintenant - 5 * J });
   await ecrire("ancien-format", 1, { title: "sans deletedAt" }); // supprimé avant deletedAt : on prend updated_at (40 j)
   await ecrire("abime", 1, { title: "date texte", deletedAt: "hier" }, maintenant - 2 * J); // deletedAt illisible : updated_at (2 j)
+  await ecrire("enorme", 1, { title: "date hors limites", deletedAt: 1e20 }); // ne doit pas faire échouer la purge de tous : updated_at (40 j)
   await ecrire("horloge", 1, { title: "appareil en avance", deletedAt: maintenant - 60 * J }, maintenant + 5 * J); // horloge de l'appareil en avance
   await en(db, B);
   await db.query("insert into records (table_name, id, updated_at, data) values ('notes', 'n1', 1, '{\"id\":\"n1\",\"text\":\"de B\"}')");
 
   // personne ne lance l'entretien ni n'écrit une sauvegarde depuis l'appli
-  await refuse(db.query("select public.entretien_quotidien()"));
+  for (const f of ["entretien_purge", "entretien_sauvegarde"]) await refuse(db.query(`select public.${f}()`));
   await refuse(db.query("insert into sauvegardes_serveur (user_id, jour, donnees, lignes, taille) values ($1, current_date, '{}', 0, 0)", [B]));
   await en(db, "anon");
-  await refuse(db.query("select public.entretien_quotidien()"));
+  for (const f of ["entretien_purge", "entretien_sauvegarde"]) await refuse(db.query(`select public.${f}()`));
 
   // le serveur (pg_cron tourne en propriétaire) : deux passages le même jour ne font qu'une sauvegarde
   await db.exec("reset role");
-  await db.query("select public.entretien_quotidien()");
-  await db.query("select public.entretien_quotidien()");
+  const entretien = () => db.exec("select public.entretien_purge(); select public.entretien_sauvegarde();");
+  await entretien();
+  await entretien();
   const lignes = async () => Object.fromEntries((await db.query<{ id: string; data: Record<string, unknown>; updated_at: string }>(
     "select id, data, updated_at from records where user_id = $1", [A])).rows.map((r) => [r.id, r]));
   const r = await lignes();
@@ -313,7 +315,7 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   assert.equal(r.abime.data.title, "date texte");
   assert.equal(Number(r.horloge.updated_at), maintenant + 5 * J + 1, "purgée malgré une date d'appareil dans le futur");
   assert.equal(r.horloge.data.updatedAt, maintenant + 5 * J + 1);
-  for (const id of ["vieux", "ancien-format", "horloge"]) {
+  for (const id of ["vieux", "ancien-format", "horloge", "enorme"]) {
     assert.equal(r[id].data.title, undefined, `${id} : contenu vidé`);
     assert.equal(r[id].data.purged, 1);
     assert.equal(r[id].data.deleted, 1);
@@ -321,7 +323,7 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   }
   assert.equal(r.vieux.data.deletedAt, maintenant - 31 * J);
   const avant = Number(r.vieux.updated_at);
-  await db.query("select public.entretien_quotidien()");
+  await entretien();
   assert.equal(Number((await lignes()).vieux.updated_at), avant, "une pierre tombale n'est pas re-purgée");
 
   // chacun ne voit que sa sauvegarde, au format d'export de l'appli
@@ -329,10 +331,10 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   const s = (await db.query<{ donnees: { app: string; tables: Record<string, { id: string }[]> }; lignes: number; taille: number }>("select donnees, lignes, taille from sauvegardes_serveur")).rows;
   assert.equal(s.length, 1);
   assert.equal(s[0].donnees.app, "basically-mylife");
-  assert.deepEqual(s[0].donnees.tables.todos.map((x) => x.id), ["abime", "ancien-format", "horloge", "recent", "vieux", "vivant"]);
-  assert.equal(s[0].lignes, 6);
+  assert.deepEqual(s[0].donnees.tables.todos.map((x) => x.id), ["vivant"]); // les supprimés n'y sont pas (corbeille vidée = plus de copie)
+  assert.equal(s[0].lignes, 1);
   assert.ok(s[0].taille > 0);
-  assert.ok(!JSON.stringify(s[0].donnees).includes("secret"), "la sauvegarde est prise après la purge");
+  assert.ok(!/secret|corbeille/.test(JSON.stringify(s[0].donnees)), "rien de supprimé dans la sauvegarde");
   await refuse(db.query("update sauvegardes_serveur set lignes = 0"));
   await refuse(db.query("delete from sauvegardes_serveur"));
   await db.exec("reset role");
@@ -343,7 +345,13 @@ const ajouterCompte = (db: PGlite, id: string, quand: string) =>
   // 7 jours gardés
   await db.exec("reset role");
   await db.query("insert into sauvegardes_serveur (user_id, jour, donnees, lignes, taille) select $1, current_date - g, '{}', 0, 0 from generate_series(1, 10) g", [A]);
-  await db.query("select public.entretien_quotidien()");
+  await db.query("select public.entretien_sauvegarde()");
   assert.equal(Number((await db.query<{ n: string }>("select count(*) n from sauvegardes_serveur where user_id = $1", [A])).rows[0].n), 7);
+  // un compte dont la sauvegarde échoue ne prive pas les autres de la leur
+  await db.query("delete from sauvegardes_serveur");
+  await db.exec(`alter table sauvegardes_serveur add constraint echec_test check (user_id <> '${B}')`);
+  assert.equal((await db.query<{ n: number }>("select public.entretien_sauvegarde() n")).rows[0].n, 1);
+  assert.deepEqual((await db.query<{ user_id: string }>("select user_id from sauvegardes_serveur")).rows.map((x) => x.user_id), [A]);
+  await db.exec("alter table sauvegardes_serveur drop constraint echec_test");
   console.log("check-rls (entretien : purge, sauvegardes) : OK");
 }

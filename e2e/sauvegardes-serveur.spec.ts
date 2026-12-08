@@ -35,7 +35,7 @@ test("sauvegardes du serveur : liste, récupération envoyée au cloud, téléch
   await page.reload();
   await expect(s.getByRole("listitem")).toHaveCount(1);
   await expect(s).toContainText("lundi 7 décembre");
-  await expect(s).toContainText("1 éléments · 2 ko");
+  await expect(s).toContainText("1 élément · 2 ko");
   const a = await new AxeBuilder({ page }).include("[aria-label='Sauvegardes du serveur']").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(a.violations.map((v) => v.id)).toEqual([]);
 

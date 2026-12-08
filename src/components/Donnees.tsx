@@ -152,21 +152,25 @@ function JournalErreurs() {
 /** Copies prises chaque nuit par le serveur (7 jours) : pour le jour où tous les appareils sont perdus ou abîmés. */
 function SauvegardesServeur({ userId, action, setMsg }: { userId?: string; action: (f: () => Promise<unknown>, ok: string) => Promise<void>; setMsg: (m: string) => void }) {
   const [liste, setListe] = useState<SauvegardeServeur[] | "absente" | "erreur" | null>(null);
+  const [essai, setEssai] = useState(0);
   useEffect(() => {
     if (!userId) return;
     let actuel = true; // changement de compte pendant la lecture : on ignore l'ancienne réponse
     setListe(null);
     listerSauvegardesServeur().then((l) => { if (actuel) setListe(l); }, () => { if (actuel) setListe("erreur"); });
     return () => { actuel = false; };
-  }, [userId]);
+  }, [userId, essai]);
   return (
     <section className="card gap-4" aria-label="Sauvegardes du serveur">
       <h2 className="text-base font-semibold">Sauvegardes du serveur</h2>
-      <p className="text-sm text-muted">Chaque nuit, le serveur garde une copie complète de ton compte ; les 7 dernières sont gardées. Utile si tous tes appareils sont perdus ou abîmés. « Récupérer » remet ce qui manque sans rien écraser de plus récent.</p>
+      <p className="text-sm text-muted">Chaque nuit, le serveur garde une copie de ton compte (sans les éléments supprimés) ; les 7 dernières sont gardées. Utile si tous tes appareils sont perdus ou abîmés. « Récupérer » remet ce qui manque sans rien écraser de plus récent.</p>
       {!userId ? <p className="text-sm text-muted">Connecte-toi au cloud pour les voir.</p>
         : liste === null ? <p className="text-sm text-muted" role="status">Chargement…</p>
         : liste === "absente" ? <p className="text-sm text-muted">Pas encore activées sur le serveur (supabase/entretien.sql).</p>
-        : liste === "erreur" ? <p className="text-sm text-muted">Lecture impossible : vérifie la connexion.</p>
+        : liste === "erreur" ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted">Lecture impossible : vérifie la connexion.
+            <button className="btn btn-sm" onClick={() => setEssai((x) => x + 1)}>Réessayer</button></p>
+        )
         : (
           <ul className="flex flex-col gap-0.5">
             {liste.map((s) => (
@@ -174,7 +178,7 @@ function SauvegardesServeur({ userId, action, setMsg }: { userId?: string; actio
                 {/* téléphone : date et taille sur une ligne, boutons dessous ; plus large : tout sur une ligne */}
                 <span className="flex basis-full items-baseline justify-between gap-2 sm:basis-0 sm:flex-1">
                   {new Date(`${s.jour}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}
-                  <span className="whitespace-nowrap text-xs text-muted">{s.lignes} éléments · {taille(s.taille)}</span>
+                  <span className="whitespace-nowrap text-xs text-muted">{s.lignes} élément{s.lignes > 1 ? "s" : ""} · {taille(s.taille)}</span>
                 </span>
                 <button className="btn btn-sm" aria-label={`Récupérer la sauvegarde du serveur du ${s.jour}`} onClick={() => action(async () => setMsg(`${await fusionner(await lireSauvegardeServeur(s))} élément(s) récupéré(s).`), "")}>Récupérer</button>
                 <button className="btn-ghost btn-sm" aria-label={`Télécharger la sauvegarde du serveur du ${s.jour}`} onClick={() => action(async () => telecharger(await lireSauvegardeServeur(s)), "")}>Télécharger</button>
