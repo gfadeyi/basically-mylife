@@ -32,6 +32,11 @@ test("budget : opérations, bilan, enveloppe dépassée, modification, mois suiv
   const p = page.getByRole("textbox", { name: "Plafond Courses (€ par mois)" });
   await p.fill("60");
   await p.blur();
+  // une faute de frappe ne supprime pas le plafond
+  const p2 = page.getByRole("textbox", { name: "Plafond Courses (€ par mois)" });
+  await p2.fill("6O");
+  await p2.blur();
+  await expect(page.getByText("Montant illisible, plafond inchangé.")).toBeVisible();
   await page.getByRole("button", { name: "Terminé" }).click();
   await expect(page.getByRole("progressbar", { name: "Enveloppe Courses" })).toHaveAttribute("aria-valuetext", /Dépassée de 5,50/);
 
@@ -46,7 +51,13 @@ test("budget : opérations, bilan, enveloppe dépassée, modification, mois suiv
   await expect(page.locator("dl").first()).toContainText(/Dépenses\s*55,50\s€/);
   await page.getByRole("button", { name: "Mois suivant" }).click();
   await expect(page.locator("dl").first()).toContainText(/Dépenses\s*0,00\s€/);
-  await expect(page.getByRole("progressbar", { name: "Enveloppe Courses" })).toHaveAttribute("aria-valuetext", /Reste 60,00/);
+  // une opération ajoutée en regardant un autre mois est datée de ce mois-là
+  await page.getByRole("button", { name: "+ Opération" }).click();
+  await page.getByLabel("Montant (€)").fill("9");
+  await page.getByRole("button", { name: "Ajouter" }).click();
+  await expect(page.locator("dl").first()).toContainText(/Dépenses\s*9,00\s€/);
+  await page.getByRole("button", { name: "Mois précédent" }).click();
+  await expect(page.getByRole("progressbar", { name: "Enveloppe Courses" })).toHaveAttribute("aria-valuetext", /Reste 4,50/);
 
   // export CSV
   const dl = page.waitForEvent("download");

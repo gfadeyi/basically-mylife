@@ -16,11 +16,15 @@ export const CATEGORIES = [
   { id: "autre", label: "Autre", emoji: "📦" },
 ];
 
-/** « 12,50 », « 12.5 », « -3 », « 1 200,00 » → centimes ; null si illisible. */
+/**
+ * « 12,50 », « 12.5 », « -3 », « 1 200,00 », « 12 € » → centimes ; null si illisible.
+ * Les espaces ne sont admis qu'entre milliers (« 1 200 ») : « 12 50 » ou « 12€50 » sont refusés plutôt que lus 1 250.
+ */
 export function parseMontant(s: string): number | null {
-  const t = s.replace(/[\s €]/g, "").replace(",", ".");
-  if (!/^[-+]?\d+(\.\d{1,2})?$/.test(t)) return null;
-  return Math.round(Number(t) * 100);
+  const t = s.trim().replace(/^€\s*|\s*€$/g, "");
+  const ok = /^[-+]?(\d{1,3}([ \u00a0\u202f]\d{3})+|\d+)([.,]\d{1,2})?$/.test(t);
+  if (!ok) return null;
+  return Math.round(Number(t.replace(/[ \u00a0\u202f]/g, "").replace(",", ".")) * 100);
 }
 
 export const euros = (cents: number) =>
@@ -59,7 +63,8 @@ export function historique(ops: Operation[], m: string, n = 6) {
 
 /** Export CSV (séparateur « ; », lisible par Excel en français). */
 export function versCsv(ops: Operation[]): string {
-  const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
+  // une cellule qui commence par = + - @ serait exécutée comme formule par le tableur : on la neutralise
+  const q = (s: string) => `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
   return ["Date;Libellé;Catégorie;Montant", ...[...ops].sort((a, b) => a.date.localeCompare(b.date))
     .map((o) => [o.date, q(o.label), q(CATEGORIES.find((c) => c.id === o.category)?.label ?? o.category), (o.cents / 100).toFixed(2).replace(".", ",")].join(";"))].join("\r\n");
 }

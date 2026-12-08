@@ -8,12 +8,13 @@ const cat = (id: string) => CATEGORIES.find((c) => c.id === id) ?? { id, label: 
 const nomMois = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString("fr-FR", { month: "long", year: "numeric" });
 const decaler = (m: string, n: number) => { const d = new Date(`${m}-15T12:00:00`); d.setMonth(d.getMonth() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
 
-function Formulaire({ o, onDone }: { o?: Operation & { id: string }; onDone: () => void }) {
+function Formulaire({ o, m, onDone }: { o?: Operation & { id: string }; m: string; onDone: () => void }) {
   const [sens, setSens] = useState<"depense" | "revenu">(o && o.cents > 0 ? "revenu" : "depense");
   const [montant, setMontant] = useState(o ? (Math.abs(o.cents) / 100).toFixed(2).replace(".", ",") : "");
   const [label, setLabel] = useState(o?.label ?? "");
   const [category, setCategory] = useState(o?.category ?? "courses");
-  const [date, setDate] = useState(o?.date ?? todayKey());
+  // mois affiché autre que le mois courant : on date l'opération dans ce mois-là, pour qu'elle y apparaisse
+  const [date, setDate] = useState(o?.date ?? (mois(todayKey()) === m ? todayKey() : `${m}-01`));
   const [err, setErr] = useState("");
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -41,7 +42,7 @@ function Formulaire({ o, onDone }: { o?: Operation & { id: string }; onDone: () 
         <label className="label">Libellé<input className="input" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="ex. Supermarché" /></label>
         <label className="label">Catégorie
           <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
-            {CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>)}
+            {CATEGORIES.filter((c) => (sens === "revenu") === (c.id === "revenus") || (sens === "revenu" && c.id === "autre")).map((c) => <option key={c.id} value={c.id}>{c.emoji} {c.label}</option>)}
           </select>
         </label>
       </div>
@@ -57,11 +58,15 @@ function Formulaire({ o, onDone }: { o?: Operation & { id: string }; onDone: () 
 
 function Enveloppes({ ops, m, envs }: { ops: Operation[]; m: string; envs: (Enveloppe & { id: string })[] }) {
   const [edit, setEdit] = useState(false);
+  const [erreurs, setErreurs] = useState<Record<string, boolean>>({});
   const plafond = (c: string) => envs.find((e) => e.category === c);
   // id = la catégorie : une seule enveloppe par catégorie, même entre deux appareils
   const fixer = (c: string, v: string) => {
     const cents = parseMontant(v);
-    if (!v.trim() || cents == null || cents <= 0) { if (plafond(c)) void remove("prod_budget_env", c); return; }
+    // montant illisible : on le signale et on garde le plafond actuel ; vide ou 0 : plafond retiré
+    if (v.trim() && cents == null) { setErreurs((x) => ({ ...x, [c]: true })); return; }
+    setErreurs((x) => ({ ...x, [c]: false }));
+    if (!cents || cents <= 0) { if (plafond(c)) void remove("prod_budget_env", c); return; }
     if (plafond(c)?.cents !== cents) void save<Enveloppe>("prod_budget_env", { id: c, category: c, cents });
   };
   return (
@@ -73,8 +78,11 @@ function Enveloppes({ ops, m, envs }: { ops: Operation[]; m: string; envs: (Enve
       {edit ? (
         <div className="grid gap-2 sm:grid-cols-2">
           {CATEGORIES.filter((c) => c.id !== "revenus").map((c) => (
-            <label key={c.id} className="label flex-row items-center justify-between gap-2">{c.emoji} {c.label}
-              <input className="input w-28 text-right" inputMode="decimal" placeholder="—" defaultValue={plafond(c.id) ? (plafond(c.id)!.cents / 100).toString().replace(".", ",") : ""} onBlur={(e) => fixer(c.id, e.target.value)} aria-label={`Plafond ${c.label} (€ par mois)`} />
+            <label key={c.id} className="label flex-row flex-wrap items-center justify-between gap-2">{c.emoji} {c.label}
+              {/* clé sur la valeur enregistrée : un plafond changé sur un autre appareil remplace l'affichage */}
+              <input key={plafond(c.id)?.cents ?? "aucun"} className="input w-28 text-right" inputMode="decimal" placeholder="—" defaultValue={plafond(c.id) ? (plafond(c.id)!.cents / 100).toFixed(2).replace(".", ",") : ""}
+                onBlur={(e) => fixer(c.id, e.target.value)} aria-label={`Plafond ${c.label} (€ par mois)`} aria-invalid={!!erreurs[c.id]} aria-describedby={erreurs[c.id] ? `err-${c.id}` : undefined} />
+              {erreurs[c.id] && <span id={`err-${c.id}`} className="w-full text-right text-xs text-coral">Montant illisible, plafond inchangé.</span>}
             </label>
           ))}
         </div>
@@ -127,7 +135,7 @@ export function BudgetTab() {
         <button className="btn ml-auto" onClick={exporter} disabled={!all.length}>Exporter (CSV)</button>
         <button className="btn btn-accent" onClick={() => setEdit("new")}>+ Opération</button>
       </div>
-      {edit && <Formulaire key={edit === "new" ? "new" : edit.id} o={edit === "new" ? undefined : edit} onDone={() => setEdit(null)} />}
+      {edit && <Formulaire key={edit === "new" ? `new-${m}` : edit.id} o={edit === "new" ? undefined : edit} m={m} onDone={() => setEdit(null)} />}
 
       <dl className="grid grid-cols-3 gap-3">
         <div className="panel p-3"><dt className="text-xs text-muted">Revenus</dt><dd className="text-lg font-semibold tabular-nums sm:text-2xl">{euros(b.revenus)}</dd></div>

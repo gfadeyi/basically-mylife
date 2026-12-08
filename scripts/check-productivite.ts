@@ -59,6 +59,8 @@ console.log("check-productivite : OK");
   const { parseMontant, bilanMois, enveloppe, historique, versCsv } = await import("../src/modules/productivity/budget.ts");
   assert.equal(parseMontant("12,50"), 1250); assert.equal(parseMontant("1 200,5 €"), 120050); assert.equal(parseMontant("-3"), -300);
   assert.equal(parseMontant("0.1"), 10); assert.equal(parseMontant("abc"), null); assert.equal(parseMontant("1,234"), null);
+  assert.equal(parseMontant("12€50"), null); assert.equal(parseMontant("12 50"), null); assert.equal(parseMontant("12 €"), 1200);
+  assert.equal(parseMontant("€ 7,5"), 750); assert.equal(parseMontant("12 345 678,9"), 1234567890);
   const ops = [
     { date: "2026-12-01", cents: 120000, category: "revenus", label: "Salaire" },
     { date: "2026-12-02", cents: -4550, category: "courses", label: "Supermarché" },
@@ -75,5 +77,6 @@ console.log("check-productivite : OK");
   const csv = versCsv(ops);
   assert.ok(csv.startsWith("Date;Libellé;Catégorie;Montant\r\n2026-11-20;"));
   assert.ok(csv.includes('"Marché ""bio"""') && csv.includes(";-45,50"));
+  assert.ok(versCsv([{ date: "2026-12-01", cents: -100, category: "autre", label: "=HYPERLINK(1)" }]).includes(`"'=HYPERLINK(1)"`));
   console.log("check-productivite (budget) : OK");
 }
