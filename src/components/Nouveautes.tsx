@@ -9,6 +9,7 @@ export const NOUVEAUTES: { id: string; date: string; titre: string; points: stri
       "Notes en Markdown rangées en dossiers, avec aperçu et recherche.",
       "Habitudes avec séries, journal avec humeur, objectifs de l'année et revue de la semaine.",
       "Mode focus : une seule tâche à l'écran et un minuteur (palette Ctrl + K → « Mode focus »).",
+      "Budget : dépenses et revenus du mois, plafonds par catégorie, historique sur 6 mois, export CSV.",
     ],
   },
   {
