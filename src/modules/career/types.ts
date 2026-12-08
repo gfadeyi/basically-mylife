@@ -91,7 +91,7 @@ export const STATUSES: { id: ApplicationStatus; label: string; color: string }[]
   { id: "entretien", label: "Entretien", color: "var(--color-violet)" },
   { id: "offre", label: "Offre reçue", color: "var(--color-lime)" },
   { id: "refuse", label: "Refusé", color: "var(--color-coral)" },
-  { id: "abandonne", label: "Abandonné", color: "var(--color-muted)" },
+  { id: "abandonne", label: "Abandonné", color: "var(--color-slate)" },
 ];
 export const statusLabel = (s: ApplicationStatus) => STATUSES.find((x) => x.id === s)?.label ?? s;
 

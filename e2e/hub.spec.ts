@@ -9,13 +9,16 @@ test("réglages : prénom, thème clair, couleur d'un module, animations", async
   await expect(page.getByRole("heading", { level: 1 })).toContainText(", Sam.");
   await page.getByText("Clair", { exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "clair");
-  await page.getByRole("radiogroup", { name: "Couleur de Sport" }).getByRole("radio", { name: "Corail" }).click();
+  await page.getByRole("group", { name: "Couleur de Sport" }).getByTitle("Violet").click();
   await page.getByLabel(/^Animations/).click();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "clair");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(", Sam.");
-  await expect(page.getByRole("radiogroup", { name: "Couleur de Sport" }).getByRole("radio", { name: "Corail" })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("group", { name: "Couleur de Sport" }).getByRole("radio", { name: "Violet" })).toBeChecked();
+  // chaque réglage est une ligne à part : un changement n'écrase pas les autres (synchro « le plus récent gagne » par ligne)
+  const rows = await page.evaluate(() => new Promise<string[]>((r) => { const o = indexedDB.open("basically-mylife"); o.onsuccess = () => { const q = o.result.transaction("hub_settings").objectStore("hub_settings").getAllKeys(); q.onsuccess = () => r((q.result as string[]).sort()); }; }));
+  expect(rows).toEqual(["pref.accents", "pref.motion", "pref.name", "pref.theme"]);
 });
 
 test("accueil : déplacer, redimensionner, masquer puis réafficher une tuile", async ({ page }) => {

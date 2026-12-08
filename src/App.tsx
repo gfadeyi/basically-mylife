@@ -4,7 +4,7 @@ import { Tile } from "./components/Tile";
 import { SignedOutBanner, SyncBadge, SyncPanel } from "./components/SyncPanel";
 import { useSync } from "./components/useSync";
 import { Reglages } from "./components/Reglages";
-import { accentOf, arrange, deplacer, setPrefs, usePrefs, type Prefs } from "./core/prefs";
+import { accentOf, appliquerTheme, arrange, deplacer, setPrefs, usePrefs, type Prefs } from "./core/prefs";
 import type { ModuleDefinition, TileDefinition, TileSize } from "./core/module";
 
 function useHashRoute() {
@@ -38,16 +38,18 @@ function greeting(h: number) {
 function useApplyPrefs(p: Prefs) {
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: light)");
-    const apply = () => {
-      const clair = p.theme === "clair" || (p.theme === "auto" && mq.matches);
-      document.documentElement.dataset.theme = clair ? "clair" : "sombre";
-      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", clair ? "#f3f4f7" : "#0a0b0f");
-    };
+    const apply = () => appliquerTheme(p);
     apply();
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
-  }, [p.theme]);
-  useEffect(() => { document.documentElement.dataset.motion = p.motion ? "on" : "off"; }, [p.motion]);
+  }, [p.theme, p.motion]);
+}
+
+/** Entrée des tuiles seulement au chargement : déplacer une tuile ensuite ne rejoue pas l'animation. */
+function useIntro() {
+  const [intro, setIntro] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setIntro(false), 1500); return () => clearTimeout(t); }, []);
+  return intro;
 }
 
 type Placed = { key: string; m: ModuleDefinition; t: TileDefinition };
@@ -65,12 +67,14 @@ export default function App() {
   useApplyPrefs(prefs);
   const [syncOpen, setSyncOpen] = useState(false);
   const [editing, setEditing] = useState(false);
+  const intro = useIntro();
 
   const head = route?.split("/")[0] ?? "";
   const current = modules.find((m) => m.id === head) ?? null; // #/sport/seance -> module sport
   const special = head === "aujourdhui" || head === "reglages" ? head : null;
   const Page = current?.page;
-  const { shown, hidden } = arrange(current ? allTiles.filter((x) => x.m === current) : allTiles, prefs);
+  // sur la page d'un module, toutes ses tuiles s'affichent (le masquage ne vaut que pour l'accueil, où on peut l'annuler)
+  const { shown, hidden } = arrange(current ? allTiles.filter((x) => x.m === current) : allTiles, current ? { ...prefs, hidden: [] } : prefs);
 
   const nav = [
     { href: "#/aujourdhui", label: "Aujourd'hui", on: special === "aujourdhui", accent: "var(--color-text)" },
@@ -114,7 +118,7 @@ export default function App() {
           <h2 className="mb-4 text-xl font-semibold first-letter:uppercase">{now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</h2>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {allTiles.filter((x) => x.t.today).map(({ key, m, t }, i) => (
-              <Tile key={key} title={t.title} module={m.name} accent={accentOf(m, prefs)} size="s" index={i}><t.component /></Tile>
+              <Tile key={key} title={t.title} module={m.name} accent={accentOf(m, prefs)} size="s" index={intro ? i : undefined}><t.component /></Tile>
             ))}
           </div>
         </main>
@@ -139,7 +143,7 @@ export default function App() {
           )}
           <div className="grid flex-1 grid-flow-dense grid-cols-1 gap-4 md:auto-rows-[minmax(13rem,auto)] md:grid-cols-2 xl:grid-cols-4">
             {shown.map(({ key, m, t }, i) => (
-              <Tile key={key} title={t.title} module={m.name} accent={accentOf(m, prefs)} size={prefs.sizes[key] ?? t.size} index={i}
+              <Tile key={key} title={t.title} module={m.name} accent={accentOf(m, prefs)} size={prefs.sizes[key] ?? t.size} index={intro ? i : undefined}
                 controls={editing && !current ? <TileControls k={key} title={t.title} size={prefs.sizes[key] ?? t.size} keys={shown.map((x) => x.key)} first={i === 0} last={i === shown.length - 1} /> : undefined}>
                 <t.component />
               </Tile>

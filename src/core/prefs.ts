@@ -18,20 +18,47 @@ export interface Prefs {
 }
 export const PREFS_DEFAUT: Prefs = { theme: "sombre", motion: true, accents: {}, order: [], hidden: [], sizes: {} };
 
-const ID = "prefs";
-const lire = (r?: Partial<Prefs> & { deleted?: number }): Prefs => ({ ...PREFS_DEFAUT, ...(r && !r.deleted ? r : {}) });
+// Une ligne par réglage (« pref.theme », « pref.order »…) : la synchro garde la plus récente de chaque ligne,
+// donc changer le thème sur un appareil n'efface pas le prénom ou la disposition choisis sur un autre.
+type Row = { id: string; value: unknown; deleted?: number };
+const KEYS = Object.keys(PREFS_DEFAUT).concat("name") as (keyof Prefs)[];
+const CACHE = "bml:prefs";
 
-export function usePrefs(): Prefs {
-  return useLiveQuery(async () => lire(await table<Prefs>(PREFS_TABLE).get(ID)), []) ?? PREFS_DEFAUT;
+function fromRows(rows: Row[]): Prefs {
+  const p: Record<string, unknown> = { ...PREFS_DEFAUT };
+  for (const r of rows) if (!r.deleted && r.id.startsWith("pref.")) p[r.id.slice(5)] = r.value;
+  return p as unknown as Prefs;
 }
 
-/** Modifie les préférences en relisant la version enregistrée (deux réglages rapides ne s'écrasent pas). */
+/** Dernières préférences connues sur cet appareil : appliquées avant que la base réponde (pas d'éclair du thème par défaut). */
+export function prefsEnCache(): Prefs {
+  try { return { ...PREFS_DEFAUT, ...JSON.parse(localStorage.getItem(CACHE) ?? "{}") }; } catch { return PREFS_DEFAUT; }
+}
+
+export function usePrefs(): Prefs {
+  const p = useLiveQuery(async () => fromRows(await table<Row>(PREFS_TABLE).toArray()), []);
+  if (p) localStorage.setItem(CACHE, JSON.stringify(p));
+  return p ?? prefsEnCache();
+}
+
+/** Modifie les préférences en relisant la version enregistrée ; seules les lignes réellement changées sont écrites. */
 export const setPrefs = (update: (p: Prefs) => Partial<Prefs>) =>
   db.transaction("rw", PREFS_TABLE, async () => {
-    const cur = lire(await table<Prefs>(PREFS_TABLE).get(ID));
-    const { name, theme, motion, accents, order, hidden, sizes } = { ...cur, ...update(cur) };
-    await save<Prefs & { id: string }>(PREFS_TABLE, { id: ID, name, theme, motion, accents, order, hidden, sizes });
+    const cur = fromRows(await table<Row>(PREFS_TABLE).toArray());
+    const changes = update(cur);
+    for (const k of KEYS) {
+      if (!(k in changes) || JSON.stringify(changes[k]) === JSON.stringify(cur[k])) continue;
+      await save<{ value: unknown }>(PREFS_TABLE, { id: `pref.${k}`, value: changes[k] ?? null });
+    }
   });
+
+/** Thème et animations appliqués à la page (aussi au démarrage, depuis le cache). */
+export function appliquerTheme(p: Pick<Prefs, "theme" | "motion">) {
+  const clair = p.theme === "clair" || (p.theme === "auto" && window.matchMedia("(prefers-color-scheme: light)").matches);
+  document.documentElement.dataset.theme = clair ? "clair" : "sombre";
+  document.documentElement.dataset.motion = p.motion ? "on" : "off";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", clair ? "#f3f4f7" : "#0a0b0f");
+}
 
 export const accentOf = (m: { id: string; accent: string }, p: Prefs) => p.accents[m.id] ?? m.accent;
 

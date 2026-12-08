@@ -24,7 +24,7 @@ export function Tile(props: {
     <section
       style={{ "--accent": props.accent, "--i": props.index ?? 0 } as CSSProperties}
       aria-label={`${props.title} (${props.module})`}
-      className={`${SIZE[props.size]} card rise transition hover:border-[color-mix(in_oklab,var(--accent)_40%,var(--color-line))] ${props.controls ? "border-dashed" : ""}`}
+      className={`${SIZE[props.size]} card ${props.index != null ? "rise" : ""} transition hover:border-[color-mix(in_oklab,var(--accent)_40%,var(--color-line))] ${props.controls ? "border-dashed" : ""}`}
     >
       <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
         <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" title={props.module} />

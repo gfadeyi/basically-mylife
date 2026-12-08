@@ -13,6 +13,7 @@
   --color-violet: #b18cff;
   --color-amber: #f5c45e;
   --color-mint: #5fe0c0;
+  --color-slate: #8c93a6;
   --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   /* Une seule échelle de texte : 12 / 14 / 16 / 20 / 32 px. */
   --text-xs: 0.75rem;
@@ -45,6 +46,7 @@
     --color-violet: #5b2fc0;
     --color-amber: #6e4a00;
     --color-mint: #085a48;
+    --color-slate: #5c6375;
   }
   body {
     @apply bg-ink text-text font-sans antialiased;
@@ -56,7 +58,7 @@
   }
   /* Animations : coupées si le système demande moins de mouvement ou si l'utilisateur les désactive. */
   @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   }
   :root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after {
     animation: none !important; transition: none !important;
