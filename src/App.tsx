@@ -149,6 +149,8 @@ export default function App() {
   ], [actifs]);
 
   const head = route?.split("/")[0] ?? "";
+  // test de l'écran d'erreur pleine page (l'appli entière plante) : développement seulement
+  if (import.meta.env.DEV && head === "__plantage-appli") throw new Error("Plantage volontaire de l'appli (test)");
   const current = actifs.find((m) => m.id === head) ?? null; // #/sport/seance -> module sport
   const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" || head === "donnees" || head === "profil" || head === "admin" || head === "amis" ? head : null;
   const Page = current?.page;
@@ -196,7 +198,7 @@ export default function App() {
       <OfflineBanner />
 
       {/* écran d'erreur : un écran qui plante laisse la navigation en place ; changer d'écran repart d'un écran neuf */}
-      <Erreur key={head} zone={head || "accueil"}>
+      <Erreur key={route} zone={head || "accueil"}>
       {special === "donnees" ? (
         <main className="flex-1"><Donnees /></main>
       ) : special === "nouveautes" ? (
@@ -223,7 +225,7 @@ export default function App() {
           </div>
         </main>
       ) : import.meta.env.DEV && head === "__plantage" ? (
-        <main className="flex-1"><Plantage /></main>
+        <main className="flex-1">{route === "__plantage/ok" ? <p>Écran de test sans problème.</p> : <Plantage />}</main>
       ) : Page ? (
         <main style={{ "--accent": accentOf(current, prefs) } as CSSProperties} className="flex-1">
           <Page />

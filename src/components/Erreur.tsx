@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
-import { journaliser } from "../core/erreurs";
+import { enErreur, journaliser } from "../core/erreurs";
 
 interface Props { zone: string; children: ReactNode; plein?: boolean }
 
@@ -10,9 +10,10 @@ interface Props { zone: string; children: ReactNode; plein?: boolean }
  */
 export class Erreur extends Component<Props, { erreur: Error | null }> {
   state: { erreur: Error | null } = { erreur: null };
-  static getDerivedStateFromError(erreur: Error) { return { erreur }; }
-  componentDidCatch(e: Error, info: ErrorInfo) {
-    journaliser(Object.assign(e, { stack: `${e.stack ?? ""}\n${info.componentStack ?? ""}` }), this.props.zone);
+  // toujours un Error : même un `throw undefined` affiche l'écran d'erreur au lieu de remonter l'écran planté
+  static getDerivedStateFromError(e: unknown) { return { erreur: enErreur(e) }; }
+  componentDidCatch(e: unknown, info: ErrorInfo) {
+    journaliser(e, this.props.zone, info.componentStack ?? "");
   }
   render() {
     if (!this.state.erreur) return this.props.children;
@@ -25,7 +26,8 @@ export class Erreur extends Component<Props, { erreur: Error | null }> {
         <div className="flex flex-wrap gap-2">
           <button className="btn-accent" onClick={() => this.setState({ erreur: null })}>Réessayer</button>
           <button className="btn" onClick={() => location.reload()}>Recharger l'appli</button>
-          <a className="btn" href="#/" onClick={() => this.setState({ erreur: null })}>Retour à l'accueil</a>
+          {/* l'adresse change d'abord : l'écran remonté ne repart pas sur la route qui plante */}
+          <a className="btn" href="#/" onClick={(ev) => { ev.preventDefault(); location.hash = "#/"; this.setState({ erreur: null }); }}>Retour à l'accueil</a>
         </div>
       </div></main>
     );

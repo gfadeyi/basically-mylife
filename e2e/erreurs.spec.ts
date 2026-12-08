@@ -38,6 +38,39 @@ test("un écran qui plante : écran d'erreur, navigation intacte, erreur au jour
   await expect(page.getByRole("region", { name: "Journal des erreurs" })).toContainText("Aucune erreur enregistrée.");
 });
 
+test("après un plantage, changer d'onglet repart d'un écran neuf", async ({ page }) => {
+  const alerte = page.getByRole("alert").filter({ hasText: "Cet écran a rencontré un problème" });
+  await page.goto("#/__plantage");
+  await expect(alerte).toBeVisible();
+  await page.evaluate(() => { location.hash = "#/__plantage/ok"; }); // même module, autre onglet
+  await expect(page.getByText("Écran de test sans problème.")).toBeVisible();
+  await expect(alerte).toHaveCount(0);
+});
+
+test("l'appli entière plante : écran pleine page, retour à l'accueil sans boucle", async ({ page }) => {
+  await page.goto("#/__plantage-appli");
+  const alerte = page.getByRole("alert").filter({ hasText: "Cet écran a rencontré un problème" });
+  await expect(alerte).toContainText("Plantage volontaire de l'appli");
+  await alerte.getByRole("link", { name: "Retour à l'accueil" }).click();
+  await expect(alerte).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("#/");
+});
+
+test("journal : entrées abîmées ignorées, bruit du navigateur écarté", async ({ page }) => {
+  await page.goto("#/");
+  await page.evaluate(() => {
+    localStorage.setItem("bml:erreurs", JSON.stringify([{ zone: "x", message: "sans date", route: "#/" }, { at: Date.now(), zone: "global", message: "Vraie erreur", route: "#/" }]));
+    window.dispatchEvent(new ErrorEvent("error", { message: "ResizeObserver loop completed with undelivered notifications." }));
+  });
+  await page.goto("#/donnees");
+  const j = page.getByRole("region", { name: "Journal des erreurs" });
+  await expect(j.getByRole("listitem")).toHaveCount(1);
+  await expect(j).toContainText("Vraie erreur");
+  await j.getByRole("button", { name: "Copier le journal" }).click();
+  await expect(j.getByRole("status")).toHaveText(/Journal copié|Copie impossible/); // le presse-papiers dépend du navigateur
+});
+
 test("le journal reste borné à 30 erreurs", async ({ page }) => {
   await page.goto("#/donnees");
   await page.evaluate(() => { for (let i = 0; i < 40; i++) setTimeout(() => { throw new Error(`erreur ${i}`); }, i * 5); });

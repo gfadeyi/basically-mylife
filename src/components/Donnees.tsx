@@ -128,8 +128,8 @@ function JournalErreurs() {
       {j.length ? (
         <>
           <ul className="flex max-h-60 flex-col gap-2 overflow-auto text-sm">
-            {j.map((e) => (
-              <li key={`${e.at}-${e.message}`} className="rounded-lg bg-panel-2/60 p-2">
+            {j.map((e, i) => (
+              <li key={`${i}-${e.at}`} className="rounded-lg bg-panel-2/60 p-2">
                 <span className="text-xs text-muted">{new Date(e.at).toLocaleString("fr-FR")} · {e.zone} · {e.route}</span>
                 <span className="block break-words font-mono text-xs">{e.message}</span>
               </li>

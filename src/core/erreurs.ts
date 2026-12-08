@@ -6,18 +6,38 @@ const MAX = 30;
 
 export interface EntreeErreur { at: number; zone: string; message: string; pile?: string; route: string }
 
+const valide = (e: unknown): e is EntreeErreur => {
+  const x = e as EntreeErreur | null;
+  return !!x && typeof x === "object" && Number.isFinite(x.at) && typeof x.message === "string" && typeof x.zone === "string" && typeof x.route === "string";
+};
+
+/** Entrées lisibles seulement : une entrée abîmée (édition à la main, ancien format) est ignorée. */
 export function lireJournal(): EntreeErreur[] {
-  try { const v = JSON.parse(localStorage.getItem(CLE) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
+  try { const v: unknown = JSON.parse(localStorage.getItem(CLE) ?? "[]"); return Array.isArray(v) ? v.filter(valide) : []; } catch { return []; }
 }
+
+/** N'importe quelle valeur levée -> Error lisible (objets circulaires, `throw undefined`, objets avec message). */
+export function enErreur(e: unknown): Error {
+  if (e instanceof Error) return e;
+  if (typeof e === "string") return new Error(e);
+  if (e && typeof e === "object" && typeof (e as { message?: unknown }).message === "string") return new Error((e as { message: string }).message);
+  let t: string | undefined;
+  try { t = JSON.stringify(e); } catch { /* circulaire, BigInt */ }
+  return new Error(t && t !== "{}" ? t : String(e));
+}
+
+// Messages du navigateur sans conséquence, qui rempliraient le journal et pousseraient dehors les vrais plantages.
+const BRUIT = [/^ResizeObserver loop/, /^Script error\.?$/];
 export function viderJournal() { try { localStorage.removeItem(CLE); } catch { /* rien */ } }
 
 /** Ajoute une erreur (la plus récente en tête, 30 au plus). Ne lève jamais : un journal plein ne doit rien casser. */
-export function journaliser(e: unknown, zone: string): void {
+export function journaliser(e: unknown, zone: string, pileComposants = ""): void {
   try {
-    const err = e instanceof Error ? e : new Error(typeof e === "string" ? e : JSON.stringify(e) ?? String(e));
+    const err = enErreur(e);
+    if (BRUIT.some((r) => r.test(err.message))) return;
     // l'adresse sans paramètres (#/module/onglet) : assez pour situer, rien de personnel
     const route = location.hash.split("?")[0].slice(0, 80) || "#/";
-    const entree: EntreeErreur = { at: Date.now(), zone, message: err.message.slice(0, 300), pile: err.stack?.slice(0, 1500), route };
+    const entree: EntreeErreur = { at: Date.now(), zone, message: err.message.slice(0, 300), pile: `${err.stack ?? ""}${pileComposants}`.slice(0, 1500), route };
     const avant = lireJournal();
     if (avant[0] && avant[0].message === entree.message && entree.at - avant[0].at < 2000) return; // même erreur en rafale
     localStorage.setItem(CLE, JSON.stringify([entree, ...avant].slice(0, MAX)));
