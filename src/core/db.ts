@@ -18,7 +18,7 @@ export type Rec<T> = T & SyncFields;
 const SYNC_INDEXES = "id, updatedAt, deleted";
 
 /** Version du schéma : à incrémenter dès qu'un module ajoute/modifie une table. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2; // 2 : tables École (ecole_echeances, ecole_examens)
 
 export const db = new Dexie("basically-mylife");
 
