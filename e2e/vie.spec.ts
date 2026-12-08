@@ -90,6 +90,7 @@ test("objectifs : chiffré et par étapes, avancement", async ({ page }) => {
   await site.getByLabel(/Nouvelle étape/).fill("Maquette");
   await site.getByLabel(/Nouvelle étape/).press("Enter");
   await site.getByRole("checkbox", { name: "Maquette" }).click();
+  await expect(site.getByRole("checkbox", { name: "Maquette" })).toBeChecked(); // enregistré avant de recharger
   await page.reload();
   await expect(page.getByRole("article", { name: "Mettre en ligne mon portfolio" }).getByRole("checkbox", { name: "Maquette" })).toBeChecked();
 });

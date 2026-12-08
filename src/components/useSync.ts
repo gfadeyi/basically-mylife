@@ -105,7 +105,9 @@ export function useSync() {
     await inflight.current;
     await run(); // pousse les derniers changements avant de partir
     localStorage.setItem(MANUAL_SIGNOUT_KEY, "1");
-    const res = await supabase?.auth.signOut();
+    let res = await supabase?.auth.signOut();
+    // serveur injoignable (hors ligne) : on se déconnecte quand même de cet appareil, plutôt que de rester connecté
+    if (res?.error) res = await supabase?.auth.signOut({ scope: "local" });
     if (res?.error) {
       localStorage.removeItem(MANUAL_SIGNOUT_KEY);
       setError(res.error.message);
