@@ -131,3 +131,26 @@ Tractions 3x8`);
 assert.deepEqual(numbered.sessions.map((s) => s.weekday), [0, 2, 4]);
 
 console.log("check-sport : OK");
+
+// ---- Statistiques ----
+const { muscleSets, e1rmSeries, records, weekStreak } = await import("../src/modules/sport/stats.ts");
+const L = (day: string, name: string, load: number, reps: number, n = 3): Log => ({
+  day, name: "S", startedAt: 0,
+  exercises: [{ name, sets: [{ load: 20, reps: 10, done: true, warmup: true }, ...Array.from({ length: n }, () => ({ load, reps, done: true, feeling: "ok" as const }))] }],
+});
+const hist = [L("2026-12-01", "Développé couché", 80, 5), L("2026-12-03", "Squat", 100, 5), L("2026-12-08", "Développé couché", 85, 5, 2)];
+const ms = muscleSets(hist, "2026-12-07", "2026-12-13");
+assert.equal(ms.get("pectoraux"), 2); // séries de chauffe exclues, semaine en cours seulement
+assert.equal(ms.get("triceps"), 1); // secondaire = demi-série
+assert.equal(ms.get("quadriceps"), undefined);
+const ser = e1rmSeries(hist, "développé couché");
+assert.deepEqual(ser.map((p) => p.day), ["2026-12-01", "2026-12-08"]);
+assert.ok(ser[1].value > ser[0].value);
+const rec = records(hist);
+assert.equal(rec.length, 2);
+assert.equal(rec[0].name, "Développé couché");
+assert.equal(rec[0].day, "2026-12-08");
+assert.equal(weekStreak(["2026-12-08", "2026-12-02", "2026-11-24"], "2026-12-09"), 3);
+assert.equal(weekStreak(["2026-12-02", "2026-11-24"], "2026-12-09"), 2); // rien cette semaine : on part de la précédente
+assert.equal(weekStreak(["2026-11-17"], "2026-12-09"), 0);
+console.log("check-sport (stats) : OK");

@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useId, useState, type CSSProperties, type FormEvent } from "react";
 import { patch, remove, save } from "../../core/db";
 import { activate, deleteProgram, duplicateProgram, newId, setExercises, useActiveProgram, useCustomExercises, usePrograms, useSessions, type R } from "./data";
 import { setCurrent, startLog, useCurrent } from "./current";
@@ -234,6 +234,7 @@ function SessionCard({ s, isToday }: { s: R<Session>; isToday: boolean }) {
 export function ExerciseForm(props: { initial?: PlanExercise; onSave: (e: PlanExercise) => void; onCancel: () => void }) {
   const i = props.initial;
   const custom = useCustomExercises();
+  const formId = useId();
   const [f, setF] = useState({
     name: i?.name ?? "", sets: String(i?.sets ?? 3), reps: i?.reps ?? "10", load: i?.load == null ? "" : String(i.load),
     rest: i?.rest == null ? "90" : String(i.rest), kind: i?.kind ?? "normal", group: i?.group ?? "", warmup: !!i?.warmup, notes: i?.notes ?? "",
@@ -259,11 +260,13 @@ export function ExerciseForm(props: { initial?: PlanExercise; onSave: (e: PlanEx
   }
   return (
     <form onSubmit={submit} className="grid grid-cols-2 gap-2 rounded-lg border border-line bg-panel p-3 sm:grid-cols-4">
-      <label className="col-span-2 flex flex-col gap-1 sm:col-span-4">
-        <span className="label">Exercice</span>
-        <input className="input" list="sport-exos" value={f.name} onChange={set("name")} required autoFocus />
-        {known?.cues && <span className="text-xs text-muted">{known.cues}</span>}
-      </label>
+      <div className="col-span-2 flex flex-col gap-1 sm:col-span-4">
+        <label className="flex flex-col gap-1">
+          <span className="label">Exercice</span>
+          <input className="input" list="sport-exos" value={f.name} onChange={set("name")} required autoFocus aria-describedby={known?.cues ? `${formId}-cues` : undefined} />
+        </label>
+        {known?.cues && <span id={`${formId}-cues`} className="text-xs text-muted">{known.cues}</span>}
+      </div>
       <label className="flex flex-col gap-1"><span className="label">Séries</span><input className="input" inputMode="numeric" value={f.sets} onChange={set("sets")} /></label>
       <label className="flex flex-col gap-1"><span className="label">Reps</span><input className="input" value={f.reps} onChange={set("reps")} /></label>
       <label className="flex flex-col gap-1"><span className="label">Charge (kg)</span><input className="input" inputMode="decimal" value={f.load} onChange={set("load")} /></label>
