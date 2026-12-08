@@ -15,7 +15,7 @@ export function StatsPanel() {
     const rep = (l: typeof apps) => (l.length ? Math.round((l.filter((a) => ["entretien", "offre", "refuse"].includes(a.status)).length / l.length) * 100) : null);
     return {
       steps: entonnoir(apps), weeks, fil: filActivite(apps, 30),
-      cetteSemaine: apps.filter((a) => a.appliedAt && a.appliedAt >= lundi(today)).length,
+      cetteSemaine: apps.filter((a) => a.appliedAt && a.appliedAt >= lundi(today) && a.appliedAt <= today).length,
       parType: [{ label: "Sur offre", n: sent("offre").length, taux: rep(sent("offre")) }, { label: "Spontanées", n: sent("spontanee").length, taux: rep(sent("spontanee")) }],
     };
   }, [apps, today]);

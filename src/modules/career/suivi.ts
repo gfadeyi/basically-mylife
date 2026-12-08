@@ -54,12 +54,17 @@ export function filActivite(apps: Application[], limit = 50) {
 export type ModeleKind = "lettre" | "relance" | "remerciement";
 export interface Modele { kind: ModeleKind; name: string; subject?: string; body: string }
 
-export const VARIABLES = ["entreprise", "poste", "contact", "date_envoi", "lieu"] as const;
+export const VARIABLES = ["candidature", "entreprise", "poste", "contact", "date_envoi", "lieu"] as const;
 
-/** Remplace {entreprise}, {poste}, {contact}, {date_envoi}, {lieu} ; une variable inconnue reste telle quelle. */
+/**
+ * Remplace les variables ; une variable inconnue reste telle quelle.
+ * {candidature} : « ma candidature au poste de X en alternance », ou « ma candidature spontanée en alternance ».
+ * Sans contact, « Bonjour {contact}, » devient « Bonjour, » ; sans date d'envoi, « , envoyée le {date_envoi} » disparaît.
+ */
 export function remplir(texte: string, a: Partial<Application>): string {
   const fr = (iso?: string) => (iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : "");
   const v: Record<string, string> = {
+    candidature: a.kind === "spontanee" ? "ma candidature spontanée en alternance" : `ma candidature au poste de ${a.position ?? ""} en alternance`,
     entreprise: a.company ?? "",
     poste: a.position ?? "",
     contact: a.contactName ? a.contactName.replace(/\s*\(.*\)$/, "") : "",
@@ -67,19 +72,20 @@ export function remplir(texte: string, a: Partial<Application>): string {
     lieu: a.location ?? "",
   };
   return texte
-    .replace(/Bonjour \{contact\},/g, v.contact ? `Bonjour ${v.contact},` : "Bonjour,")
+    .replace(/Bonjour \{contact\},/g, () => (v.contact ? `Bonjour ${v.contact},` : "Bonjour,"))
+    .replace(/,?\s*(?:envoyée\s+)?le \{date_envoi\}/g, (m) => (v.date_envoi ? m : ""))
     .replace(/\{(\w+)\}/g, (m, k: string) => (k in v ? v[k] : m));
 }
 
 /** Modèles proposés tant que l'utilisateur n'a pas écrit les siens (génériques : rien de personnel). */
 export const MODELES_DEFAUT: Modele[] = [
   {
-    kind: "relance", name: "Première relance", subject: "Relance : candidature en alternance – {poste}",
-    body: "Bonjour {contact},\n\nJe me permets de revenir vers vous concernant ma candidature au poste de {poste} en alternance, envoyée le {date_envoi}.\n\nToujours motivé par {entreprise}, je reste disponible pour un échange afin de vous présenter mon parcours.\n\nJe vous remercie pour votre retour et vous souhaite une bonne journée.\n\nBien cordialement,",
+    kind: "relance", name: "Première relance", subject: "Relance : candidature en alternance – {entreprise}",
+    body: "Bonjour {contact},\n\nJe me permets de revenir vers vous concernant {candidature}, envoyée le {date_envoi}.\n\nToujours motivé par {entreprise}, je reste disponible pour un échange afin de vous présenter mon parcours.\n\nJe vous remercie pour votre retour et vous souhaite une bonne journée.\n\nBien cordialement,",
   },
   {
-    kind: "relance", name: "Deuxième relance", subject: "Nouvelle relance : candidature en alternance – {poste}",
-    body: "Bonjour {contact},\n\nJe reviens vers vous au sujet de ma candidature au poste de {poste} en alternance chez {entreprise}. Je reste très intéressé et disponible pour un échange, même court, à votre convenance.\n\nSi le poste a déjà été pourvu, je vous serais reconnaissant de me le faire savoir.\n\nBien cordialement,",
+    kind: "relance", name: "Deuxième relance", subject: "Nouvelle relance : candidature en alternance – {entreprise}",
+    body: "Bonjour {contact},\n\nJe reviens vers vous au sujet de {candidature} chez {entreprise}. Je reste très intéressé et disponible pour un échange, même court, à votre convenance.\n\nSi le poste a déjà été pourvu, je vous serais reconnaissant de me le faire savoir.\n\nBien cordialement,",
   },
   {
     kind: "remerciement", name: "Remerciement après entretien", subject: "Merci pour notre échange – {poste}",

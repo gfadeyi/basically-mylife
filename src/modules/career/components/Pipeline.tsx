@@ -72,9 +72,10 @@ export function Pipeline({ apps, onOpen }: { apps: Application[]; onOpen: (a: Ap
                 {col.map((a) => (
                   <article key={a.id} draggable
                     onDragStart={(e) => e.dataTransfer.setData("text/plain", a.id)}
-                    className="relative cursor-pointer rounded-xl border border-line bg-panel-2 p-3 transition hover:border-[var(--accent)] has-[button:focus-visible]:border-[var(--accent)]">
-                    {/* toute la carte est cliquable via ce bouton (pas de bouton autour du menu de statut) */}
-                    <button type="button" onClick={() => onOpen(a)} className="block text-left text-sm font-semibold leading-snug after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none">{a.company}</button>
+                    onClick={() => onOpen(a)}
+                    className="cursor-pointer rounded-xl border border-line bg-panel-2 p-3 transition hover:border-[var(--accent)] has-[button:focus-visible]:border-[var(--accent)]">
+                    {/* clic n'importe où sur la carte (souris, glisser-déposer intact) ; au clavier, ce bouton : pas de bouton autour du menu de statut */}
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(a); }} className="block text-left text-sm font-semibold leading-snug focus-visible:outline-none">{a.company}</button>
                     <p className="mt-0.5 line-clamp-2 text-sm text-muted">{a.position}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <ProfileBadge id={a.profile} />
@@ -82,7 +83,7 @@ export function Pipeline({ apps, onOpen }: { apps: Application[]; onOpen: (a: Ap
                     </div>
                     <Followup a={a} />
                     {/* sur téléphone, pas de glisser-déposer : on change le statut ici */}
-                    <StatusMenu a={a} onMove={move} className="relative z-10 mt-2 w-full md:hidden" />
+                    <StatusMenu a={a} onMove={move} className="mt-2 w-full md:hidden" />
                   </article>
                 ))}
               </div>

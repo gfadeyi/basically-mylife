@@ -60,5 +60,11 @@ console.log("check-carriere : OK");
   assert.equal(filActivite(apps)[0].detail, "Entretien → Refusé");
   assert.equal(remplir("Bonjour {contact},\nPoste {poste} chez {entreprise} {inconnu}", { company: "Acme", position: "Dev" }), "Bonjour,\nPoste Dev chez Acme {inconnu}");
   assert.equal(remplir("Bonjour {contact},", { contactName: "Mme Martin (RH)" }), "Bonjour Mme Martin,");
+  // candidature spontanée, date d'envoi absente, « $ » dans un nom
+  const { MODELES_DEFAUT } = await import("../src/modules/career/suivi.ts");
+  const r0 = MODELES_DEFAUT[0].body;
+  assert.ok(remplir(r0, { kind: "spontanee", company: "Acme", position: "À préciser" }).includes("concernant ma candidature spontanée en alternance."));
+  assert.ok(remplir(r0, { company: "Acme", position: "Dev", appliedAt: "2026-12-01" }).includes("au poste de Dev en alternance, envoyée le 1 décembre."));
+  assert.equal(remplir("Bonjour {contact},", { contactName: "Jean $& Co" }), "Bonjour Jean $& Co,");
   console.log("check-carriere (suivi) : OK");
 }

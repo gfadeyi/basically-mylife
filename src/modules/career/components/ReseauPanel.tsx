@@ -31,8 +31,8 @@ function Contacts() {
   const aRelancer = contacts.filter((c) => c.nextContact && c.nextContact <= today).length;
   return (
     <Card title="Contacts" action={<button className="btn-accent" onClick={() => setEdit("new")}>+ Contact</button>}>
-      {aRelancer > 0 && <p className="mb-3 text-sm text-amber">{aRelancer} contact{aRelancer > 1 ? "s" : ""} à recontacter aujourd'hui.</p>}
-      {edit && <ContactForm c={edit === "new" ? null : edit} onDone={() => setEdit(null)} />}
+      {aRelancer > 0 && <p className="mb-3 text-sm text-amber">{aRelancer} contact{aRelancer > 1 ? "s" : ""} à recontacter (date passée ou aujourd'hui).</p>}
+      {edit && <ContactForm key={edit === "new" ? "new" : edit.id} c={edit === "new" ? null : edit} onDone={() => setEdit(null)} />}
       <input className="input mb-3" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher un contact" aria-label="Rechercher un contact" />
       <ul className="flex flex-col divide-y divide-line">
         {list.map((c) => (

@@ -35,9 +35,9 @@ test("contacts et fiche entreprise liée aux candidatures", async ({ page }) => 
   await f.getByLabel("Entreprise").fill("Initech");
   await f.getByLabel("Recontacter le").fill(new Date().toLocaleDateString("sv-SE"));
   await f.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(page.getByText("1 contact à recontacter aujourd'hui.")).toBeVisible();
+  await expect(page.getByText("1 contact à recontacter (date passée ou aujourd'hui).")).toBeVisible();
   await page.getByRole("button", { name: "Échange fait aujourd'hui avec Camille Martin" }).click();
-  await expect(page.getByText("à recontacter aujourd'hui")).toBeHidden();
+  await expect(page.getByText(/à recontacter \(/)).toBeHidden();
 
   // l'entreprise de la candidature est proposée sans fiche
   await page.getByRole("button", { name: "+ Initech" }).click();
