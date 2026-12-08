@@ -3,6 +3,15 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-productivite", date: "2026-12-08", titre: "Productivité : une vraie page",
+    points: [
+      "Tâches avec priorités et répétitions (chaque jour, certains jours, chaque mois…), vues par jour, semaine et retard.",
+      "Notes en Markdown rangées en dossiers, avec aperçu et recherche.",
+      "Habitudes avec séries, journal avec humeur, objectifs de l'année et revue de la semaine.",
+      "Mode focus : une seule tâche à l'écran et un minuteur (palette Ctrl + K → « Mode focus »).",
+    ],
+  },
+  {
     id: "2026-12-hub-nav", date: "2026-12-08", titre: "Palette de commandes et raccourcis",
     points: ["Ctrl + K (ou /) pour aller n'importe où ou ajouter une tâche sans quitter le clavier.", "« g » puis une lettre pour changer de page, « ? » pour la liste des raccourcis.", "Cette page Nouveautés."],
   },

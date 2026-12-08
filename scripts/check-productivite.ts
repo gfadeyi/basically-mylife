@@ -34,3 +34,22 @@ assert.equal(c.total, 4); assert.equal(c.restantes.length, 2);
 const mer = new Date("2026-12-09T15:00:00").getTime();
 assert.deepEqual(bilanSemaine([{ done: 1, day: "2026-12-07", order: 1, doneAt: mer }], "2026-12-07").parJour, [0, 0, 1, 0, 0, 0, 0]);
 console.log("check-productivite : OK");
+
+{
+  const { serie, meilleureSerie, taux, avancement, rythme } = await import("../src/modules/productivity/vie.ts");
+  const f = new Set(["2026-12-05", "2026-12-06", "2026-12-07"]); // sam, dim, lun
+  assert.equal(serie(f, "2026-12-08", []), 3); // aujourd'hui pas coché : série gardée
+  assert.equal(serie(f, "2026-12-09", []), 0); // mardi 8 manqué
+  assert.equal(serie(new Set(["2026-12-04", "2026-12-07"]), "2026-12-08", [1, 2, 3, 4, 5]), 2); // week-end non prévu
+  assert.equal(serie(f, "2026-12-08", [], "2026-12-06"), 2); // pas avant la création
+  assert.equal(meilleureSerie(new Set(["2026-12-01", "2026-12-02", "2026-12-04", "2026-12-05", "2026-12-06"]), []), 3);
+  assert.equal(meilleureSerie(new Set(["2026-12-04", "2026-12-07", "2026-12-08"]), [1, 2, 3, 4, 5]), 3);
+  assert.equal(taux(f, "2026-12-08", [], 4), 100); // 5,6,7 prévus et faits, aujourd'hui ignoré
+  assert.equal(taux(f, "2026-12-09", [], 5), 75);
+  assert.equal(avancement({ year: 2026, title: "Lire", target: 20, progress: 5 }), 0.25);
+  assert.equal(avancement({ year: 2026, title: "Site", steps: [{ text: "a", done: true }, { text: "b", done: false }] }), 0.5);
+  assert.equal(rythme({ year: 2026, title: "Lire", target: 10, progress: 2 }, "2026-12-08"), "retard");
+  assert.equal(rythme({ year: 2026, title: "Lire", target: 10, progress: 10 }, "2026-03-01"), "fait");
+  assert.equal(rythme({ year: 2026, title: "Lire", target: 10, progress: 5 }, "2026-03-01"), "avance");
+  console.log("check-productivite (habitudes, objectifs) : OK");
+}

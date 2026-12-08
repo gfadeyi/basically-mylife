@@ -1,4 +1,5 @@
 import type { ModuleDefinition } from "../../core/module";
+import { filtrer } from "../../core/commands";
 import { save } from "../../core/db";
 import { todayKey } from "../../core/platform";
 import type { Todo } from "./types";
@@ -6,6 +7,8 @@ import { NotesTile } from "./NotesTile";
 import { ShortcutsTile } from "./ShortcutsTile";
 import { TodoTile } from "./TodoTile";
 import ProductivitePage, { TABS } from "./ProductivitePage";
+import { HabitudesTile } from "./HabitudesTab";
+import { FocusService, ouvrirFocus } from "./Focus";
 
 export const productivity: ModuleDefinition = {
   id: "productivity",
@@ -16,16 +19,25 @@ export const productivity: ModuleDefinition = {
     notes: "",
     todos: "day, order",
     prod_revues: "",
+    prod_habitudes: "order",
+    prod_habitudes_log: "habit, day",
+    prod_journal: "day",
+    prod_objectifs: "year",
   },
   page: ProductivitePage,
   sections: TABS.map(({ id, label }) => ({ id, label })),
   // palette : le texte tapé devient une tâche du jour
-  actions: (q) => (q.trim().length < 2 ? [] : [{
-    id: "todo-add", label: `Ajouter « ${q.trim()} » à la todo du jour`, group: "Action",
-    run: async () => { await save<Todo>("todos", { text: q.trim(), done: 0, day: todayKey(), order: Date.now() }); },
-  }]),
+  actions: (q) => [
+    ...(q.trim().length < 2 ? [] : [{
+      id: "todo-add", label: `Ajouter « ${q.trim()} » à la todo du jour`, group: "Action",
+      run: async () => { await save<Todo>("todos", { text: q.trim(), done: 0, day: todayKey(), order: Date.now() }); },
+    }]),
+    ...filtrer([{ id: "focus", label: "Mode focus", group: "Action", keywords: "concentration minuteur pomodoro", run: () => ouvrirFocus() }], q),
+  ],
+  service: FocusService,
   tiles: [
     { id: "todo", title: "Todo du jour", size: "tall", component: TodoTile, today: true },
+    { id: "habitudes", title: "Habitudes du jour", size: "s", component: HabitudesTile, today: true },
     { id: "notes", title: "Bloc-notes", size: "l", component: NotesTile },
     { id: "shortcuts", title: "Raccourcis", size: "tall", component: ShortcutsTile },
   ],

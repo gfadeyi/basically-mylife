@@ -3,6 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { alive, db, patch, remove, save, table } from "../../core/db";
 import { todayKey } from "../../core/platform";
 import type { Todo } from "./types";
+import { ouvrirFocus } from "./Focus";
 import { addDays, libelleRepetition, PRIORITES, prochaine, trier, type Priorite, type Repetition } from "./taches";
 
 /**
@@ -145,7 +146,8 @@ export function TachesTab() {
             {PRIORITES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </label>
-        <button className="btn btn-accent ml-auto" onClick={() => setEdit("new")}>+ Tâche</button>
+        <button className="btn ml-auto" onClick={() => ouvrirFocus()}>Mode focus</button>
+        <button className="btn btn-accent" onClick={() => setEdit("new")}>+ Tâche</button>
       </div>
       {edit && <Formulaire key={edit === "new" ? "new" : edit.id} t={edit === "new" ? undefined : edit} onDone={() => setEdit(null)} />}
       {vue === "retard" && retard.length > 0 && (
