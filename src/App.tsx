@@ -16,6 +16,7 @@ import { useResumeQuotidien } from "./components/Notifications";
 import { Accueil, useAccueil } from "./components/Accueil";
 import { modulesActifs, useProfil } from "./core/profil";
 import { MonProfil } from "./components/MonProfil";
+import { Admin } from "./components/Admin";
 
 /** Pages et onglets des modules actifs, pour la palette. */
 const commandesDe = (actifs: ModuleDefinition[]): Commande[] => [
@@ -144,7 +145,7 @@ export default function App() {
 
   const head = route?.split("/")[0] ?? "";
   const current = actifs.find((m) => m.id === head) ?? null; // #/sport/seance -> module sport
-  const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" || head === "donnees" || head === "profil" ? head : null;
+  const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" || head === "donnees" || head === "profil" || head === "admin" ? head : null;
   const Page = current?.page;
   // sur la page d'un module, toutes ses tuiles s'affichent (le masquage ne vaut que pour l'accueil, où on peut l'annuler)
   const { shown, hidden } = arrange(current ? allTiles.filter((x) => x.m === current) : allTiles, current ? { ...prefs, hidden: [] } : prefs);
@@ -197,6 +198,8 @@ export default function App() {
         <main className="flex-1">
           <p className="card max-w-xl text-sm">Le module « {modules.find((m) => m.id === head)!.name} » est retiré de ton affichage. Ses données sont intactes : <a className="underline" href="#/profil">remets-le dans Mon profil</a>.</p>
         </main>
+      ) : special === "admin" ? (
+        <main className="flex-1"><Admin role={profil.role} session={sync.session} /></main>
       ) : special === "profil" ? (
         <main className="flex-1"><MonProfil profil={profil} session={sync.session} /></main>
       ) : special === "reglages" ? (
