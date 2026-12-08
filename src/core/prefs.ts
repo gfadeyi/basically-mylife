@@ -2,7 +2,7 @@
 import { useLiveQuery } from "dexie-react-hooks";
 import { db, save, table } from "./db";
 import type { TileSize } from "./module";
-export { arrange, deplacer } from "./layout";
+export { arrange, deplacer, heureRappel, ordonner } from "./layout";
 
 export const PREFS_TABLE = "hub_settings";
 
@@ -19,8 +19,23 @@ export interface Prefs {
   accueil: boolean; // écran de bienvenue déjà vu
   modulesOff: string[]; // modules désactivés (les nouveaux modules sont donc actifs par défaut)
   partage: boolean; // totaux de la semaine visibles des amis (désactivé par défaut)
+  densite: Densite;
+  texte: TailleTexte;
+  majAuto: boolean; // recherche automatique des mises à jour (démarrage, retour sur l'appli)
+  heure: string; // heure des rappels du jour (« 08:00 ») ; "" = celle du résumé, sinon 8 h
+  notifs: Rappel[]; // rappels actifs : échéances par défaut, relances et séance du jour sur demande
+  modulesOrdre: string[]; // ordre des modules (navigation, accueil) ; les nouveaux se placent après
 }
-export const PREFS_DEFAUT: Prefs = { theme: "sombre", motion: true, accents: {}, order: [], hidden: [], sizes: {}, resume: "", accueil: false, modulesOff: [], partage: false };
+export type Densite = "confort" | "compact";
+export type TailleTexte = "petit" | "normal" | "grand";
+export type Rappel = "relances" | "echeances" | "seances";
+export const PREFS_DEFAUT: Prefs = {
+  theme: "sombre", motion: true, accents: {}, order: [], hidden: [], sizes: {}, resume: "", accueil: false, modulesOff: [], partage: false,
+  densite: "confort", texte: "normal", majAuto: true, heure: "", notifs: ["echeances"], modulesOrdre: [],
+};
+
+/** Préférences remises par défaut, en gardant le prénom et l'accueil déjà vu (pas de nouvel écran de bienvenue). Pur. */
+export const prefsReinitialisees = (p: Prefs): Partial<Prefs> => ({ ...PREFS_DEFAUT, name: p.name, accueil: p.accueil });
 
 // Une ligne par réglage (« pref.theme », « pref.order »…) : la synchro garde la plus récente de chaque ligne,
 // donc changer le thème sur un appareil n'efface pas le prénom ou la disposition choisis sur un autre.
@@ -56,11 +71,13 @@ export const setPrefs = (update: (p: Prefs) => Partial<Prefs>) =>
     }
   });
 
-/** Thème et animations appliqués à la page (aussi au démarrage, depuis le cache). */
-export function appliquerTheme(p: Pick<Prefs, "theme" | "motion">) {
+/** Thème, animations, densité et taille du texte appliqués à la page (aussi au démarrage, depuis le cache). */
+export function appliquerTheme(p: Pick<Prefs, "theme" | "motion"> & Partial<Pick<Prefs, "densite" | "texte">>) {
   const clair = p.theme === "clair" || (p.theme === "auto" && window.matchMedia("(prefers-color-scheme: light)").matches);
   document.documentElement.dataset.theme = clair ? "clair" : "sombre";
   document.documentElement.dataset.motion = p.motion ? "on" : "off";
+  document.documentElement.dataset.densite = p.densite ?? "confort";
+  document.documentElement.dataset.texte = p.texte ?? "normal";
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", clair ? "#f3f4f7" : "#0a0b0f");
 }
 

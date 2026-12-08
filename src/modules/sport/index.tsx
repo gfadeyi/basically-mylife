@@ -9,7 +9,7 @@ import { SECTIONS } from "./sections";
 // page chargée à la demande (préchargée ensuite en arrière-plan) : l'ouverture de l'appli reste légère
 const SportPage = paresseux(() => import("./SportPage"));
 import { TodayTile } from "./TodayTile";
-import { TABLES } from "./model";
+import { ligneSeance, T as TS, TABLES, type Program, type Session } from "./model";
 
 interface Workout {
   day: string; // AAAA-MM-JJ (date locale)
@@ -178,4 +178,11 @@ export const sport: ModuleDefinition = {
   ],
   page: SportPage,
   sections: SECTIONS.map(({ id, label }) => ({ id, label })),
+  rappel: {
+    id: "seances", titre: "Sport",
+    texte: async (jour) => {
+      const prog = (await alive<Program & { id: string }>(TS.programs).filter((p) => p.active === 1).toArray())[0];
+      return ligneSeance(await alive<Session>(TS.sessions).toArray(), prog?.id, jour);
+    },
+  },
 };

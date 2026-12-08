@@ -122,6 +122,13 @@ export interface Log {
 export const WEEKDAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 export const weekdayOf = (d = new Date()) => (d.getDay() + 6) % 7;
 
+/** Rappel de la séance prévue ce jour-là (AAAA-MM-JJ) dans le programme donné ; null si repos. */
+export function ligneSeance(sessions: Session[], programId: string | undefined, jour: string): string | null {
+  const wd = weekdayOf(new Date(`${jour}T12:00:00`));
+  const s = sessions.filter((x) => x.programId === programId && x.weekday === wd).sort((a, b) => a.order - b.order);
+  return programId && s.length ? `Séance du jour : ${s.map((x) => x.name).join(", ")}` : null;
+}
+
 // ---------- Bibliothèque ----------
 
 const ex = (name: string, muscle: Muscle, equipment: string, cues = "", secondary: Muscle[] = []): Exercise => ({

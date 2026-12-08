@@ -16,3 +16,12 @@ export function deplacer(keys: string[], key: string, dir: -1 | 1): string[] {
   return next;
 }
 
+
+/** Modules dans l'ordre choisi ; ceux qui n'y sont pas (nouveaux) gardent leur ordre, après. */
+export function ordonner<M extends { id: string }>(ms: M[], ordre: string[]): M[] {
+  const rang = (id: string) => { const i = ordre.indexOf(id); return i < 0 ? ordre.length : i; };
+  return [...ms].sort((a, b) => rang(a.id) - rang(b.id));
+}
+
+/** Heure des rappels du jour : choisie, sinon celle du résumé (réglages d'avant), sinon 8 h. */
+export const heureRappel = (p: { heure?: string; resume?: string }) => p.heure || p.resume || "08:00";

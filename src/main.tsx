@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { appliquerFermeture } from "./components/Bureau";
 import { defineSchema } from "./core/db";
 import { isDesktop } from "./core/platform";
 import { modules } from "./modules/registry";
@@ -23,6 +24,9 @@ if (import.meta.env.PROD && !isDesktop && "serviceWorker" in navigator) {
   // première prise en main : ce qui a été chargé avant lui passe dans son cache (appli complète hors ligne)
   navigator.serviceWorker.addEventListener("controllerchange", mettreEnCache, { once: true });
 }
+
+// .exe : fermer la fenêtre la range dans la barre système, sauf si désactivé sur cet ordinateur (Paramètres → Notifications).
+if (isDesktop) void appliquerFermeture().catch((e) => console.warn("Réglage de fermeture non appliqué", e));
 
 // Demande au navigateur de ne pas effacer la base locale pour faire de la place (sans effet si refusé).
 if (!isDesktop) void navigator.storage?.persist?.().catch(() => undefined);

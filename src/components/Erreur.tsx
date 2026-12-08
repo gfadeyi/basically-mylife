@@ -21,7 +21,7 @@ export class Erreur extends Component<Props, { erreur: Error | null }> {
       // dans un <main> : l'écran planté emporte le sien, la page garde ainsi sa zone principale
       <main className="flex-1"><div role="alert" className={`card max-w-xl gap-3 ${this.props.plein ? "m-6 mx-auto" : ""}`}>
         <h2 className="text-base font-semibold">Cet écran a rencontré un problème</h2>
-        <p className="text-sm text-muted">Tes données ne sont pas touchées. L'erreur est notée dans le journal (Réglages → Données), sur cet appareil uniquement.</p>
+        <p className="text-sm text-muted">Tes données ne sont pas touchées. L'erreur est notée dans le journal (Paramètres → Données), sur cet appareil uniquement.</p>
         <p className="break-words rounded-lg bg-panel-2/70 p-2 font-mono text-xs">{this.state.erreur.message}</p>
         <div className="flex flex-wrap gap-2">
           <button className="btn-accent" onClick={() => this.setState({ erreur: null })}>Réessayer</button>

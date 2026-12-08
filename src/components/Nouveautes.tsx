@@ -3,6 +3,16 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-parametres", date: "2026-12-08", titre: "Page Paramètres",
+    points: [
+      "Tout se règle au même endroit : engrenage en haut, Ctrl + , ou « paramètres » dans la recherche.",
+      "Application : version installée, « Rechercher une mise à jour », installation avec barre de progression. L'appli PC vérifie aussi quand tu reviens dessus, plus seulement au démarrage.",
+      "Apparence : densité compacte, taille du texte, réduire les animations. Modules : ordre des modules et des tuiles de l'accueil.",
+      "Notifications : relances et séance du jour (au choix), heure des rappels ; sur PC, fermer la fenêtre peut quitter l'appli.",
+      "Clés : clé PRIM de cet appareil (jamais affichée) et état de Gemini sur le serveur.",
+    ],
+  },
+  {
     id: "2026-12-serveur", date: "2026-12-08", titre: "Sauvegardes du serveur",
     points: [
       "Chaque nuit, le serveur garde une copie de ton compte (7 jours) : Données → Sauvegardes du serveur.",

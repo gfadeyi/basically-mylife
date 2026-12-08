@@ -24,7 +24,7 @@ export const ALLER: Record<string, { href: string; label: string }> = {
   e: { href: "#/ecole", label: "École" },
   s: { href: "#/sport", label: "Sport" },
   c: { href: "#/career", label: "Carrière" },
-  r: { href: "#/reglages", label: "Réglages" },
+  r: { href: "#/parametres", label: "Paramètres" },
   n: { href: "#/nouveautes", label: "Nouveautés" },
 };
 

@@ -4,7 +4,7 @@ import { downloadBackup, importBackup } from "../core/sync";
 import { verifierInscription } from "../core/inscription";
 import { LAST_EMAIL_KEY, type useSync } from "./useSync";
 
-const LABEL = {
+export const LABEL = {
   local: "Local uniquement",
   "signed-out": "Cloud : non connecté",
   idle: "Synchronisé",

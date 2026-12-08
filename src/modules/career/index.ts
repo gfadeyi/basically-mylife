@@ -1,6 +1,9 @@
 // Module Carrière : tracker de candidatures d'alternance + veille d'offres + profils de CV.
 import type { ModuleDefinition } from "../../core/module";
-import { TABLES } from "./data";
+import { TABLES, T } from "./data";
+import { alive } from "../../core/db";
+import { ligneRelances } from "./automation";
+import type { Application } from "./types";
 import { paresseux } from "../../core/paresseux";
 import { SECTIONS } from "./components/sections";
 
@@ -20,6 +23,7 @@ export const career: ModuleDefinition = {
   ],
   page: CareerPage,
   sections: SECTIONS.map(({ id, label }) => ({ id, label })),
+  rappel: { id: "relances", titre: "Relances", texte: async (jour) => ligneRelances(await alive<Application>(T.apps).toArray(), jour) },
 };
 
 export default career;

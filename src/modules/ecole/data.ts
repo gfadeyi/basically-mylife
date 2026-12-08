@@ -1,4 +1,5 @@
 // Accès aux données École (devoirs, partiels, rendus, examens et leurs créneaux), au-dessus du socle commun.
+import { prefsEnCache } from "../../core/prefs";
 import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { alive, db, patch, remove, save, table } from "../../core/db";
@@ -51,8 +52,9 @@ export function useRappels() {
       const now = new Date();
       const stamp = `${todayKey(now)}T${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
       const due = await alive<Echeance>(T.echeances).filter((e) => !!e.remind && !e.reminded && !e.done && e.remind <= stamp).toArray();
+      const actif = prefsEnCache().notifs.includes("echeances"); // coupé dans Paramètres : marqués quand même, pas de rafale à la réactivation
       for (const e of due) {
-        systemNotify(`Rappel · ${e.subject}`, `${e.title} (pour le ${fmtJour(e.date)})`);
+        if (actif) systemNotify(`Rappel · ${e.subject}`, `${e.title} (pour le ${fmtJour(e.date)})`);
         await patch<Echeance>(T.echeances, e.id, { reminded: true });
       }
     };

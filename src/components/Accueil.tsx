@@ -28,7 +28,7 @@ export function useAccueil(p: Pick<Prefs, "name" | "accueil">, syncPret: boolean
   return useLiveQuery(() => (candidat ? baseVide() : false), [candidat]) ?? false;
 }
 
-/** Premier lancement : prénom, thème et repères. Tout se change ensuite dans Réglages. */
+/** Premier lancement : prénom, thème et repères. Tout se change ensuite dans Paramètres. */
 export function Accueil({ themeActuel, role }: { themeActuel: Theme; role: Role | null }) {
   const [name, setName] = useState("");
   const [theme, setTheme] = useState<Theme>(themeActuel);
@@ -63,7 +63,7 @@ export function Accueil({ themeActuel, role }: { themeActuel: Theme; role: Role 
           </div>
         </fieldset>
         <fieldset className="flex flex-col gap-2">
-          <legend className="label mb-1">Ce qui t'intéresse (modifiable dans Mon profil)</legend>
+          <legend className="label mb-1">Ce qui t'intéresse (modifiable dans Paramètres)</legend>
           <div className="flex flex-wrap gap-2">
             {modules.filter((m) => !(role === "owner" && OBLIGATOIRES_PROPRIO.includes(m.id))).map((m) => {
               const on = !off.includes(m.id);

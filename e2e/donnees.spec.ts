@@ -23,7 +23,7 @@ test("corbeille : une tâche supprimée se restaure, une note se supprime défin
   await expect(c).toContainText("Productivité");
   await expect(c).toContainText("encore 30 j");
   await c.getByRole("button", { name: "Restaurer Appeler le dentiste" }).click();
-  await expect(page.getByRole("status")).toContainText("« Appeler le dentiste » restauré.");
+  await expect(page.locator("#params-donnees").getByRole("status")).toContainText("« Appeler le dentiste » restauré.");
   await expect(c.getByText("Appeler le dentiste")).toBeHidden();
   await c.getByRole("button", { name: "Supprimer définitivement Ranger le bureau" }).click();
   await expect(c).toContainText("La corbeille est vide.");
@@ -67,15 +67,15 @@ test("sauvegardes : automatique au démarrage, export et import sans doublon, fi
   await s.getByRole("button", { name: "Sauvegarder maintenant" }).click();
   await expect(s.getByRole("button", { name: "Récupérer" })).toHaveCount(1); // une seule par jour, remplacée
   await s.getByRole("button", { name: "Récupérer" }).click();
-  await expect(page.getByRole("status")).toContainText("0 élément(s) récupéré(s).");
+  await expect(page.locator("#params-donnees").getByRole("status")).toContainText("0 élément(s) récupéré(s).");
 
   const dl = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exporter mes données" }).click();
   const fichier = await (await dl).path();
   await page.getByLabel("Fichier à importer").setInputFiles(fichier!);
-  await expect(page.getByRole("status")).toContainText("0 élément(s) importé(s).");
+  await expect(page.locator("#params-donnees").getByRole("status")).toContainText("0 élément(s) importé(s).");
   await page.getByLabel("Fichier à importer").setInputFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from('{"app":"autre"}') });
-  await expect(page.getByRole("status")).toContainText("n'est pas un export de Basically myLife");
+  await expect(page.locator("#params-donnees").getByRole("status")).toContainText("n'est pas un export de Basically myLife");
 });
 
 test("hors ligne : bandeau rassurant, les modifications restent", async ({ page, context }) => {
@@ -99,7 +99,7 @@ test("accessibilité : page Données", async ({ page }) => {
   await page.getByRole("button", { name: "Supprimer « À jeter »" }).click();
   await page.goto("#/donnees");
   await page.getByRole("button", { name: "Sauvegarder maintenant" }).click();
-  await expect(page.getByRole("status")).toBeVisible();
+  await expect(page.locator("#params-donnees").getByRole("status")).toBeVisible();
   const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(" ")}`)).toEqual([]);
 });
