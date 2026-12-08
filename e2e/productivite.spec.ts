@@ -36,7 +36,7 @@ test("tâches : priorité, répétition, nouvelle occurrence une seule fois, ret
   await page.getByRole("button", { name: /En retard \(1\)/ }).click();
   await page.getByRole("button", { name: "Tout reporter à aujourd'hui" }).click();
   await expect(page.getByRole("button", { name: "En retard" })).toBeVisible();
-  await page.getByRole("button", { name: "Aujourd'hui" }).click();
+  await page.getByRole("button", { name: "Aujourd'hui", exact: true }).click();
   await expect(list.getByText("Lire un chapitre")).toBeVisible();
 
   // la tuile de l'accueil montre les mêmes tâches, triées
