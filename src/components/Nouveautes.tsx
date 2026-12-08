@@ -3,6 +3,14 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-donnees", date: "2026-12-08", titre: "Tes données à l'abri",
+    points: [
+      "Corbeille : tout ce que tu supprimes se restaure pendant 30 jours (Réglages → Données).",
+      "Une sauvegarde automatique chaque jour sur l'appareil, les 7 dernières gardées.",
+      "Export et import de toutes tes données, et un bandeau clair quand tu es hors ligne.",
+    ],
+  },
+  {
     id: "2026-12-productivite", date: "2026-12-08", titre: "Productivité : une vraie page",
     points: [
       "Tâches avec priorités et répétitions (chaque jour, certains jours, chaque mois…), vues par jour, semaine et retard.",

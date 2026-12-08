@@ -27,3 +27,23 @@ console.log("check-hub : OK");
   assert.equal(filtrer(cmds, "").length, 3);
   console.log("check-hub (commandes) : OK");
 }
+
+{
+  const { dansCorbeille, aPurger, pierreTombale, joursRestants, libelle, enTrop } = await import("../src/core/corbeille.ts");
+  const J = 86_400_000, now = 100 * J;
+  const r = { id: "a", updatedAt: now - 5 * J, deleted: 1, title: "Note" };
+  assert.ok(dansCorbeille(r, now)); assert.ok(!aPurger(r, now)); assert.equal(joursRestants(r, now), 25);
+  const vieux = { ...r, updatedAt: now - 31 * J };
+  assert.ok(!dansCorbeille(vieux, now)); assert.ok(aPurger(vieux, now));
+  // vidée : nouvelle date (la synchro la propage), date de suppression gardée
+  assert.deepEqual(pierreTombale(vieux, now), { id: "a", updatedAt: now, deletedAt: now - 31 * J, deleted: 1, purged: 1 });
+  assert.ok(!aPurger(pierreTombale(vieux, now), now)); // déjà vidé
+  assert.ok(!dansCorbeille(pierreTombale(r, now), now));
+  // le délai part de la suppression, pas de la dernière modification
+  assert.equal(joursRestants({ id: "b", updatedAt: now, deletedAt: now - 10 * J, deleted: 1 }, now), 20);
+  assert.ok(!dansCorbeille({ ...r, deleted: 0 }, now));
+  assert.equal(libelle({ id: "x", updatedAt: 0, text: "Acheter\ndu pain" }), "Acheter");
+  assert.equal(libelle({ id: "x", updatedAt: 0, day: "2026-12-08" }), "2026-12-08");
+  assert.deepEqual(enTrop([1, 5, 3, 9, 2].map((at) => ({ at })), 3).map((x) => x.at), [2, 1]);
+  console.log("check-hub (corbeille, sauvegardes) : OK");
+}

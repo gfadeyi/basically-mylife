@@ -10,6 +10,10 @@ export function Reglages() {
   const [name, setName] = useState<string | null>(null);
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <a href="#/donnees" className="card flex-row items-center justify-between gap-3 py-3 lg:col-span-2 hover:border-[var(--accent)]">
+        <span><strong className="block text-sm">Données</strong><span className="text-sm text-muted">Corbeille (30 jours), sauvegardes automatiques, export et import</span></span>
+        <span aria-hidden="true">›</span>
+      </a>
       <section className="card gap-4" aria-label="Profil et apparence">
         <h2 className="text-base font-semibold">Profil et apparence</h2>
         <label className="flex flex-col gap-1"><span className="label">Prénom ou surnom (affiché dans le bonjour)</span>

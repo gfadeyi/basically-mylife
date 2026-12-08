@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { modules } from "./modules/registry";
 import { Tile } from "./components/Tile";
-import { SignedOutBanner, SyncBadge, SyncPanel } from "./components/SyncPanel";
+import { OfflineBanner, SignedOutBanner, SyncBadge, SyncPanel } from "./components/SyncPanel";
+import { Donnees } from "./components/Donnees";
+import { useEntretienDonnees } from "./core/donnees";
 import { useSync } from "./components/useSync";
 import { Reglages } from "./components/Reglages";
 import { accentOf, appliquerTheme, arrange, deplacer, setPrefs, usePrefs, type Prefs } from "./core/prefs";
@@ -15,6 +17,7 @@ const COMMANDES: Commande[] = [
   { id: "p-auj", label: "Aujourd'hui", group: "Aller à", href: "#/aujourdhui" },
   { id: "p-tout", label: "Accueil (toutes les tuiles)", group: "Aller à", href: "#/", keywords: "tout hub" },
   { id: "p-reg", label: "Réglages", group: "Aller à", href: "#/reglages", keywords: "prenom theme couleur animations" },
+  { id: "p-donnees", label: "Données : corbeille et sauvegardes", group: "Aller à", href: "#/donnees", keywords: "corbeille restaurer supprime sauvegarde export import backup" },
   { id: "p-new", label: "Nouveautés", group: "Aller à", href: "#/nouveautes", keywords: "version changements" },
   ...modules.flatMap((m) => [
     { id: `m-${m.id}`, label: m.name, group: "Module", href: `#/${m.id}` },
@@ -101,6 +104,7 @@ export default function App() {
   const route = useHashRoute();
   const now = useClock();
   const sync = useSync();
+  useEntretienDonnees();
   const prefs = usePrefs();
   useApplyPrefs(prefs);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -125,7 +129,7 @@ export default function App() {
 
   const head = route?.split("/")[0] ?? "";
   const current = modules.find((m) => m.id === head) ?? null; // #/sport/seance -> module sport
-  const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" ? head : null;
+  const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" || head === "donnees" ? head : null;
   const Page = current?.page;
   // sur la page d'un module, toutes ses tuiles s'affichent (le masquage ne vaut que pour l'accueil, où on peut l'annuler)
   const { shown, hidden } = arrange(current ? allTiles.filter((x) => x.m === current) : allTiles, current ? { ...prefs, hidden: [] } : prefs);
@@ -168,8 +172,11 @@ export default function App() {
       </header>
 
       <SignedOutBanner sync={sync} onClick={() => setSyncOpen(true)} />
+      <OfflineBanner />
 
-      {special === "nouveautes" ? (
+      {special === "donnees" ? (
+        <main className="flex-1"><Donnees /></main>
+      ) : special === "nouveautes" ? (
         <main className="flex-1"><Nouveautes onSeen={seen} /></main>
       ) : special === "reglages" ? (
         <main className="flex-1"><Reglages /></main>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { patch, remove, save, table, type Rec } from "../../../core/db";
+import { patch, remove, save, getVivant, type Rec } from "../../../core/db";
 import { todayKey } from "../../../core/platform";
 import { T, updateApplication, useApplications, useListe } from "../data";
 import { STAR, promptEntretien, starManquant, starTexte, type Competence, type Debrief, type Projet, type Reponse } from "../preparation";
@@ -67,7 +67,7 @@ function PromptCard({ app }: { app: Application }) {
   const reponses = useListe<Reponse>(T.answers);
   const [copie, setCopie] = useState(false);
   async function copier() {
-    const offer = app.offerId ? await table<JobOffer>(T.offers).get(app.offerId) : undefined;
+    const offer = app.offerId ? await getVivant<JobOffer>(T.offers, app.offerId) : undefined;
     const text = promptEntretien({
       poste: app.position, entreprise: app.company, offre: offer?.description ?? app.notes,
       competences: skills.map((s) => s.name), projets, reponses: reponses.filter((r) => starManquant(r).length < 4),
@@ -104,7 +104,7 @@ function DebriefCard({ app }: { app: Application }) {
   const set = (k: keyof Debrief, v: string | number) => { setD({ ...d, [k]: v }); setOk(false); };
   async function enregistrer() {
     if (!debriefRempli(d)) return;
-    const fresh = await table<Application>(T.apps).get(app.id); // relu : la fiche d'entretien a pu changer à côté
+    const fresh = await getVivant<Application>(T.apps, app.id); // relu : la fiche d'entretien a pu changer à côté
     await updateApplication(app.id, { rdv: { ...(fresh?.rdv ?? {}), debrief: d } });
     setOk(true);
   }

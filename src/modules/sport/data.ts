@@ -1,5 +1,5 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { alive, patch, remove, save, table, type Rec } from "../../core/db";
+import { alive, patch, remove, save, getVivant, type Rec } from "../../core/db";
 import { todayKey } from "../../core/platform";
 import type { DraftProgram } from "./importer";
 import { T, type Exercise, type Log, type PlanExercise, type Program, type Session } from "./model";
@@ -55,7 +55,7 @@ export async function createProgram(d: DraftProgram, makeActive = true): Promise
 }
 
 export async function duplicateProgram(id: string) {
-  const p = await table<Program>(T.programs).get(id);
+  const p = await getVivant<Program>(T.programs, id);
   if (!p) return;
   const sessions = await alive<Session>(T.sessions).filter((s) => s.programId === id).toArray();
   await createProgram(
