@@ -18,7 +18,7 @@ export type Rec<T> = T & SyncFields;
 const SYNC_INDEXES = "id, updatedAt, deleted";
 
 /** Version du schéma : à incrémenter dès qu'un module ajoute/modifie une table. */
-export const SCHEMA_VERSION = 12; // 2 : tables École ; 3 : programme sport, journal, corps, nutrition, cardio ; 4 : matières et notes ; 5 : emploi du temps, réglages école, absences, projets ; 6 : Pomodoro, fiches, notes de cours ; 7 : contacts, entreprises, écoles, modèles, objectif ; 8 : réponses STAR, parcours, portfolio, compétences ; 9 : préférences du hub ; 10 : revue de la semaine (productivité) ; 11 : habitudes, journal, objectifs de l'année ; 12 : budget
+export const SCHEMA_VERSION = 13; // 2 : tables École ; 3 : programme sport, journal, corps, nutrition, cardio ; 4 : matières et notes ; 5 : emploi du temps, réglages école, absences, projets ; 6 : Pomodoro, fiches, notes de cours ; 7 : contacts, entreprises, écoles, modèles, objectif ; 8 : réponses STAR, parcours, portfolio, compétences ; 9 : préférences du hub ; 10 : revue de la semaine (productivité) ; 11 : habitudes, journal, objectifs de l'année ; 12 : budget ; 13 : infos (météo, transports)
 
 export const db = new Dexie("basically-mylife");
 

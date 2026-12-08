@@ -3,6 +3,14 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-infos", date: "2026-12-08", titre: "Météo et prochains passages",
+    points: [
+      "Tuile Météo : ta ville, maintenant et sur 5 jours (Open-Meteo, sans compte).",
+      "Tuile Prochains passages : ton arrêt en Île-de-France, avec ta clé PRIM gardée sur l'appareil.",
+      "Les deux tuiles sont aussi sur la page Aujourd'hui.",
+    ],
+  },
+  {
     id: "2026-12-donnees", date: "2026-12-08", titre: "Tes données à l'abri",
     points: [
       "Corbeille : tout ce que tu supprimes se restaure pendant 30 jours (Réglages → Données).",
