@@ -50,7 +50,7 @@ export function MonProfil({ profil, session }: { profil: Profil & { renommer: (n
         {session ? (
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted">E-mail</dt><dd className="min-w-0 truncate">{session.user.email}</dd>
-            <dt className="text-muted">Rôle</dt><dd>{proprio ? "Propriétaire (crée les invitations)" : profil.role === "user" ? "Membre" : "…"}</dd>
+            <dt className="text-muted">Rôle</dt><dd>{proprio ? <>Propriétaire · <a className="underline" href="#/admin">Administration (invitations, comptes)</a></> : profil.role === "user" ? "Membre" : "…"}</dd>
           </dl>
         ) : (
           <p className="text-sm text-muted">Pas connecté : tes données restent sur cet appareil. « Cloud » en haut de page pour te connecter ou créer un compte avec un code d'invitation.</p>

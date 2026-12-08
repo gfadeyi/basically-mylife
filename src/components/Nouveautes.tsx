@@ -3,6 +3,10 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-admin", date: "2026-12-08", titre: "Administration des invitations",
+    points: ["Propriétaire : Mon profil → Administration pour créer, copier ou retirer un code d'invitation et voir les comptes."],
+  },
+  {
     id: "2026-12-moncv", date: "2026-12-08", titre: "Mon CV : un CV modèle par compte",
     points: [
       "Carrière → Mon CV : saisis ou importe ton CV modèle. L'IA s'appuie uniquement dessus pour le CV adapté, le kit et l'entretien.",
