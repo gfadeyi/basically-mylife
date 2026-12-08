@@ -44,6 +44,9 @@ jobs:
       - name: Tests de bout en bout
         run: npx playwright test
 
+      - name: Hors ligne sur le build de production (service worker)
+        run: npx playwright test -c playwright.prod.config.ts
+
       - name: Traces des tests en échec (même rattrapés à la relance)
         if: always()
         uses: actions/upload-artifact@v4
