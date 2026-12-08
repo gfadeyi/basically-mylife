@@ -24,11 +24,11 @@ export function AbsencesTab() {
     e.preventDefault();
     const n = Number(f.amount.replace(",", "."));
     const amount = Number.isFinite(n) && n > 0 ? n : undefined;
+    setF({ ...f, amount: "", reason: "" });
     await save<Absence>(T.absences, {
       date: f.date, kind: f.kind, justified: f.justified, subject: f.subject.trim() || undefined, reason: f.reason.trim() || undefined,
       ...(f.kind === "absence" ? { hours: amount } : { minutes: amount }),
     });
-    setF({ ...f, amount: "", reason: "" });
   }
 
   return (

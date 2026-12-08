@@ -126,3 +126,18 @@ console.log("check-ecole : OK");
   assert.deepEqual(c2.filter((c) => c.title === "Stand-up").map((c) => c.start.slice(0, 10)), ["2026-12-11", "2026-12-14", "2026-12-15"]); // vendredi puis lundi, mardi
   console.log("check-ecole (edt, alternance) : OK");
 }
+
+{
+  const { reviser, tempsParMatiere, fmtDuree } = await import("../src/modules/ecole/etude.ts");
+  const t = "2026-12-08";
+  assert.deepEqual(reviser({ box: 1 }, true, t), { box: 2, due: "2026-12-10" });
+  assert.deepEqual(reviser({ box: 5 }, true, t), { box: 5, due: "2026-12-24" });
+  assert.deepEqual(reviser({ box: 4 }, false, t), { box: 1, due: "2026-12-09" });
+  assert.deepEqual(reviser({ box: 0 }, true, t).box, 2);
+  const tm = tempsParMatiere([{ subject: "Réseaux", day: "2026-12-01", minutes: 25 }, { subject: "Maths", day: "2026-12-07", minutes: 25 }, { subject: "Réseaux", day: "2026-12-08", minutes: 50 }], "2026-12-02");
+  assert.deepEqual(tm, [{ subject: "Réseaux", minutes: 50 }, { subject: "Maths", minutes: 25 }]);
+  assert.equal(fmtDuree(25), "25 min");
+  assert.equal(fmtDuree(125), "2 h 05");
+  assert.equal(fmtDuree(120), "2 h");
+  console.log("check-ecole (fiches, temps) : OK");
+}

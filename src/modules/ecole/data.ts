@@ -17,10 +17,14 @@ export const T = {
   reglages: "ecole_reglages",
   absences: "ecole_absences",
   projets: "ecole_projets",
+  pomodoro: "ecole_pomodoro",
+  fiches: "ecole_fiches",
+  coursNotes: "ecole_notes_cours",
 } as const;
 export const TABLES = {
   [T.echeances]: "date", [T.examens]: "date", [T.matieres]: "name", [T.notes]: "subject, date",
   [T.cours]: "start", [T.reglages]: "", [T.absences]: "date", [T.projets]: "",
+  [T.pomodoro]: "day", [T.fiches]: "due, subject", [T.coursNotes]: "subject",
 };
 
 export const useEcheances = () => useLiveQuery(() => alive<Echeance>(T.echeances).sortBy("date"), []);
