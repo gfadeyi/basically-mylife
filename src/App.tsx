@@ -12,6 +12,7 @@ import { ALLER, dansUnChamp, fenetreOuverte, filtrer, type Commande } from "./co
 import { AideRaccourcis, Palette } from "./components/Palette";
 import { Nouveautes, nonVues } from "./components/Nouveautes";
 import { usePaletteBureau } from "./components/Bureau";
+import { useResumeQuotidien } from "./components/Notifications";
 
 /** Pages et onglets de tous les modules, pour la palette. */
 const COMMANDES: Commande[] = [
@@ -116,6 +117,7 @@ export default function App() {
   const [nouveau, setNouveau] = useState(nonVues);
   const openers = useMemo(() => ({ palette: () => setPalette((x) => !x), aide: () => setAide(true) }), []);
   useRaccourcis(openers);
+  useResumeQuotidien();
   usePaletteBureau(useCallback(() => setPalette(true), []));
   const seen = useCallback(() => setNouveau(false), []);
   const actions = useCallback((q: string) => [

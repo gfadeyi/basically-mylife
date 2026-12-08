@@ -1,6 +1,9 @@
 import type { ModuleDefinition } from "../../core/module";
 import { EcheancesTile } from "./EcheancesTile";
-import { TABLES, useRappels } from "./data";
+import { T, TABLES, useRappels } from "./data";
+import { alive } from "../../core/db";
+import { addDays, type Echeance } from "./revisions";
+import { ligneEcole } from "./resume";
 import EcolePage, { TABS } from "./EcolePage";
 import { CoursDuJourTile, LieuBadge } from "./VieScolaire";
 
@@ -17,4 +20,5 @@ export const ecole: ModuleDefinition = {
   page: EcolePage,
   sections: TABS.map(({ id, label }) => ({ id, label })),
   service: () => { useRappels(); return null; },
+  resume: async (jour) => ligneEcole(await alive<Echeance>(T.echeances).filter((e) => !e.done).toArray(), jour, addDays(jour, 1)),
 };

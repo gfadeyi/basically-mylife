@@ -26,11 +26,39 @@ export const httpFetch: typeof fetch = async (input, init) => {
 export const todayKey = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+export type EtatNotifications = "granted" | "denied" | "default" | "unsupported";
+
+/** Droit d'afficher des notifications sur cet appareil (plugin natif dans le .exe, API du navigateur sinon). */
+export async function etatNotifications(): Promise<EtatNotifications> {
+  if (isDesktop) {
+    const n = await import("@tauri-apps/plugin-notification");
+    return (await n.isPermissionGranted()) ? "granted" : "default";
+  }
+  return "Notification" in window ? Notification.permission : "unsupported";
+}
+
+/** Demande l'autorisation (à appeler après un geste de l'utilisateur). */
+export async function autoriserNotifications(): Promise<EtatNotifications> {
+  if (isDesktop) {
+    const n = await import("@tauri-apps/plugin-notification");
+    return (await n.isPermissionGranted()) || (await n.requestPermission()) === "granted" ? "granted" : "denied";
+  }
+  if (!("Notification" in window)) return "unsupported";
+  return Notification.permission === "default" ? Notification.requestPermission() : Notification.permission;
+}
+
 /**
- * Notification système si l'appareil l'autorise. Sur Android, `new Notification` est interdit dans une page :
- * on passe alors par le service worker, et un échec ne casse jamais l'appli.
+ * Notification système si l'appareil l'autorise. Dans le .exe : plugin natif (notification Windows).
+ * Sur Android, `new Notification` est interdit dans une page : on passe alors par le service worker.
+ * Un échec ne casse jamais l'appli.
  */
 export function systemNotify(title: string, body: string): void {
+  if (isDesktop) {
+    void import("@tauri-apps/plugin-notification")
+      .then(async (n) => { if (await n.isPermissionGranted()) n.sendNotification({ title, body }); })
+      .catch(() => {});
+    return;
+  }
   if (!("Notification" in window) || Notification.permission !== "granted") return;
   try {
     new Notification(title, { body });

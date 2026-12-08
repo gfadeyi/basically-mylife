@@ -1,0 +1,85 @@
+import { useEffect, useState } from "react";
+import { modules } from "../modules/registry";
+import { autoriserNotifications, etatNotifications, systemNotify, todayKey, type EtatNotifications } from "../core/platform";
+import { setPrefs, usePrefs } from "../core/prefs";
+import { composerResume, resumeDu } from "../core/resume";
+
+// Jour du dernier résumé envoyé, propre à cet appareil (chaque appareil autorisé reçoit le sien).
+const ENVOYE = "bml:resume-envoye";
+const lireEnvoye = () => { try { return localStorage.getItem(ENVOYE); } catch { return null; } };
+
+/** Texte du résumé du jour, assemblé à partir des modules ; null si rien à signaler. */
+export async function resumeDuJour(jour = todayKey()): Promise<string | null> {
+  const lignes = await Promise.all(modules.map((m) => m.resume?.(jour).then((l) => (l ? `${m.name} : ${l}` : null)).catch(() => null)));
+  return composerResume(lignes);
+}
+
+/** Envoie le résumé à l'heure choisie, une fois par jour et par appareil, tant que l'appli est ouverte. */
+export function useResumeQuotidien() {
+  const { resume } = usePrefs();
+  useEffect(() => {
+    if (!resume) return;
+    let enCours = false;
+    const verifier = async () => {
+      const now = new Date(), jour = todayKey(now);
+      if (enCours || !resumeDu(resume, lireEnvoye(), jour, now)) return;
+      enCours = true;
+      try {
+        localStorage.setItem(ENVOYE, jour); // marqué avant l'envoi : deux onglets ne l'envoient pas deux fois
+        const texte = await resumeDuJour(jour);
+        systemNotify("Ta journée", texte ?? "Rien de prévu aujourd'hui. Bonne journée !");
+      } catch { /* sans stockage : pas de résumé plutôt qu'un résumé répété */ } finally { enCours = false; }
+    };
+    void verifier();
+    const id = window.setInterval(verifier, 30_000);
+    return () => window.clearInterval(id);
+  }, [resume]);
+}
+
+const ETATS: Record<EtatNotifications, string> = {
+  granted: "Autorisées sur cet appareil.",
+  default: "Pas encore autorisées sur cet appareil.",
+  denied: "Bloquées sur cet appareil : réautorise-les dans les réglages du navigateur ou de Windows.",
+  unsupported: "Ce navigateur n'affiche pas de notifications.",
+};
+
+/** Réglages : autorisation, essai, heure du résumé du jour. */
+export function ReglagesNotifications() {
+  const p = usePrefs();
+  const [etat, setEtat] = useState<EtatNotifications | null>(null);
+  const [apercu, setApercu] = useState<string | null>(null);
+  useEffect(() => { void etatNotifications().then(setEtat, () => setEtat("unsupported")); }, []);
+  async function autoriser() {
+    setEtat(await autoriserNotifications().catch((): EtatNotifications => "unsupported"));
+  }
+  async function essayer() {
+    const t = (await resumeDuJour()) ?? "Rien de prévu aujourd'hui. Bonne journée !";
+    setApercu(t);
+    systemNotify("Ta journée", t);
+  }
+  return (
+    <section className="card gap-3" aria-label="Notifications">
+      <h2 className="text-base font-semibold">Notifications</h2>
+      <p className="text-sm text-muted" role="status">{etat ? ETATS[etat] : "…"}</p>
+      <div className="flex flex-wrap gap-2">
+        {etat === "default" && <button className="btn btn-accent" onClick={() => void autoriser()}>Autoriser les notifications</button>}
+        <button className="btn" onClick={() => void essayer()}>Voir le résumé maintenant</button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={!!p.resume}
+            onChange={(e) => {
+              const on = e.target.checked; // lu tout de suite : setPrefs relit plus tard, quand React a déjà remis la case contrôlée
+              void setPrefs(() => ({ resume: on ? "08:00" : "" }));
+              if (on && etat === "default") void autoriser();
+            }} />
+          Résumé du jour à
+        </label>
+        <input type="time" className="input w-auto py-1" aria-label="Heure du résumé du jour" value={p.resume || "08:00"} disabled={!p.resume}
+          onChange={(e) => { const v = e.target.value; if (/^\d{2}:\d{2}$/.test(v)) void setPrefs(() => ({ resume: v })); }} />
+      </div>
+      <p className="text-xs text-muted">Tâches et habitudes du jour, échéances d'aujourd'hui et de demain. Envoyé une fois par jour, quand l'appli est ouverte (ou dans la barre système sur PC).</p>
+      {apercu && <pre className="whitespace-pre-wrap rounded-lg bg-panel-2/60 p-3 font-sans text-sm" aria-label="Aperçu du résumé">{apercu}</pre>}
+    </section>
+  );
+}

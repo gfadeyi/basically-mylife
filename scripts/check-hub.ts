@@ -47,3 +47,25 @@ console.log("check-hub : OK");
   assert.deepEqual(enTrop([1, 5, 3, 9, 2].map((at) => ({ at })), 3).map((x) => x.at), [2, 1]);
   console.log("check-hub (corbeille, sauvegardes) : OK");
 }
+
+{
+  const { heureAtteinte, composerResume, resumeDu, pluriel } = await import("../src/core/resume.ts");
+  const { ligneProductivite } = await import("../src/modules/productivity/resume.ts");
+  const { ligneEcole } = await import("../src/modules/ecole/resume.ts");
+  const at = (h: number, m: number) => new Date(2026, 11, 8, h, m);
+  assert.ok(heureAtteinte("08:00", at(8, 0))); assert.ok(!heureAtteinte("08:00", at(7, 59))); assert.ok(!heureAtteinte("8h", at(9, 0)));
+  assert.ok(resumeDu("08:00", null, "2026-12-08", at(9, 0)));
+  assert.ok(!resumeDu("08:00", "2026-12-08", "2026-12-08", at(9, 0))); // déjà envoyé aujourd'hui
+  assert.ok(!resumeDu("", null, "2026-12-08", at(9, 0))); // désactivé
+  assert.equal(composerResume([null, "a", " ", "b"]), "a\nb"); assert.equal(composerResume([null]), null);
+  assert.equal(pluriel(1, "tâche"), "1 tâche"); assert.equal(pluriel(2, "tâche"), "2 tâches");
+  const J = "2026-12-08"; // un mardi
+  const todos = [{ day: J, done: 0 as const }, { day: J, done: 1 as const }, { day: "2026-12-01", done: 0 as const }, { day: "2026-12-09", done: 0 as const }];
+  const hab = [{ id: "h1", days: [] }, { id: "h2", days: [2] }, { id: "h3", days: [3] }, { id: "h4", days: [], archived: 1 as const }];
+  assert.equal(ligneProductivite(todos, hab, new Set(["h1:" + J]), J), "1 tâche aujourd'hui, 1 en retard, 1 habitude à cocher");
+  assert.equal(ligneProductivite([], [], new Set(), J), null);
+  const ech = [{ title: "Exposé", date: J, done: 0 as const }, { title: "TP", date: "2026-12-09", done: 0 as const }, { title: "QCM", date: "2026-12-09", done: 0 as const }, { title: "Fini", date: J, done: 1 as const }];
+  assert.equal(ligneEcole(ech, J, "2026-12-09"), "1 échéance aujourd'hui (Exposé), 2 échéances demain");
+  assert.equal(ligneEcole([], J, "2026-12-09"), null);
+  console.log("check-hub (résumé du jour) : OK");
+}
