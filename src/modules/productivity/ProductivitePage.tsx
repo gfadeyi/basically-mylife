@@ -3,10 +3,16 @@ import { TachesTab } from "./TachesTab";
 import { NotesTab } from "./NotesTab";
 import { RevueTab } from "./RevueTab";
 import { ShortcutsTile } from "./ShortcutsTile";
+import { HabitudesTab } from "./HabitudesTab";
+import { JournalTab } from "./JournalTab";
+import { ObjectifsTab } from "./ObjectifsTab";
 
 export const TABS = [
   { id: "taches", label: "Tâches", C: TachesTab },
   { id: "notes", label: "Notes", C: NotesTab },
+  { id: "habitudes", label: "Habitudes", C: HabitudesTab },
+  { id: "journal", label: "Journal", C: JournalTab },
+  { id: "objectifs", label: "Objectifs de l'année", C: ObjectifsTab },
   { id: "revue", label: "Revue de la semaine", C: RevueTab },
   { id: "raccourcis", label: "Raccourcis", C: ShortcutsTile },
 ];
