@@ -33,8 +33,12 @@ test("Mon CV : import, modification, export ; le prompt de l'IA vient du CV du c
   await input.setInputFiles(fichier("faux.json", "pas du json"));
   await expect(zone.getByRole("alert")).toContainText("Fichier illisible");
   await input.setInputFiles(fichier("vide.json", JSON.stringify({ ...MODELE, nom: "" })));
-  await expect(zone.getByRole("alert")).toContainText("nom");
+  await expect(zone.getByRole("alert")).toContainText("À corriger dans le fichier : nom");
+  // fichier exporté par Mon CV : repris tel quel, mais toujours relu dans l'aperçu avant d'enregistrer
   await input.setInputFiles(fichier("cv-modele.json", JSON.stringify(MODELE)));
+  const apercu = page.getByRole("region", { name: "Aperçu de l'import" });
+  await expect(apercu.getByLabel("Nom (tel qu'écrit sur le CV)")).toHaveValue("CAMILLE EXEMPLE");
+  await apercu.getByRole("button", { name: "Enregistrer ce CV" }).click();
   await expect(zone.getByRole("status")).toHaveText("CV modèle importé depuis cv-modele.json.");
   await expect(zone.getByLabel("Nom (tel qu'écrit sur le CV)")).toHaveValue("CAMILLE EXEMPLE");
   await expect(zone).toContainText("1 angle(s) de candidature importé(s) sont conservés.");

@@ -3,6 +3,14 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-import-cv", date: "2026-12-08", titre: "Mon CV : import depuis PDF, Word ou texte",
+    points: [
+      "Carrière → Mon CV : importe ton CV en PDF, DOCX, Markdown, TXT ou JSON, dépose-le sur la page ou colle son texte.",
+      "Le texte est rangé en champs par l'IA (ou par les titres du CV sans IA). Ce qui n'est pas dans ton CV est retiré : rien n'est inventé.",
+      "Tu relis un aperçu avant d'enregistrer, avec les champs vides ou douteux signalés. L'ancien CV est sauvegardé et restaurable.",
+    ],
+  },
+  {
     id: "2026-12-parametres", date: "2026-12-08", titre: "Page Paramètres",
     points: [
       "Tout se règle au même endroit : engrenage en haut, Ctrl + , ou « paramètres » dans la recherche.",

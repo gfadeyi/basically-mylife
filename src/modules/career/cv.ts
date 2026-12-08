@@ -4,7 +4,10 @@
 import { alive, patch, save, table, getVivant } from "../../core/db";
 import { httpFetch, isDesktop } from "../../core/platform";
 import { supabase } from "../../core/supabase";
-import { apercu, cvComplet, planCompatible, planDepuisReponse, promptManuel, type Entretien, type Kit, type ModeleCv, type PlanCv } from "./cv-canva/index.ts";
+import {
+  apercu, controler, cvComplet, decouperParTitres, depuisStructure, planCompatible, planDepuisReponse, promptManuel, TEXTE_MAX,
+  type Alertes, type Entretien, type Kit, type ModeleCv, type PlanCv, type Structure,
+} from "./cv-canva/index.ts";
 import { classifyOffer } from "./classify";
 import { createApplication, lireModeleCv, T } from "./data";
 import { offerId } from "./offerId";
@@ -31,6 +34,24 @@ async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> 
     throw new Error(detail ?? error.message);
   }
   return data as T;
+}
+
+/**
+ * CV importé (texte lu dans le fichier) -> brouillon à relire. Gemini range le texte en champs, puis tout ce qu'on ne
+ * retrouve pas mot pour mot dans le texte est retiré ; sans IA (hors ligne, pas connecté, quota) : découpage par titres.
+ */
+export async function analyserCv(texte: string): Promise<{ m: ModeleCv; alertes: Alertes; note: string }> {
+  try {
+    const s = await invoke<Structure>("cv-adapt", { action: "structurer", texte: texte.slice(0, TEXTE_MAX) });
+    const r = depuisStructure(s, texte);
+    return { m: r.m, alertes: controler(r.m, r.alertes), note: "Champs rangés par l'IA puis vérifiés : tout ce qui reste vient du texte du CV." };
+  } catch (e) {
+    const m = decouperParTitres(texte);
+    const lu = e instanceof Error ? e.message : String(e);
+    // fonction cv-adapt antérieure à l'action « structurer » : elle réclame un CV modèle, ce qui égarerait l'utilisateur
+    const raison = /CV modèle manquant/.test(lu) ? "fonction du serveur pas encore à jour" : lu;
+    return { m, alertes: controler(m), note: `Sans IA (${raison.replace(/\.$/, "")}) : texte rangé sous les titres reconnus.` };
+  }
 }
 
 /** CV modèle du compte : indispensable pour toute demande à l'IA (aucun CV n'est écrit en dur). */

@@ -102,7 +102,8 @@ test("objectifs : chiffré et par étapes, avancement", async ({ page }) => {
 });
 
 test("mode focus : choix de la tâche, minuteur, raccourcis bloqués, tâche terminée", async ({ page }) => {
-  await page.clock.install();
+  // 10 h : les 25 min de la séance ne franchissent pas minuit (la tâche changerait de jour)
+  await page.clock.install({ time: new Date(new Date().setHours(10, 0, 0, 0)) });
   await page.goto("#/productivity/taches");
   await page.getByRole("button", { name: "+ Tâche" }).click();
   await page.getByRole("form", { name: "Nouvelle tâche" }).getByLabel("Tâche").fill("Rédiger le rapport");
