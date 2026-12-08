@@ -68,12 +68,18 @@ export const trier = <X extends T>(ts: X[]) =>
 /** Lundi (YYYY-MM-DD) de la semaine du jour donné. */
 export const lundi = (k: string) => addDays(k, -((d(k).getDay() + 6) % 7));
 
-/** Bilan d'une semaine : faites, restantes, taux, jour le plus productif. */
-export function bilanSemaine<X extends T & { doneAt?: number }>(ts: X[], monday: string) {
+/**
+ * Bilan d'une semaine : faites, restantes, taux, jour le plus productif.
+ * Pour la semaine en cours, les tâches prévues après aujourd'hui ne comptent pas (sauf si déjà faites).
+ */
+export function bilanSemaine<X extends T & { doneAt?: number }>(ts: X[], monday: string, today = "9999-12-31") {
   const sunday = addDays(monday, 6);
-  const sem = ts.filter((t) => t.day >= monday && t.day <= sunday);
+  const limite = today < sunday ? today : sunday;
+  const sem = ts.filter((t) => t.day >= monday && (t.day <= limite || (t.done && t.day <= sunday)));
   const faites = sem.filter((t) => t.done);
-  const parJour = Array.from({ length: 7 }, (_, i) => faites.filter((t) => t.day === addDays(monday, i)).length);
+  // jour où la tâche a été faite (doneAt), sinon jour prévu
+  const jourFait = (t: X) => (t.doneAt ? key(new Date(t.doneAt)) : t.day);
+  const parJour = Array.from({ length: 7 }, (_, i) => faites.filter((t) => jourFait(t) === addDays(monday, i)).length);
   const max = Math.max(...parJour);
   return {
     total: sem.length,

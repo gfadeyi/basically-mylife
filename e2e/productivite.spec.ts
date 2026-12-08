@@ -61,6 +61,7 @@ test("notes : dossier, aperçu Markdown, recherche, épingler", async ({ page })
   await page.getByRole("button", { name: "Épingler" }).click();
 
   const nav = page.getByRole("navigation", { name: "Dossiers" });
+  await expect(nav.getByRole("button", { name: /Cours$/ })).toBeVisible(); // dossier parent listé
   await nav.getByRole("button", { name: /BDD/ }).click();
   const notes = page.getByRole("list", { name: "Notes" });
   await expect(notes.getByRole("listitem")).toHaveCount(1);
@@ -90,11 +91,22 @@ test("revue de la semaine : bilan, report, questions gardées", async ({ page })
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Ce qui a bien marché" })).toHaveValue("Le sport le matin");
   await page.getByRole("button", { name: "Semaine suivante" }).click();
-  await expect(page.getByRole("region", { name: "Pas faites" })).toContainText("Pas faite");
+  // la tâche reportée est à venir : la revue de la semaine suivante ne la compte pas encore
+  await expect(page.getByRole("region", { name: "Pas faites" })).toBeHidden();
   await expect(page.getByRole("textbox", { name: "Ce qui a bien marché" })).toHaveValue("");
+  // chaque semaine garde ses réponses : passer de l'une à l'autre n'affiche ni n'écrase celles de l'autre
+  const q2 = page.getByRole("textbox", { name: "Ce qui a bien marché" });
+  await q2.fill("Semaine B");
+  await q2.blur();
+  await page.getByRole("button", { name: "Semaine précédente" }).click();
+  await expect(page.getByRole("textbox", { name: "Ce qui a bien marché" })).toHaveValue("Le sport le matin");
+  await page.getByRole("textbox", { name: "Ce qui a bien marché" }).focus();
+  await page.getByRole("textbox", { name: "Ce qui a bien marché" }).blur();
+  await page.getByRole("button", { name: "Semaine suivante" }).click();
+  await expect(page.getByRole("textbox", { name: "Ce qui a bien marché" })).toHaveValue("Semaine B");
 });
 
-for (const tab of ["taches", "notes", "revue"]) {
+for (const tab of ["taches", "notes", "revue", "raccourcis"]) {
   test(`accessibilité : productivité ${tab}`, async ({ page }) => {
     await page.goto(`#/productivity/${tab}`);
     await page.getByRole("tabpanel").waitFor();

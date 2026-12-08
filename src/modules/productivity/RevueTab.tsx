@@ -17,8 +17,11 @@ const QUESTIONS: { k: keyof Revue; label: string }[] = [
 export function RevueTab() {
   const [monday, setMonday] = useState(() => lundi(todayKey()));
   const all = useTodos();
-  const revue = useLiveQuery(() => table<Revue>("prod_revues").get(monday), [monday]);
-  const b = bilanSemaine(all ?? [], monday);
+  // la semaine est renvoyée avec la revue : un résultat encore celui de la semaine précédente n'est jamais affiché
+  const res = useLiveQuery(async () => ({ monday, r: await table<Revue>("prod_revues").get(monday) }), [monday]);
+  const charge = res?.monday === monday;
+  const revue = charge && res.r && !res.r.deleted ? res.r : undefined;
+  const b = bilanSemaine(all ?? [], monday, todayKey());
   const max = Math.max(1, ...b.parJour);
   const suivant = addDays(monday, 7);
   const fmt = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "long" });
@@ -59,7 +62,7 @@ export function RevueTab() {
         </figure>
       </div>
 
-      {b.restantes.length > 0 && (
+      {b.restantes.length > 0 && suivant > todayKey() && (
         <section aria-label="Pas faites" className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold">Pas faites ({b.restantes.length})</h3>
@@ -70,9 +73,9 @@ export function RevueTab() {
       )}
 
       <section aria-label="Questions de la revue" className="grid gap-3 md:grid-cols-3">
-        {QUESTIONS.map(({ k, label }) => (
-          <label key={`${monday}-${k}-${revue === undefined}`} className="label">{label}
-            <textarea className="input min-h-28" defaultValue={revue && !revue.deleted ? revue[k] : ""} onBlur={(e) => ecrire(k, e.target.value)} />
+        {charge && QUESTIONS.map(({ k, label }) => (
+          <label key={`${monday}-${k}`} className="label">{label}
+            <textarea className="input min-h-28" defaultValue={revue?.[k] ?? ""} onBlur={(e) => ecrire(k, e.target.value)} />
           </label>
         ))}
       </section>

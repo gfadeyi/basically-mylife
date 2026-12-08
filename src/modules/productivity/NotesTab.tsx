@@ -4,7 +4,7 @@ import { alive, patch, remove, save } from "../../core/db";
 import { Markdown } from "../../components/Markdown";
 import type { Note } from "./types";
 
-const titreDe = (s: string) => s.split("\n")[0].replace(/^#+\s*/, "").trim().slice(0, 60) || "Sans titre";
+export const titreDe = (s: string) => s.split("\n")[0].replace(/^#+\s*/, "").trim().slice(0, 60) || "Sans titre";
 
 /** Notes en Markdown, rangées en dossiers, avec aperçu et recherche. Sauvegarde automatique. */
 export function NotesTab() {
@@ -14,13 +14,14 @@ export function NotesTab() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [apercu, setApercu] = useState(false);
 
-  const dossiers = [...new Set((notes ?? []).map((n) => n.folder ?? "").filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  // chaque niveau d'un chemin est un dossier : « Cours/BDD » donne « Cours » et « Cours/BDD »
+  const dossiers = [...new Set((notes ?? []).flatMap((n) => (n.folder ?? "").split("/").map((_, i, a) => a.slice(0, i + 1).join("/"))).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   const qn = q.trim().toLowerCase();
   const visibles = (notes ?? [])
     .filter((n) => dossier === null || (n.folder ?? "") === dossier || (n.folder ?? "").startsWith(`${dossier}/`))
     .filter((n) => !qn || `${n.title}\n${n.content}`.toLowerCase().includes(qn))
     .sort((a, b) => (b.pinned ?? 0) - (a.pinned ?? 0));
-  const active = (notes ?? []).find((n) => n.id === activeId) ?? visibles[0];
+  const active = visibles.find((n) => n.id === activeId) ?? visibles[0];
 
   async function creer() {
     const n = await save<Note>("notes", { title: "Nouvelle note", content: "", folder: dossier ?? undefined });
@@ -74,6 +75,10 @@ function Editeur({ note, apercu, setApercu, dossiers }: { note: Note & { id: str
     pending.current = null;
     void patch<Note>("notes", note.id, { content: v, title: titreDe(v) });
   };
+  // modification reçue d'un autre appareil : affichée si rien n'est en attente d'enregistrement ici
+  useEffect(() => {
+    if (pending.current == null) setDraft(note.content);
+  }, [note.content]);
   useEffect(() => {
     window.addEventListener("pagehide", flush);
     return () => { window.removeEventListener("pagehide", flush); flush(); };

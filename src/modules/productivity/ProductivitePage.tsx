@@ -2,11 +2,13 @@ import { useEffect, useState } from "react";
 import { TachesTab } from "./TachesTab";
 import { NotesTab } from "./NotesTab";
 import { RevueTab } from "./RevueTab";
+import { ShortcutsTile } from "./ShortcutsTile";
 
 export const TABS = [
   { id: "taches", label: "Tâches", C: TachesTab },
   { id: "notes", label: "Notes", C: NotesTab },
   { id: "revue", label: "Revue de la semaine", C: RevueTab },
+  { id: "raccourcis", label: "Raccourcis", C: ShortcutsTile },
 ];
 
 const sub = () => window.location.hash.replace(/^#\/?productivity\/?/, "");

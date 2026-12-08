@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { alive, patch, remove, save } from "../../core/db";
 import type { Note } from "./types";
+import { titreDe } from "./NotesTab";
 
 export function NotesTile() {
   const notes = useLiveQuery(() => alive<Note>("notes").reverse().sortBy("updatedAt"), []);
@@ -23,8 +24,7 @@ export function NotesTile() {
     window.clearTimeout(timer.current);
     const id = active.id;
     timer.current = window.setTimeout(() => {
-      const title = value.split("\n")[0].trim().slice(0, 40) || "Sans titre";
-      patch<Note>("notes", id, { content: value, title });
+      patch<Note>("notes", id, { content: value, title: titreDe(value) });
     }, 400);
   }
 
