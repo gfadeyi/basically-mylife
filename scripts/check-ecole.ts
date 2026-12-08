@@ -55,6 +55,12 @@ console.log("check-ecole : OK");
   // une relecture cochée ne compte pas comme « chapitre vu » : il reste à réviser
   const re = planifier({ ...ex, slots: [{ date: addDays(t, -1), chapters: ["A"], done: true, review: true }] }, t);
   assert.ok(re.some((s) => !s.review && !s.done && s.chapters.includes("A")));
+  // chapitre déjà vu (coché il y a 2 jours) : ses relectures J+3 et J+7 à venir sont reconstruites après une replanification
+  const vu = planifier({ ...ex, slots: [{ date: addDays(t, -2), chapters: ["A"], done: true }] }, t);
+  assert.deepEqual(vu.filter((s) => s.review && s.chapters.includes("A")).map((s) => s.date), [addDays(t, 1), addDays(t, 5)]);
+  // relecture déjà cochée : pas recréée
+  const vu2 = planifier({ ...ex, slots: [{ date: addDays(t, -2), chapters: ["A"], done: true }, { date: addDays(t, 1), chapters: ["A"], done: true, review: true }] }, addDays(t, 1));
+  assert.equal(vu2.filter((s) => s.review && !s.done && s.date === addDays(t, 1)).length, 0);
   assert.equal(statutOf({ done: 0, enCours: true }), "en_cours");
   assert.equal(statutOf({ done: 1, enCours: true }), "fait");
   assert.deepEqual(statutPatch("a_faire"), { done: 0, enCours: false });

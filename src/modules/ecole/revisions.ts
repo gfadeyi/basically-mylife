@@ -77,7 +77,7 @@ export function planifier(exam: Pick<Examen, "date" | "chapters" | "slots" | "sp
   const days: string[] = [];
   for (let d = from; d < exam.date; d = addDays(d, 1)) days.push(d);
   // examen aujourd'hui ou passé : plus de jour libre, on ne touche à rien
-  if (days.length === 0 || left.length === 0) return days.length ? done : exam.slots;
+  if (days.length === 0) return exam.slots;
 
   const byDay = new Map<string, string[]>();
   left.forEach((c, i) => {
@@ -86,11 +86,15 @@ export function planifier(exam: Pick<Examen, "date" | "chapters" | "slots" | "sp
   });
   const fresh: Creneau[] = [...byDay].map(([date, chapters]) => ({ date, chapters, done: false }));
   if (exam.spaced) {
-    // relectures : J+1, J+3, J+7 après la première révision, tant que c'est avant l'examen
+    // relectures J+1, J+3, J+7 après la première révision (prévue ou déjà faite), entre aujourd'hui et la veille de l'examen,
+    // sauf celles déjà cochées
     const reviews = new Map<string, string[]>();
-    for (const s of fresh) for (const gap of SPACING) {
+    const firsts = [...fresh, ...done.filter((s) => !s.review)];
+    for (const s of firsts) for (const gap of SPACING) {
       const d = addDays(s.date, gap);
-      if (d < exam.date) reviews.set(d, [...(reviews.get(d) ?? []), ...s.chapters]);
+      if (d < from || d >= exam.date) continue;
+      const todo = s.chapters.filter((c) => !done.some((x) => x.review && x.date === d && x.chapters.includes(c)));
+      if (todo.length) reviews.set(d, [...(reviews.get(d) ?? []), ...todo]);
     }
     for (const [date, chapters] of reviews) fresh.push({ date, chapters, done: false, review: true });
   }

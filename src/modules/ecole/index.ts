@@ -1,6 +1,6 @@
 import type { ModuleDefinition } from "../../core/module";
 import { EcheancesTile } from "./EcheancesTile";
-import { TABLES } from "./data";
+import { TABLES, useRappels } from "./data";
 import EcolePage from "./EcolePage";
 
 export const ecole: ModuleDefinition = {
@@ -10,4 +10,5 @@ export const ecole: ModuleDefinition = {
   tables: TABLES,
   tiles: [{ id: "echeances", title: "Prochaines échéances", size: "l", component: EcheancesTile }],
   page: EcolePage,
+  service: () => { useRappels(); return null; },
 };

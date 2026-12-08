@@ -1,8 +1,8 @@
 import { useState, type CSSProperties, type FormEvent } from "react";
-import { patch, remove, save, type Rec } from "../../core/db";
+import { patch, save, type Rec } from "../../core/db";
 import { todayKey } from "../../core/platform";
-import { T, fmtJour, useEcheances, useExamens } from "./data";
-import { REVISION_COLOR, TYPES, addDays, type Echeance, type EcheanceType, type Examen } from "./revisions";
+import { T, fmtJour, supprimerDevoir, useEcheances, useExamens } from "./data";
+import { REVISION_COLOR, TYPES, addDays, statutPatch, type Echeance, type EcheanceType, type Examen } from "./revisions";
 
 type Vue = "semaine" | "mois";
 
@@ -130,7 +130,7 @@ function Jour({ jour, items, onEdit }: { jour: string; items: Item[]; onEdit: (e
               {it.kind === "examen" ? <span className="h-4 w-4" /> : (
                 <input type="checkbox" checked={l.done} aria-label={`Fait : ${l.text}`} className="h-4 w-4 accent-[var(--accent)]"
                   onChange={() => it.kind === "echeance"
-                    ? patch<Echeance>(T.echeances, it.e.id, { done: it.e.done ? 0 : 1 })
+                    ? patch<Echeance>(T.echeances, it.e.id, statutPatch(it.e.done ? "a_faire" : "fait"))
                     : patch<Examen>(T.examens, it.x.id, { slots: it.x.slots.map((s, i) => (i === it.i ? { ...s, done: !s.done } : s)) })} />
               )}
               <span style={tint(l.color)} className="badge">{it.kind === "echeance" ? typeOf(it.e.type).label : it.kind === "examen" ? "Examen" : "Révision"}</span>
@@ -140,7 +140,7 @@ function Jour({ jour, items, onEdit }: { jour: string; items: Item[]; onEdit: (e
               {it.kind === "echeance" && (
                 <span className="ml-auto flex">
                   <button className="btn-ghost btn-sm" onClick={() => onEdit(it.e)}>Modifier</button>
-                  <button className="btn-ghost btn-sm hover:text-coral" onClick={() => remove(T.echeances, it.e.id)} aria-label={`Supprimer ${l.text}`}>Supprimer</button>
+                  <button className="btn-ghost btn-sm hover:text-coral" onClick={() => supprimerDevoir(it.e.id)} aria-label={`Supprimer ${l.text}`}>Supprimer</button>
                 </span>
               )}
             </li>

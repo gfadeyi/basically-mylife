@@ -1,7 +1,8 @@
 // Accès aux données École (devoirs, partiels, rendus, examens et leurs créneaux), au-dessus du socle commun.
 import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { alive, patch } from "../../core/db";
+import { alive, patch, remove } from "../../core/db";
+import { localFiles } from "../../core/localFiles";
 import { todayKey } from "../../core/platform";
 import { aRateUnCreneau, planifier, type Echeance, type Examen } from "./revisions";
 import type { Matiere, Note } from "./notes";
@@ -47,6 +48,12 @@ export function useRappels() {
     const id = window.setInterval(check, 30_000);
     return () => window.clearInterval(id);
   }, []);
+}
+
+/** Supprime un devoir et ses pièces jointes locales. */
+export async function supprimerDevoir(id: string) {
+  await remove(T.echeances, id);
+  await localFiles.files.where("owner").equals(id).delete();
 }
 
 export const useMatieres = () => useLiveQuery(() => alive<Matiere>(T.matieres).sortBy("name"), []);

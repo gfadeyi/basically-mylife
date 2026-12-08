@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { patch, remove, save } from "../../core/db";
+import { alive, patch, remove, save } from "../../core/db";
 import { todayKey } from "../../core/platform";
 import { T, fmtJour, useMatieres, useNotes, useSubjects } from "./data";
 import { fmtNote, moyenne, moyenneGenerale, noteNecessaire, sur20, type Matiere, type Note } from "./notes";
@@ -41,7 +41,7 @@ function NoteForm({ subjects }: { subjects: string[] }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const value = num(f.value), outOf = num(f.outOf) ?? 20, coef = num(f.coef) ?? 1;
-    if (!f.subject.trim() || value == null || value < 0 || value > outOf || coef <= 0) return;
+    if (!f.subject.trim() || value == null || outOf <= 0 || value < 0 || value > outOf || coef <= 0) return;
     await save<Note>(T.notes, { subject: f.subject.trim(), value, outOf, coef, date: f.date, label: f.label.trim() || undefined });
     setF({ ...f, value: "", label: "" });
   }
@@ -69,9 +69,14 @@ function MatiereCard({ name, matiere, notes }: { name: string; matiere?: Matiere
   const m = moyenne(notes);
   const [simCoef, setSimCoef] = useState("1");
   const target = matiere?.target;
-  const need = target != null ? noteNecessaire(notes, target, num(simCoef) ?? 1) : null;
-  const upsert = (changes: Partial<Matiere>) =>
-    matiere ? patch<Matiere>(T.matieres, matiere.id, changes) : save<Matiere>(T.matieres, { name, coef: 1, ...changes });
+  const c = num(simCoef);
+  const need = target != null ? noteNecessaire(notes, target, c && c > 0 ? c : 1) : null;
+  // relu en base : deux champs quittés coup sur coup ne créent pas deux fiches pour la même matière
+  const upsert = async (changes: Partial<Matiere>) => {
+    const existing = await alive<Matiere>(T.matieres).filter((m) => m.name === name).first();
+    if (existing) await patch<Matiere>(T.matieres, existing.id, changes);
+    else await save<Matiere>(T.matieres, { name, coef: 1, ...changes });
+  };
 
   return (
     <section className="flex flex-col gap-3 rounded-xl border border-line p-4" aria-label={`Notes de ${name}`}>

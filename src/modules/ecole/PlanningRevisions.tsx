@@ -124,7 +124,7 @@ function ExamenForm({ edit, onDone }: { edit: Rec<Examen> | null; onDone: () => 
   const [chapitres, setChapitres] = useState(edit?.chapters.join("\n") ?? "");
   const [coef, setCoef] = useState(edit?.coef ? String(edit.coef) : "");
   const [time, setTime] = useState(edit?.time ?? "");
-  const [spaced, setSpaced] = useState(edit?.spaced ?? true);
+  const [spaced, setSpaced] = useState(edit ? !!edit.spaced : true);
   const subjects = useSubjects();
 
   async function submit(e: FormEvent) {

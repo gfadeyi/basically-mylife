@@ -92,6 +92,7 @@ export default function App() {
         </main>
       )}
 
+      {modules.map((m) => m.service && <m.service key={m.id} />)}
       {syncOpen && <SyncPanel sync={sync} onClose={() => setSyncOpen(false)} />}
     </div>
   );

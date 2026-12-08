@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { patch, remove, save, type Rec } from "../../core/db";
+import { patch, save, type Rec } from "../../core/db";
 import { attach, localFiles, openFile } from "../../core/localFiles";
 import { todayKey } from "../../core/platform";
 import { Calendrier } from "./Calendrier";
-import { T, fmtJour, useEcheances, useSubjects } from "./data";
+import { T, fmtJour, supprimerDevoir, useEcheances, useSubjects } from "./data";
 import { PRIORITES, STATUTS, TYPES, joursAvant, statutOf, statutPatch, type Echeance, type EcheanceType, type Statut } from "./revisions";
 
 type Vue = "calendrier" | "kanban" | "liste";
@@ -15,7 +15,7 @@ const typeOf = (t: EcheanceType) => TYPES.find((x) => x.id === t)!;
 
 /** Onglet Devoirs : calendrier, Kanban (glisser-déposer ou menu) ou liste, et fiche détaillée de chaque devoir. */
 export function Devoirs() {
-  const [vue, setVue] = useState<Vue>(() => (localStorage.getItem("ecole.vue") as Vue) || "kanban");
+  const [vue, setVue] = useState<Vue>(() => VUES.find((v) => v.id === localStorage.getItem("ecole.vue"))?.id ?? "kanban");
   const [open, setOpen] = useState<Rec<Echeance> | "new" | null>(null);
   const items = useEcheances();
   useEffect(() => localStorage.setItem("ecole.vue", vue), [vue]);
@@ -144,7 +144,12 @@ export function DevoirDialog({ edit, onClose, day }: { edit: Rec<Echeance> | nul
     if (!f.title.trim() || !f.subject.trim()) return;
     const link = f.link?.trim();
     if (link && !/^https?:\/\//i.test(link)) { setErr("Le lien doit commencer par http:// ou https://"); return; }
-    await save<Echeance>(T.echeances, { ...f, title: f.title.trim(), subject: f.subject.trim(), link: link || undefined, id: edit?.id });
+    const data = { ...f, title: f.title.trim(), subject: f.subject.trim(), link: link || undefined };
+    if (edit) {
+      // seulement les champs modifiés ici : un rappel affiché ou un statut changé ailleurs pendant ce temps est gardé
+      const changes = Object.fromEntries(Object.entries(data).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(edit[k as keyof Echeance])));
+      if (Object.keys(changes).length) await patch<Echeance>(T.echeances, edit.id, changes);
+    } else await save<Echeance>(T.echeances, data);
     onClose();
   }
 
@@ -224,7 +229,7 @@ export function DevoirDialog({ edit, onClose, day }: { edit: Rec<Echeance> | nul
           <button className="btn-accent">Enregistrer</button>
           {f.link && /^https?:\/\//i.test(f.link) && <a className="btn" href={f.link} target="_blank" rel="noopener noreferrer">Ouvrir le lien</a>}
           {edit && (
-            <button type="button" className="btn-ghost ml-auto hover:text-coral" onClick={async () => { if (confirm("Supprimer ce devoir ?")) { await remove(T.echeances, edit.id); await localFiles.files.where("owner").equals(edit.id).delete(); onClose(); } }}>
+            <button type="button" className="btn-ghost ml-auto hover:text-coral" onClick={async () => { if (confirm("Supprimer ce devoir ?")) { await supprimerDevoir(edit.id); onClose(); } }}>
               Supprimer
             </button>
           )}
