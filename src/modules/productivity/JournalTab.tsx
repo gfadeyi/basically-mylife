@@ -1,29 +1,40 @@
 import { useEffect, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { alive, db, patch, save, table } from "../../core/db";
+import { alive, save } from "../../core/db";
 import { todayKey } from "../../core/platform";
 import { addDays } from "./taches";
 import { HUMEURS } from "./vie";
 
-/** Une entrée par jour, id = le jour (YYYY-MM-DD). */
-export interface Entree { day: string; mood?: number; text: string }
+/**
+ * Humeur et texte sont deux lignes distinctes (id `<jour>:humeur` et `<jour>:texte`) : la synchro garde la plus
+ * récente de chaque ligne, donc l'humeur notée sur le téléphone et le texte écrit sur l'ordinateur se cumulent.
+ */
+interface Ligne { day: string; kind: "humeur" | "texte"; mood?: number; text?: string }
+export interface Entree { id: string; day: string; mood?: number; text: string; textAt?: number }
 
 const long = (k: string) => new Date(`${k}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
-/** Écrit un champ de l'entrée du jour en relisant la version enregistrée (rien n'est écrasé). */
-const ecrire = (day: string, changes: Partial<Entree>) =>
-  db.transaction("rw", "prod_journal", async () => {
-    const cur = await table<Entree>("prod_journal").get(day);
-    if (cur && !cur.deleted) await patch<Entree>("prod_journal", day, changes);
-    else await save<Entree>("prod_journal", { id: day, day, text: "", ...changes });
-  });
+const ecrireHumeur = (day: string, mood: number) => save<Ligne>("prod_journal", { id: `${day}:humeur`, day, kind: "humeur", mood });
+const ecrireTexte = (day: string, text: string) => save<Ligne>("prod_journal", { id: `${day}:texte`, day, kind: "texte", text });
+
+/** Regroupe les lignes par jour, du plus récent au plus ancien. */
+function parJour(lignes: (Ligne & { updatedAt: number })[]): Entree[] {
+  const m = new Map<string, Entree>();
+  for (const l of lignes) {
+    const e = m.get(l.day) ?? { id: l.day, day: l.day, text: "" };
+    if (l.kind === "humeur") e.mood = l.mood;
+    else { e.text = l.text ?? ""; e.textAt = l.updatedAt; }
+    m.set(l.day, e);
+  }
+  return [...m.values()].sort((a, b) => b.day.localeCompare(a.day));
+}
 
 /** Journal : humeur et texte du jour, navigation par jour, 30 derniers jours d'humeur, recherche. */
 export function JournalTab() {
   const today = todayKey();
   const [day, setDay] = useState(today);
   const [q, setQ] = useState("");
-  const entrees = useLiveQuery(() => alive<Entree>("prod_journal").reverse().sortBy("day"), []);
+  const entrees = useLiveQuery(async () => parJour(await alive<Ligne>("prod_journal").toArray()), []);
   const e = entrees?.find((x) => x.day === day);
   const derniers = Array.from({ length: 30 }, (_, i) => addDays(today, i - 29));
   const qn = q.trim().toLowerCase();
@@ -42,7 +53,7 @@ export function JournalTab() {
           <legend className="label mb-1">Humeur</legend>
           {HUMEURS.map((h) => (
             <label key={h.v} title={h.l} className={`chip cursor-pointer text-lg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--accent)] ${e?.mood === h.v ? "chip-on" : ""}`}>
-              <input type="radio" name="humeur" className="sr-only" checked={e?.mood === h.v} aria-label={h.l} onChange={() => ecrire(day, { mood: h.v })} />{h.e}
+              <input type="radio" name="humeur" className="sr-only" checked={e?.mood === h.v} aria-label={h.l} onChange={() => ecrireHumeur(day, h.v)} />{h.e}
             </label>
           ))}
         </fieldset>
@@ -79,13 +90,15 @@ export function JournalTab() {
 function Texte({ day, initial }: { day: string; initial: string }) {
   const [v, setV] = useState(initial);
   const pending = useRef<string | null>(null);
+  // texte reçu d'un autre appareil ou onglet : affiché si rien n'est en attente d'enregistrement ici
+  useEffect(() => { if (pending.current == null) setV(initial); }, [initial]);
   const timer = useRef<number | undefined>(undefined);
   const flush = () => {
     window.clearTimeout(timer.current);
     if (pending.current == null) return;
     const text = pending.current;
     pending.current = null;
-    void ecrire(day, { text });
+    void ecrireTexte(day, text);
   };
   useEffect(() => {
     window.addEventListener("pagehide", flush);

@@ -8,7 +8,8 @@ import { ShortcutsTile } from "./ShortcutsTile";
 import { TodoTile } from "./TodoTile";
 import ProductivitePage, { TABS } from "./ProductivitePage";
 import { HabitudesTile } from "./HabitudesTab";
-import { FocusService, ouvrirFocus } from "./Focus";
+import { FocusService } from "./Focus";
+import { ouvrirFocus } from "./focusEvent";
 
 export const productivity: ModuleDefinition = {
   id: "productivity",

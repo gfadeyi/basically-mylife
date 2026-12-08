@@ -23,9 +23,11 @@ function Formulaire({ o, year, onDone }: { o?: ObjectifAn & { id: string }; year
   const [chiffre, setChiffre] = useState(!!o?.target || !o);
   const [target, setTarget] = useState(o?.target ?? 12);
   const [unit, setUnit] = useState(o?.unit ?? "");
+  const [err, setErr] = useState("");
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!title.trim()) return;
+    if (chiffre && !(target > 0)) { setErr("Indique une cible supérieure à 0, ou choisis « Par étapes »."); return; }
     const f = { title: title.trim(), target: chiffre && target > 0 ? target : undefined, unit: chiffre ? unit.trim() || undefined : undefined };
     if (o) await patch<ObjectifAn>("prod_objectifs", o.id, f);
     else await save<ObjectifAn>("prod_objectifs", { ...f, year, progress: 0, steps: [] });
@@ -41,10 +43,11 @@ function Formulaire({ o, year, onDone }: { o?: ObjectifAn & { id: string }; year
       </fieldset>
       {chiffre && (
         <div className="grid grid-cols-2 gap-3">
-          <label className="label">Cible<input type="number" min={1} className="input" value={target} onChange={(e) => setTarget(Number(e.target.value))} /></label>
+          <label className="label">Cible<input type="number" min={1} required className="input" value={target || ""} onChange={(e) => { setTarget(Number(e.target.value)); setErr(""); }} aria-invalid={!!err} /></label>
           <label className="label">Unité<input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="livres, km, €…" /></label>
         </div>
       )}
+      {err && <p role="alert" className="text-sm text-coral">{err}</p>}
       <div className="flex gap-2">
         <button className="btn btn-accent">{o ? "Enregistrer" : "Ajouter"}</button>
         <button type="button" className="btn-ghost" onClick={onDone}>Annuler</button>
@@ -78,16 +81,20 @@ function Carte({ o, today, onEdit }: { o: ObjectifAn & { id: string }; today: st
       ) : (
         <>
           <ul className="flex flex-col gap-1">
-            {(o.steps ?? []).map((s, i) => (
-              <li key={i} className="flex items-center gap-2 text-sm">
+            {(o.steps ?? []).map((s, i) => {
+              // étape repérée par son id (ou son texte pour les plus anciennes), jamais par sa position
+              const meme = (y: { id?: string; text: string }) => (s.id ? y.id === s.id : !y.id && y.text === s.text);
+              return (
+              <li key={s.id ?? i} className="flex items-center gap-2 text-sm">
                 <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={s.done} aria-label={s.text}
-                  onChange={(e) => { const done = e.target.checked; void maj(o.id, (x) => ({ steps: (x.steps ?? []).map((y, j) => (j === i ? { ...y, done } : y)) })); }} />
+                  onChange={(e) => { const done = e.target.checked; void maj(o.id, (x) => ({ steps: (x.steps ?? []).map((y) => (meme(y) ? { ...y, done } : y)) })); }} />
                 <span className={`flex-1 ${s.done ? "text-muted line-through" : ""}`}>{s.text}</span>
-                <button className="text-muted hover:text-coral" aria-label={`Retirer l'étape ${s.text}`} onClick={() => maj(o.id, (x) => ({ steps: (x.steps ?? []).filter((_, j) => j !== i) }))}>×</button>
+                <button className="text-muted hover:text-coral" aria-label={`Retirer l'étape ${s.text}`} onClick={() => maj(o.id, (x) => ({ steps: (x.steps ?? []).filter((y) => !meme(y)) }))}>×</button>
               </li>
-            ))}
+              );
+            })}
           </ul>
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const t = etape.trim(); if (!t) return; setEtape(""); void maj(o.id, (x) => ({ steps: [...(x.steps ?? []), { text: t, done: false }] })); }}>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const t = etape.trim(); if (!t) return; setEtape(""); void maj(o.id, (x) => ({ steps: [...(x.steps ?? []), { id: crypto.randomUUID(), text: t, done: false }] })); }}>
             <input className="input" value={etape} onChange={(e) => setEtape(e.target.value)} placeholder="Nouvelle étape + Entrée" aria-label={`Nouvelle étape pour ${o.title}`} />
           </form>
         </>

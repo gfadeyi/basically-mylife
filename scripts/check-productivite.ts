@@ -46,6 +46,7 @@ console.log("check-productivite : OK");
   assert.equal(meilleureSerie(new Set(["2026-12-04", "2026-12-07", "2026-12-08"]), [1, 2, 3, 4, 5]), 3);
   assert.equal(taux(f, "2026-12-08", [], 4), 100); // 5,6,7 prévus et faits, aujourd'hui ignoré
   assert.equal(taux(f, "2026-12-09", [], 5), 75);
+  assert.equal(taux(new Set(), "2026-12-08", [], 30, "2026-12-08"), null); // créée aujourd'hui, rien à juger
   assert.equal(avancement({ year: 2026, title: "Lire", target: 20, progress: 5 }), 0.25);
   assert.equal(avancement({ year: 2026, title: "Site", steps: [{ text: "a", done: true }, { text: "b", done: false }] }), 0.5);
   assert.equal(rythme({ year: 2026, title: "Lire", target: 10, progress: 2 }, "2026-12-08"), "retard");

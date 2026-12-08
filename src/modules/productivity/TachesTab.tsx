@@ -3,7 +3,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { alive, db, patch, remove, save, table } from "../../core/db";
 import { todayKey } from "../../core/platform";
 import type { Todo } from "./types";
-import { ouvrirFocus } from "./Focus";
+import { ouvrirFocus } from "./focusEvent";
 import { addDays, libelleRepetition, PRIORITES, prochaine, trier, type Priorite, type Repetition } from "./taches";
 
 /**

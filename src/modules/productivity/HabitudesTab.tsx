@@ -108,7 +108,7 @@ export function HabitudesTab() {
                       const label = `${h.name}, ${new Date(`${k}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric" })}`;
                       return (
                         <td key={k} className="text-center">
-                          <button aria-label={label} aria-pressed={on} disabled={k > today} onClick={() => cocher(h.id, k, !on)}
+                          <button aria-label={label} aria-pressed={on} disabled={k > today || k < h.createdDay} onClick={() => cocher(h.id, k, !on)}
                             className={`h-8 w-8 rounded-lg border transition ${on ? "border-transparent bg-[var(--accent)] text-ink" : p ? "border-line hover:border-[var(--accent)]" : "border-dashed border-line/60 opacity-50"}`}>
                             {on ? "✓" : ""}
                           </button>
@@ -116,7 +116,7 @@ export function HabitudesTab() {
                       );
                     })}
                     <td className="text-center tabular-nums" title={`Meilleure série : ${meilleureSerie(faits, h.days)}`}>{s > 0 ? `🔥 ${s}` : "0"}</td>
-                    <td className="text-center tabular-nums max-sm:hidden">{taux(faits, today, h.days, 30, h.createdDay)} %</td>
+                    <td className="text-center tabular-nums max-sm:hidden">{((t) => (t == null ? "—" : `${t} %`))(taux(faits, today, h.days, 30, h.createdDay))}</td>
                   </tr>
                 );
               })}

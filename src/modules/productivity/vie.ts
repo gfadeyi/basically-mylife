@@ -34,8 +34,8 @@ export function meilleureSerie(faits: Set<string>, days: number[]): number {
   return best;
 }
 
-/** Taux de réussite sur les `n` derniers jours prévus (aujourd'hui compris seulement s'il est coché). */
-export function taux(faits: Set<string>, today: string, days: number[], n = 30, depuis?: string): number {
+/** Taux de réussite sur les `n` derniers jours prévus (aujourd'hui compris seulement s'il est coché) ; null si aucun jour ne compte encore. */
+export function taux(faits: Set<string>, today: string, days: number[], n = 30, depuis?: string): number | null {
   let prevus = 0, ok = 0;
   for (let k = today, i = 0; i < n; k = addDays(k, -1), i++) {
     if (depuis && k < depuis) break;
@@ -43,10 +43,10 @@ export function taux(faits: Set<string>, today: string, days: number[], n = 30, 
     prevus++;
     if (faits.has(k)) ok++;
   }
-  return prevus ? Math.round((ok / prevus) * 100) : 0;
+  return prevus ? Math.round((ok / prevus) * 100) : null;
 }
 
-export interface ObjectifAn { year: number; title: string; target?: number; progress?: number; unit?: string; steps?: { text: string; done: boolean }[] }
+export interface ObjectifAn { year: number; title: string; target?: number; progress?: number; unit?: string; steps?: { id?: string; text: string; done: boolean }[] }
 
 /** Avancement 0..1 : chiffré (progress/target) sinon par étapes cochées. */
 export function avancement(o: ObjectifAn): number {

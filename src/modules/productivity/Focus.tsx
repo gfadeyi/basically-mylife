@@ -9,8 +9,7 @@ const KEY = "prod.focus";
 const lire = (): Seance | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { return null; } };
 const ecrire = (s: Seance | null) => { try { if (s) localStorage.setItem(KEY, JSON.stringify(s)); else localStorage.removeItem(KEY); } catch { /* stockage bloqué : la séance vit en mémoire */ } };
 
-/** Ouvre le mode focus depuis n'importe où (palette, tuile, onglet Tâches). */
-export const ouvrirFocus = (task?: string) => { window.dispatchEvent(new CustomEvent("focus:open", { detail: task })); };
+import { pieger } from "./focusEvent";
 
 const DUREES = [25, 50, 90];
 
@@ -22,7 +21,7 @@ export function FocusService() {
 
   useEffect(() => {
     const open = (e: Event) => setChoix((e as CustomEvent<string | undefined>).detail ?? "");
-    const sync = (e: StorageEvent) => e.key === KEY && setSeance(lire()); // autre onglet
+    const sync = (e: StorageEvent) => { if (e.key === KEY) { setSeance(lire()); setNow(Date.now()); } }; // autre onglet
     window.addEventListener("focus:open", open);
     window.addEventListener("storage", sync);
     return () => { window.removeEventListener("focus:open", open); window.removeEventListener("storage", sync); };
@@ -36,6 +35,9 @@ export function FocusService() {
 
   useEffect(() => {
     if (!seance || seance.notified || now < seance.endAt) return;
+    // relu sur l'appareil : si un autre onglet a déjà prévenu, on ne prévient pas une 2e fois
+    const stocke = lire();
+    if (stocke?.endAt === seance.endAt && stocke.notified) { setSeance(stocke); return; }
     const s = { ...seance, notified: true };
     ecrire(s);
     setSeance(s);
@@ -68,7 +70,7 @@ function Choix({ initial, onStart, onClose }: { initial: string; onStart: (m: nu
   }, [onClose]);
   return (
     <div data-overlay className="fixed inset-0 z-50 grid place-items-center bg-ink/80 p-4 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form role="dialog" aria-modal="true" aria-labelledby="focus-titre" className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-line bg-panel p-5 shadow-2xl"
+      <form role="dialog" aria-modal="true" aria-labelledby="focus-titre" onKeyDown={pieger} className="flex w-full max-w-md flex-col gap-4 rounded-2xl border border-line bg-panel p-5 shadow-2xl"
         onSubmit={(e) => { e.preventDefault(); const t = todos.find((x) => x.id === task); onStart(minutes, t?.id, t?.text); }}>
         <h2 id="focus-titre" className="text-lg font-semibold">Mode focus</h2>
         <label className="label">Sur quoi ?
@@ -105,7 +107,7 @@ function Ecran({ seance, now, onStop }: { seance: Seance; now: number; onStop: (
   const btn = useRef<HTMLButtonElement>(null);
   useEffect(() => { btn.current?.focus(); }, [fini]);
   return (
-    <div data-overlay role="dialog" aria-modal="true" aria-label="Mode focus" className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-ink p-6 text-center"
+    <div data-overlay role="dialog" aria-modal="true" aria-label="Mode focus" onKeyDown={pieger} className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-8 bg-ink p-6 text-center"
       style={{ "--accent": "var(--color-lime)" } as React.CSSProperties}>
       <p className="text-sm text-muted">{fini ? "Séance terminée" : "Concentration"}</p>
       <h2 className="max-w-2xl text-2xl font-semibold sm:text-4xl">{seance.text ?? "Une chose à la fois."}</h2>

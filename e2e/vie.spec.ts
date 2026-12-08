@@ -8,6 +8,8 @@ test("habitudes : création, coche du jour, série, tuile, archivage", async ({ 
   await page.getByRole("button", { name: "Ajouter" }).click();
   const row = page.getByRole("row", { name: /Lire 20 minutes/ });
   const auj = row.locator("button[aria-pressed]").last(); // la case d'aujourd'hui est la dernière
+  // les jours avant la création ne se cochent pas (ils ne compteraient pas dans la série)
+  await expect(row.locator("button[aria-pressed]").first()).toBeDisabled();
   await auj.click();
   await expect(row.getByRole("button", { pressed: true })).toHaveCount(1);
   await expect(row).toContainText("🔥 1");
@@ -57,6 +59,15 @@ test("objectifs : chiffré et par étapes, avancement", async ({ page }) => {
   await f.getByLabel("Unité").fill("livres");
   await f.getByRole("button", { name: "Ajouter" }).click();
   const lire = page.getByRole("article", { name: "Lire 12 livres" });
+  // objectif chiffré sans cible : refusé avec un message
+  await page.getByRole("button", { name: "+ Objectif" }).click();
+  f = page.getByRole("form", { name: "Nouvel objectif" });
+  await f.getByLabel("Objectif").fill("Sans cible");
+  await f.getByLabel("Cible").fill("");
+  await f.getByLabel("Cible").evaluate((el: HTMLInputElement) => el.removeAttribute("required"));
+  await f.getByRole("button", { name: "Ajouter" }).click();
+  await expect(f.getByRole("alert")).toContainText("cible supérieure à 0");
+  await f.getByRole("button", { name: "Annuler" }).click();
   for (let i = 0; i < 3; i++) await lire.getByRole("button", { name: "Ajouter 1 à Lire 12 livres" }).click();
   await expect(lire).toContainText("3 / 12 livres");
   await expect(lire.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
@@ -73,6 +84,12 @@ test("objectifs : chiffré et par étapes, avancement", async ({ page }) => {
   }
   await site.getByRole("checkbox", { name: "Maquette" }).click();
   await expect(site.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+  await site.getByRole("button", { name: "Retirer l'étape Maquette" }).click();
+  await expect(site.getByRole("checkbox")).toHaveCount(1);
+  await expect(site.getByRole("checkbox", { name: "Développement" })).not.toBeChecked();
+  await site.getByLabel(/Nouvelle étape/).fill("Maquette");
+  await site.getByLabel(/Nouvelle étape/).press("Enter");
+  await site.getByRole("checkbox", { name: "Maquette" }).click();
   await page.reload();
   await expect(page.getByRole("article", { name: "Mettre en ligne mon portfolio" }).getByRole("checkbox", { name: "Maquette" })).toBeChecked();
 });
@@ -90,6 +107,9 @@ test("mode focus : choix de la tâche, minuteur, raccourcis bloqués, tâche ter
   const ecran = page.getByRole("dialog", { name: "Mode focus" });
   await expect(ecran.getByRole("heading", { name: "Rédiger le rapport" })).toBeVisible();
   await expect(ecran.getByRole("timer")).toHaveText(/^(25:00|24:5\d)$/); // le temps continue de couler
+  // le focus clavier reste dans l'écran de focus
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => !!document.activeElement?.closest('[aria-label="Mode focus"]'))).toBe(true);
   await page.keyboard.press("g"); await page.keyboard.press("s");
   await expect(page).toHaveURL(/productivity\/taches/); // pas de navigation pendant le focus
   await page.reload(); // la séance reprend après un rechargement
