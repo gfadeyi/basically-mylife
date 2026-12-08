@@ -7,9 +7,12 @@ import { isDesktop } from "./core/platform";
 import { modules } from "./modules/registry";
 import { appliquerTheme, prefsEnCache } from "./core/prefs";
 import "./styles.css";
+import { Erreur } from "./components/Erreur";
+import { capterErreursGlobales } from "./core/erreurs";
 
 declare const __BUILD_ID__: string; // posé par vite.config.ts (define)
 
+capterErreursGlobales();
 defineSchema(modules);
 appliquerTheme(prefsEnCache()); // thème choisi appliqué avant le premier rendu
 
@@ -23,7 +26,7 @@ if (!isDesktop) void navigator.storage?.persist?.().catch(() => undefined);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <Erreur zone="appli" plein><App /></Erreur>
     <UpdateBanner />
   </StrictMode>,
 );

@@ -129,3 +129,18 @@ console.log("check-hub : OK");
   console.log("check-hub (partage) : OK");
 }
 
+
+{
+  const { enErreur } = await import("../src/core/erreurs.ts");
+  // n'importe quelle valeur levée donne un message lisible, sans lever à son tour
+  assert.equal(enErreur(new Error("a")).message, "a");
+  assert.equal(enErreur("texte").message, "texte");
+  assert.equal(enErreur(undefined).message, "undefined");
+  assert.equal(enErreur(null).message, "null");
+  assert.equal(enErreur({ message: "objet avec message" }).message, "objet avec message");
+  const circulaire: Record<string, unknown> = {}; circulaire.moi = circulaire;
+  assert.equal(enErreur(circulaire).message, "[object Object]");
+  assert.equal(enErreur(10n).message, "10");
+  assert.equal(enErreur({ code: 3 }).message, '{"code":3}');
+  console.log("check-hub (erreurs) : OK");
+}
