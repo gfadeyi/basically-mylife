@@ -15,6 +15,7 @@ test.beforeEach(async ({ page }) => {
     const rappels = new Map<number, (x: unknown) => void>();
     let n = 1, auto = false;
     const ecoutes: { event: string; handler: number }[] = [];
+    w.__fermeture = [];
     w.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
     w.__TAURI_INTERNALS__ = {
       metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
@@ -25,6 +26,7 @@ test.beforeEach(async ({ page }) => {
         if (cmd === "plugin:autostart|is_enabled") return auto;
         if (cmd === "plugin:autostart|enable") { auto = true; return null; }
         if (cmd === "plugin:autostart|disable") { auto = false; return null; }
+        if (cmd === "regler_fermeture") { (window as unknown as { __fermeture: unknown[] }).__fermeture.push(args.barre); return null; }
         if (cmd === "raccourci_global") return "__raccourci" in window ? (window as unknown as { __raccourci: null }).__raccourci : "Win+Alt+J";
         return null; // mises à jour, etc. : rien
       },
@@ -49,7 +51,7 @@ test("raccourci global : l'événement « palette » ouvre la recherche", async 
 
 test("réglages : lancer avec Windows", async ({ page }) => {
   await page.goto("#/reglages");
-  const c = page.getByRole("checkbox", { name: /Lancer avec Windows/ });
+  const c = page.getByRole("switch", { name: /Lancer avec Windows/ });
   await expect(c).toBeEnabled();
   await expect(c).not.toBeChecked();
   await expect(page.getByRole("region", { name: "Appli PC" })).toContainText("Win + Alt + J, depuis n'importe quelle appli");
@@ -64,11 +66,24 @@ test("réglages : lancer avec Windows", async ({ page }) => {
   expect(r.violations.map((v) => v.id)).toEqual([]);
 });
 
-test("raccourci pris par une autre appli : Réglages le dit", async ({ page }) => {
+test("raccourci pris par une autre appli : Paramètres le dit", async ({ page }) => {
   await page.addInitScript(() => { (window as unknown as { __raccourci: null }).__raccourci = null; });
   await page.goto("#/reglages");
   const r = page.getByRole("region", { name: "Appli PC" });
   await expect(r).toContainText("Raccourci global indisponible");
   await expect(r).not.toContainText("depuis n'importe quelle appli");
+});
+
+test("fermer la fenêtre : dans la barre système par défaut, ou quitter ; propre à cet ordinateur", async ({ page }) => {
+  await page.goto("#/parametres/notifications");
+  const f = page.getByRole("switch", { name: /Fermer la fenêtre la range dans la barre système/ });
+  await expect(f).toBeChecked();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fermeture: unknown[] }).__fermeture)).toEqual([true]); // appliqué au démarrage
+  await f.click();
+  await expect(f).not.toBeChecked();
+  expect(await page.evaluate(() => localStorage.getItem("bml:fermer-barre"))).toBe("0");
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fermeture: unknown[] }).__fermeture)).toEqual([false]);
+  await expect(page.getByRole("switch", { name: /Fermer la fenêtre/ })).not.toBeChecked();
 });
 });

@@ -90,3 +90,13 @@ console.log("check-carriere : OK");
   assert.deepEqual(frise([{ date: "2024-09-01", title: "Bac", kind: "formation", end: "2025-06-30" }, { date: "2025-09-01", title: "Bachelor", kind: "formation" }]).map((e) => e.title), ["Bachelor", "Bac"]);
   console.log("check-carriere (préparation, parcours) : OK");
 }
+
+{
+  const { ligneRelances } = await import("../src/modules/career/automation.ts");
+  const app = (company: string, status: string, nextFollowupAt?: string) => ({ id: company, company, position: "Dev", profile: "dev", status, nextFollowupAt, events: [] }) as unknown as import("../src/modules/career/types.ts").Application;
+  assert.equal(ligneRelances([], "2026-12-08"), null);
+  assert.equal(ligneRelances([app("Acme", "postule", "2026-12-09"), app("Initech", "refus", "2026-12-01")], "2026-12-08"), null); // à venir, ou close
+  assert.equal(ligneRelances([app("Acme", "postule", "2026-12-08"), app("Globex", "relance", "2026-12-01")], "2026-12-08"), "2 candidatures à relancer : Acme, Globex");
+  assert.equal(ligneRelances(["A", "B", "C", "D"].map((c) => app(c, "postule", "2026-12-01")), "2026-12-08"), "4 candidatures à relancer : A, B, C…");
+  console.log("check-carriere (rappel des relances) : OK");
+}

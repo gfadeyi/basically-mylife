@@ -2,11 +2,10 @@ import { Suspense, useCallback, useEffect, useMemo, useState, type CSSProperties
 import { modules } from "./modules/registry";
 import { Tile } from "./components/Tile";
 import { OfflineBanner, SignedOutBanner, SyncBadge, SyncPanel } from "./components/SyncPanel";
-import { Donnees } from "./components/Donnees";
 import { useEntretienDonnees } from "./core/donnees";
 import { useSync } from "./components/useSync";
-import { Reglages } from "./components/Reglages";
-import { accentOf, appliquerTheme, arrange, deplacer, setPrefs, usePrefs, type Prefs } from "./core/prefs";
+import { Parametres, SECTIONS_PARAMETRES, type SectionParametres } from "./components/Parametres";
+import { accentOf, appliquerTheme, arrange, deplacer, ordonner, setPrefs, usePrefs, type Prefs } from "./core/prefs";
 import type { ModuleDefinition, TileDefinition, TileSize } from "./core/module";
 import { ALLER, dansUnChamp, fenetreOuverte, filtrer, type Commande } from "./core/commands";
 import { AideRaccourcis, Palette } from "./components/Palette";
@@ -15,7 +14,6 @@ import { usePaletteBureau } from "./components/Bureau";
 import { useResumeQuotidien } from "./components/Notifications";
 import { Accueil, useAccueil } from "./components/Accueil";
 import { modulesActifs, useProfil } from "./core/profil";
-import { MonProfil } from "./components/MonProfil";
 import { Admin } from "./components/Admin";
 import { Amis } from "./components/Amis";
 import { Erreur, Plantage } from "./components/Erreur";
@@ -27,9 +25,8 @@ const commandesDe = (actifs: ModuleDefinition[]): Commande[] => [
   { id: "p-auj", label: "Aujourd'hui", group: "Aller à", href: "#/aujourdhui" },
   { id: "p-tout", label: "Accueil (toutes les tuiles)", group: "Aller à", href: "#/", keywords: "tout hub" },
   { id: "p-amis", label: "Amis et classement", group: "Aller à", href: "#/amis", keywords: "social ami code partage classement semaine" },
-  { id: "p-profil", label: "Mon profil", group: "Aller à", href: "#/profil", keywords: "compte nom modules activer desactiver role" },
-  { id: "p-reg", label: "Réglages", group: "Aller à", href: "#/reglages", keywords: "prenom theme couleur animations" },
-  { id: "p-donnees", label: "Données : corbeille et sauvegardes", group: "Aller à", href: "#/donnees", keywords: "corbeille restaurer supprime sauvegarde export import backup" },
+  { id: "p-param", label: "Paramètres", group: "Aller à", href: "#/parametres", keywords: "reglages preferences options engrenage" },
+  ...SECTIONS_PARAMETRES.map((s) => ({ id: `p-param-${s.id}`, label: `Paramètres : ${s.label}`, group: "Aller à", href: `#/parametres/${s.id}`, keywords: `reglages ${s.keywords}` })),
   { id: "p-new", label: "Nouveautés", group: "Aller à", href: "#/nouveautes", keywords: "version changements" },
   ...actifs.flatMap((m) => [
     { id: `m-${m.id}`, label: m.name, group: "Module", href: `#/${m.id}` },
@@ -37,7 +34,7 @@ const commandesDe = (actifs: ModuleDefinition[]): Commande[] => [
   ]),
 ];
 
-/** Raccourcis globaux : Ctrl+K ou / (palette), ? (aide), « g » puis une lettre (aller à une page). */
+/** Raccourcis globaux : Ctrl+K ou / (palette), Ctrl+, (paramètres), ? (aide), « g » puis une lettre (aller à une page). */
 function useRaccourcis(open: { palette: () => void; aide: () => void }) {
   useEffect(() => {
     let g = 0;
@@ -47,6 +44,7 @@ function useRaccourcis(open: { palette: () => void; aide: () => void }) {
       if (ctrlK && document.querySelector('[aria-label="Palette de commandes"]')) return;
       if (fenetreOuverte()) return;
       if (ctrlK) { e.preventDefault(); open.palette(); return; }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === ",") { e.preventDefault(); window.location.hash = "/parametres"; return; }
       if (e.ctrlKey || e.metaKey || e.altKey || dansUnChamp(e.target)) return;
       const armed = Date.now() - g < 1200;
       g = 0; // n'importe quelle autre touche désarme « g »
@@ -95,7 +93,7 @@ function useApplyPrefs(p: Prefs) {
     apply();
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
-  }, [p.theme, p.motion]);
+  }, [p.theme, p.motion, p.densite, p.texte]);
 }
 
 /** Entrée des tuiles seulement au chargement : déplacer une tuile ensuite ne rejoue pas l'animation. */
@@ -104,6 +102,9 @@ function useIntro() {
   useEffect(() => { const t = setTimeout(() => setIntro(false), 1500); return () => clearTimeout(t); }, []);
   return intro;
 }
+
+/** Paramètres et anciennes adresses (liens enregistrés, habitudes) : section ouverte par chacune. */
+const ANCIENNES: Record<string, SectionParametres | null> = { parametres: null, reglages: "apparence", profil: "compte", donnees: "donnees" };
 
 type Placed = { key: string; m: ModuleDefinition; t: TileDefinition };
 const tuilesDe = (actifs: ModuleDefinition[]): Placed[] => actifs.flatMap((m) => m.tiles.map((t) => ({ key: `${m.id}.${t.id}`, m, t })));
@@ -124,7 +125,8 @@ export default function App() {
   const profil = useProfil(sync.session?.user.id, sync.ready);
   usePartageAuto(sync.session?.user.id, prefs.partage);
   // modules désactivés : ni page, ni tuile, ni palette, ni service (leurs données restent, intactes)
-  const actifs = useMemo(() => modulesActifs(modules, prefs.modulesOff, profil.role), [prefs.modulesOff, profil.role]);
+  const ordre = prefs.modulesOrdre.join(","); // valeur stable : le tableau change à chaque lecture des réglages
+  const actifs = useMemo(() => ordonner(modulesActifs(modules, prefs.modulesOff, profil.role), ordre ? ordre.split(",") : []), [prefs.modulesOff, profil.role, ordre]);
   const allTiles = useMemo(() => tuilesDe(actifs), [actifs]);
   const COMMANDES = useMemo(() => commandesDe(actifs), [actifs]);
   const [syncOpen, setSyncOpen] = useState(false);
@@ -155,7 +157,10 @@ export default function App() {
   // test de l'écran d'erreur pleine page (l'appli entière plante) : développement seulement
   if (import.meta.env.DEV && head === "__plantage-appli") throw new Error("Plantage volontaire de l'appli (test)");
   const current = actifs.find((m) => m.id === head) ?? null; // #/sport/seance -> module sport
-  const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" || head === "donnees" || head === "profil" || head === "admin" || head === "amis" ? head : null;
+  const special = head === "aujourdhui" || head === "nouveautes" || head === "admin" || head === "amis" || Object.hasOwn(ANCIENNES, head) ? head : null;
+  const reglages = special != null && Object.hasOwn(ANCIENNES, special); // Paramètres, ou une ancienne adresse qui y mène
+  const sousSection = route?.split("/")[1];
+  const sectionParams = (SECTIONS_PARAMETRES.some((s) => s.id === sousSection) ? sousSection : ANCIENNES[head]) as SectionParametres | null;
   const Page = current?.page;
   // sur la page d'un module, toutes ses tuiles s'affichent (le masquage ne vaut que pour l'accueil, où on peut l'annuler)
   const { shown, hidden } = arrange(current ? allTiles.filter((x) => x.m === current) : allTiles, current ? { ...prefs, hidden: [] } : prefs);
@@ -191,7 +196,7 @@ export default function App() {
             Rechercher <kbd className="ml-1.5 font-sans text-muted max-md:hidden">Ctrl K</kbd>
           </button>
           <SyncBadge sync={sync} onClick={() => setSyncOpen(true)} />
-          <a href="#/reglages" className={`chip ${special === "reglages" ? "chip-on" : ""}`} aria-label="Réglages" title="Réglages">
+          <a href="#/parametres" className={`chip ${reglages ? "chip-on" : ""}`} aria-current={reglages ? "page" : undefined} aria-label="Paramètres (Ctrl + ,)" title="Paramètres (Ctrl + ,)">
             <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10" cy="10" r="2.6" /><path d="M10 1.8v2.4M10 15.8v2.4M18.2 10h-2.4M4.2 10H1.8M15.8 4.2l-1.7 1.7M5.9 14.1l-1.7 1.7M15.8 15.8l-1.7-1.7M5.9 5.9 4.2 4.2" /></svg>
           </a>
         </nav>
@@ -202,22 +207,18 @@ export default function App() {
 
       {/* écran d'erreur : un écran qui plante laisse la navigation en place ; changer d'écran repart d'un écran neuf */}
       <Erreur key={route} zone={head || "accueil"}>
-      {special === "donnees" ? (
-        <main className="flex-1"><Donnees userId={sync.session?.user.id} /></main>
+      {reglages ? (
+        <main className="flex-1"><Parametres section={sectionParams} sync={sync} profil={profil} actifs={actifs} ouvrirSync={() => setSyncOpen(true)} /></main>
       ) : special === "nouveautes" ? (
         <main className="flex-1"><Nouveautes onSeen={seen} /></main>
       ) : !current && modules.some((m) => m.id === head) ? (
         <main className="flex-1">
-          <p className="card max-w-xl text-sm">Le module « {modules.find((m) => m.id === head)!.name} » est retiré de ton affichage. Ses données sont intactes : <a className="underline" href="#/profil">remets-le dans Mon profil</a>.</p>
+          <p className="card max-w-xl text-sm">Le module « {modules.find((m) => m.id === head)!.name} » est retiré de ton affichage. Ses données sont intactes : <a className="underline" href="#/parametres/modules">remets-le dans Paramètres</a>.</p>
         </main>
       ) : special === "amis" ? (
         <main className="flex-1"><Amis session={sync.session} nom={profil.displayName} /></main>
       ) : special === "admin" ? (
         <main className="flex-1"><Admin role={profil.role} session={sync.session} /></main>
-      ) : special === "profil" ? (
-        <main className="flex-1"><MonProfil profil={profil} session={sync.session} /></main>
-      ) : special === "reglages" ? (
-        <main className="flex-1"><Reglages /></main>
       ) : special === "aujourdhui" ? (
         <main className="flex-1">
           <h2 className="mb-4 text-xl font-semibold first-letter:uppercase">{now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</h2>

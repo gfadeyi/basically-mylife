@@ -144,3 +144,28 @@ console.log("check-hub : OK");
   assert.equal(enErreur({ code: 3 }).message, '{"code":3}');
   console.log("check-hub (erreurs) : OK");
 }
+
+{
+  const { ordonner, heureRappel } = await import("../src/core/layout.ts");
+  const ids = (l: { id: string }[]) => l.map((m) => m.id);
+  const ms = ["a", "b", "c", "d"].map((id) => ({ id }));
+  assert.deepEqual(ids(ordonner(ms, [])), ["a", "b", "c", "d"]);
+  assert.deepEqual(ids(ordonner(ms, ["c", "a"])), ["c", "a", "b", "d"]); // les autres (nouveaux) après, dans leur ordre
+  assert.deepEqual(ids(ordonner(ms, ["x", "d"])), ["d", "a", "b", "c"]); // module disparu ignoré
+  assert.equal(heureRappel({ heure: "", resume: "" }), "08:00");
+  assert.equal(heureRappel({ heure: "", resume: "07:15" }), "07:15"); // réglage d'avant repris
+  assert.equal(heureRappel({ heure: "18:30", resume: "07:15" }), "18:30");
+
+  const { scriptPrincipal, messageMaj, dateDuBuild } = await import("../src/core/versions.ts");
+  const page = (h: string) => `<!doctype html><head><link rel="manifest" href="./manifest.webmanifest"><script type="module" crossorigin src="./assets/${h}.js"></script><link rel="modulepreload" href="./assets/react-1.js"></head>`;
+  assert.equal(scriptPrincipal(page("index-AbC12")), "./assets/index-AbC12.js");
+  assert.notEqual(scriptPrincipal(page("index-AbC12")), scriptPrincipal(page("index-XyZ34"))); // nouveau déploiement détecté
+  assert.equal(scriptPrincipal("<html>maintenance</html>"), null); // page inattendue : pas de fausse nouvelle version
+  assert.match(messageMaj(new Error("plugin updater not found")), /sans mise à jour automatique/);
+  assert.match(messageMaj(new Error("error sending request for url")), /injoignable/);
+  assert.match(messageMaj("signature verification failed"), /signature valide/);
+  assert.equal(messageMaj(undefined), "Erreur inconnue.");
+  assert.match(dateDuBuild(new Date(2026, 11, 8, 15, 41).getTime().toString(36)) ?? "", /8 déc\. 2026.*15:41/);
+  assert.equal(dateDuBuild("dev"), null);
+  console.log("check-hub (paramètres, mises à jour) : OK");
+}

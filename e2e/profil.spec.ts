@@ -96,6 +96,6 @@ test("lien vers un module retiré : explication et lien vers Mon profil", async 
   await page.getByRole("region", { name: "Modules affichés" }).getByRole("checkbox", { name: "Sport" }).click();
   await page.goto("#/sport/seance");
   await expect(page.getByRole("main")).toContainText("Le module « Sport » est retiré de ton affichage");
-  await page.getByRole("link", { name: "remets-le dans Mon profil" }).click();
+  await page.getByRole("link", { name: "remets-le dans Paramètres" }).click();
   await expect(page.getByRole("region", { name: "Modules affichés" })).toBeVisible();
 });

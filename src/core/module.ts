@@ -36,6 +36,8 @@ export interface ModuleDefinition {
   sections?: { id: string; label: string }[];
   /** Composant invisible toujours monté, quelle que soit la page (rappels…). */
   service?: ComponentType;
-  /** Ligne du résumé du jour (notification à l'heure choisie dans Réglages) ; null si rien à signaler. */
+  /** Ligne du résumé du jour (notification à l'heure choisie dans Paramètres) ; null si rien à signaler. */
   resume?: (jour: string) => Promise<string | null>;
+  /** Rappel du jour à part (relances, séance), envoyé à l'heure des rappels s'il est activé dans Paramètres. */
+  rappel?: { id: "relances" | "seances"; titre: string; texte: (jour: string) => Promise<string | null> };
 }

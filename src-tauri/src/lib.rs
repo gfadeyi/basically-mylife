@@ -34,6 +34,14 @@ fn raccourci_global(app: tauri::AppHandle) -> Option<String> {
     None
 }
 
+/// Fermer la fenêtre la range dans la barre système (vrai par défaut) ; réglé par l'appli au démarrage (propre à l'appareil).
+struct FermerVersBarre(std::sync::atomic::AtomicBool);
+
+#[tauri::command]
+fn regler_fermeture(etat: tauri::State<FermerVersBarre>, barre: bool) {
+    etat.0.store(barre, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Argument ajouté au lancement automatique avec Windows : l'appli démarre cachée dans la barre système.
 #[cfg(desktop)]
 const ARG_DEMARRAGE: &str = "--demarrage";
@@ -101,7 +109,8 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         // Notifications Windows (rappels, fin de focus, résumé du jour).
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![enregistrer_prompt, raccourci_global])
+        .manage(FermerVersBarre(std::sync::atomic::AtomicBool::new(true)))
+        .invoke_handler(tauri::generate_handler![enregistrer_prompt, raccourci_global, regler_fermeture])
         .setup(|app| {
             // Mises à jour automatiques : actives seulement dans les builds GitHub Actions,
             // qui injectent la clé publique et l'adresse de latest.json (plugins.updater).
@@ -157,11 +166,11 @@ pub fn run() {
             }
             Ok(())
         })
-        // Fermer la fenêtre la range dans la barre système ; « Quitter » du menu ferme vraiment.
+        // Fermer la fenêtre la range dans la barre système (sauf si désactivé dans Paramètres) ; « Quitter » du menu ferme vraiment.
         .on_window_event(|w, e| {
             #[cfg(desktop)]
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {
-                if w.label() == "main" {
+                if w.label() == "main" && w.state::<FermerVersBarre>().0.load(std::sync::atomic::Ordering::Relaxed) {
                     api.prevent_close();
                     let _ = w.hide();
                 }

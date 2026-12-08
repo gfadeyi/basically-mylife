@@ -59,9 +59,10 @@ export function Palette({ commandes, actions, onClose }: { commandes: Commande[]
   );
 }
 
-const LIGNES: [string, string][] = [
+export const LIGNES: [string, string][] = [
   ["Ctrl + K  ou  /", "Ouvrir la palette de commandes"],
   ["?", "Afficher cette aide"],
+  ["Ctrl + ,", "Ouvrir les paramètres"],
   ...Object.entries(ALLER).map(([k, v]) => [`g puis ${k}`, `Aller à ${v.label}`] as [string, string]),
   ["Échap", "Fermer une fenêtre"],
 ];

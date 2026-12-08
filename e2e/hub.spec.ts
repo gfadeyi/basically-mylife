@@ -11,7 +11,7 @@ test("réglages : prénom (Mon profil), thème clair, couleur d'un module, anima
   await page.getByText("Clair", { exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "clair");
   await page.getByRole("group", { name: "Couleur de Sport" }).getByTitle("Violet").click();
-  await page.getByLabel(/^Animations/).click();
+  await page.getByRole("switch", { name: /Réduire les animations/ }).click();
   await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "clair");

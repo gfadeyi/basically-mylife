@@ -156,3 +156,13 @@ assert.equal(weekStreak(["2026-12-08", "2026-12-02", "2026-11-24"], "2026-12-09"
 assert.equal(weekStreak(["2026-12-02", "2026-11-24"], "2026-12-09"), 2); // rien cette semaine : on part de la précédente
 assert.equal(weekStreak(["2026-11-17"], "2026-12-09"), 0);
 console.log("check-sport (stats) : OK");
+
+{
+  const { ligneSeance } = await import("../src/modules/sport/model.ts");
+  const s = (programId: string, name: string, weekday: number, order = 0) => ({ programId, name, weekday, order, exercises: [] });
+  const seances = [s("p1", "Haut", 1, 1), s("p1", "Gainage", 1, 0), s("p1", "Bas", 3), s("p2", "Autre", 1)];
+  assert.equal(ligneSeance(seances, "p1", "2026-12-08"), "Séance du jour : Gainage, Haut"); // mardi, ordre respecté, autre programme ignoré
+  assert.equal(ligneSeance(seances, "p1", "2026-12-07"), null); // lundi : repos
+  assert.equal(ligneSeance(seances, undefined, "2026-12-08"), null); // pas de programme actif
+  console.log("check-sport (rappel de séance) : OK");
+}

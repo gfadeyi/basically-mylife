@@ -19,7 +19,8 @@ const json = (body: unknown, status = 200) =>
 type Requete =
   | { action: "plan"; offre: string; categorie?: Categorie }
   | { action: "kit"; page: string; mode: KitMode; categorie?: Categorie; url?: string }
-  | { action: "entretien"; page: string; categorie?: Categorie };
+  | { action: "entretien"; page: string; categorie?: Categorie }
+  | { action: "etat" };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
@@ -32,6 +33,8 @@ Deno.serve(async (req) => {
     return json({ erreur: "JSON invalide" }, 400);
   }
   if (!body || typeof body !== "object") return json({ erreur: "JSON invalide" }, 400);
+  // Paramètres → Clés : présence de la clé seulement, jamais sa valeur
+  if (body.action === "etat") return json({ gemini: !!Deno.env.get("GEMINI_API_KEY"), modele: Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite" });
   const lu = ModeleCvSchema.safeParse(body.modele);
   if (!lu.success) return json({ erreur: "CV modèle manquant ou invalide : complète-le dans Carrière → Mon CV." }, 400);
   const m = lu.data;

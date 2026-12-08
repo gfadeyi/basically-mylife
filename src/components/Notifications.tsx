@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { modules } from "../modules/registry";
 import { autoriserNotifications, etatNotifications, systemNotify, todayKey, type EtatNotifications } from "../core/platform";
-import { setPrefs, usePrefs } from "../core/prefs";
+import { heureRappel, setPrefs, usePrefs, type Rappel } from "../core/prefs";
 import { modulesActifs, roleEnCache } from "../core/profil";
 import { composerResume, resumeDu } from "../core/resume";
+import { Interrupteur } from "./Interrupteur";
 
-// Jour du dernier résumé envoyé, propre à cet appareil (chaque appareil autorisé reçoit le sien).
+// Jour des derniers rappels envoyés, propre à cet appareil (chaque appareil autorisé reçoit les siens).
 const ENVOYE = "bml:resume-envoye";
 // Moment du dernier réglage sur cet appareil (activation ou heure changée).
 const DEPUIS = "bml:resume-depuis";
@@ -18,29 +19,40 @@ export async function resumeDuJour(off: string[] | undefined, jour = todayKey())
   return composerResume(lignes);
 }
 
-/** Envoie le résumé à l'heure choisie, une fois par jour et par appareil, tant que l'appli est ouverte. */
+/**
+ * Rappels du jour à l'heure choisie (résumé du matin, relances, séance), une fois par jour et par appareil,
+ * tant que l'appli est ouverte (ou dans la barre système sur PC).
+ */
 export function useResumeQuotidien() {
-  const { resume, modulesOff } = usePrefs();
-  const coupes = (modulesOff ?? []).join(","); // valeur stable : le tableau change à chaque lecture des réglages
+  const p = usePrefs();
+  const { resume } = p;
+  const heure = heureRappel(p);
+  const coupes = (p.modulesOff ?? []).join(","); // valeurs stables : les tableaux changent à chaque lecture des réglages
+  const actifs = (p.notifs ?? []).join(",");
   useEffect(() => {
-    if (!resume) return;
+    const off = coupes ? coupes.split(",") : [];
+    const rappels = modulesActifs(modules, off, roleEnCache()).flatMap((m) => (m.rappel && actifs.split(",").includes(m.rappel.id) ? [m.rappel] : []));
+    if (!resume && !rappels.length) return;
     let enCours = false;
     const verifier = async () => {
       const now = new Date(), jour = todayKey(now);
-      if (enCours || !resumeDu(resume, lire(ENVOYE), jour, now, Number(lire(DEPUIS)) || null)) return;
+      if (enCours || !resumeDu(heure, lire(ENVOYE), jour, now, Number(lire(DEPUIS)) || null)) return;
       enCours = true;
       try {
         // non autorisées (encore à la question, bloquées) : pas marqué envoyé, réessayé ensuite
         if ((await etatNotifications().catch(() => "unsupported")) !== "granted") return;
         localStorage.setItem(ENVOYE, jour); // marqué avant l'envoi : deux onglets ne l'envoient pas deux fois
-        const texte = await resumeDuJour(coupes ? coupes.split(",") : [], jour);
-        systemNotify("Ta journée", texte ?? "Rien de prévu aujourd'hui. Bonne journée !");
-      } catch { /* sans stockage : pas de résumé plutôt qu'un résumé répété */ } finally { enCours = false; }
+        if (resume) systemNotify("Ta journée", (await resumeDuJour(off, jour)) ?? "Rien de prévu aujourd'hui. Bonne journée !");
+        for (const r of rappels) {
+          const t = await r.texte(jour).catch(() => null);
+          if (t) systemNotify(r.titre, t);
+        }
+      } catch { /* sans stockage : pas de rappel plutôt qu'un rappel répété */ } finally { enCours = false; }
     };
     void verifier();
     const id = window.setInterval(verifier, 30_000);
     return () => window.clearInterval(id);
-  }, [resume, coupes]);
+  }, [resume, heure, coupes, actifs]);
 }
 
 const ETATS: Record<EtatNotifications, string> = {
@@ -50,9 +62,16 @@ const ETATS: Record<EtatNotifications, string> = {
   unsupported: "Ce navigateur n'affiche pas de notifications.",
 };
 
-/** Réglages : autorisation, essai, heure du résumé du jour. */
+const RAPPELS: { id: Rappel; label: string; detail: string }[] = [
+  { id: "echeances", label: "Échéances", detail: "Rappel de chaque devoir, à l'heure choisie sur le devoir." },
+  { id: "relances", label: "Relances", detail: "Candidatures à relancer, à l'heure des rappels." },
+  { id: "seances", label: "Séances", detail: "Séance de sport prévue dans ton programme, à l'heure des rappels." },
+];
+
+/** Paramètres → Notifications : autorisation, rappels, heure, résumé du matin. */
 export function ReglagesNotifications() {
   const p = usePrefs();
+  const heure = heureRappel(p);
   const [etat, setEtat] = useState<EtatNotifications | null>(null);
   const [apercu, setApercu] = useState<string | null>(null);
   useEffect(() => { void etatNotifications().then(setEtat, () => setEtat("unsupported")); }, []);
@@ -64,30 +83,38 @@ export function ReglagesNotifications() {
     setApercu(t);
     systemNotify("Ta journée", t);
   }
+  function activer(on: boolean) {
+    if (on) { regle(); if (etat === "default") void autoriser(); }
+  }
   return (
-    <section className="card gap-3" aria-label="Notifications">
-      <h2 className="text-base font-semibold">Notifications</h2>
-      <p className="text-sm text-muted" role="status">{etat ? ETATS[etat] : "…"}</p>
-      <div className="flex flex-wrap gap-2">
-        {etat === "default" && <button className="btn btn-accent" onClick={() => void autoriser()}>Autoriser les notifications</button>}
-        <button className="btn" onClick={() => void essayer()}>Voir le résumé maintenant</button>
+    <section className="card gap-4" aria-label="Notifications">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold">Notifications</h3>
+        <p className="text-sm text-muted" role="status">{etat ? ETATS[etat] : "…"}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <label className="flex items-center gap-2">
-          <input type="checkbox" className="size-4 accent-[var(--accent)]" checked={!!p.resume}
-            onChange={(e) => {
-              const on = e.target.checked; // lu tout de suite : setPrefs relit plus tard, quand React a déjà remis la case contrôlée
-              if (on) regle();
-              void setPrefs(() => ({ resume: on ? "08:00" : "" }));
-              if (on && etat === "default") void autoriser();
-            }} />
-          Résumé du jour à
-        </label>
-        <input type="time" className="input w-auto py-1" aria-label="Heure du résumé du jour" value={p.resume || "08:00"} disabled={!p.resume}
-          onChange={(e) => { const v = e.target.value; if (/^\d{2}:\d{2}$/.test(v)) { regle(); void setPrefs(() => ({ resume: v })); } }} />
+      {etat === "default" && <button className="btn-accent self-start" onClick={() => void autoriser()}>Autoriser les notifications</button>}
+      <ul className="divide-y divide-line">
+        <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0">
+          <Interrupteur label="Rappel du matin" detail="Tâches et habitudes du jour, échéances d'aujourd'hui et de demain."
+            checked={!!p.resume} onChange={(on) => { void setPrefs((x) => ({ resume: on ? heureRappel(x) : "" })); activer(on); }} />
+        </li>
+        {RAPPELS.map((r) => (
+          <li key={r.id} className="py-3">
+            <Interrupteur label={r.label} detail={r.detail} checked={p.notifs.includes(r.id)}
+              onChange={(on) => { void setPrefs((x) => ({ notifs: on ? [...new Set([...x.notifs, r.id])] : x.notifs.filter((n) => n !== r.id) })); activer(on); }} />
+          </li>
+        ))}
+        <li className="flex flex-wrap items-center justify-between gap-3 py-3 last:pb-0">
+          <label htmlFor="heure-rappel" className="text-sm">Heure des rappels<span className="block text-xs text-muted">Rappel du matin, relances et séances.</span></label>
+          <input id="heure-rappel" type="time" className="input w-auto py-1" value={heure}
+            onChange={(e) => { const v = e.target.value; if (/^\d{2}:\d{2}$/.test(v)) { regle(); void setPrefs((x) => ({ heure: v, ...(x.resume ? { resume: v } : {}) })); } }} />
+        </li>
+      </ul>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn btn-sm" onClick={() => void essayer()}>Voir le résumé maintenant</button>
+        <p className="text-xs text-muted">Envoyés une fois par jour, quand l'appli est ouverte (ou dans la barre système sur PC).</p>
       </div>
-      <p className="text-xs text-muted">Tâches et habitudes du jour, échéances d'aujourd'hui et de demain. Envoyé une fois par jour, quand l'appli est ouverte (ou dans la barre système sur PC).</p>
-      {apercu && <pre className="whitespace-pre-wrap rounded-lg bg-panel-2/60 p-3 font-sans text-sm" aria-label="Aperçu du résumé">{apercu}</pre>}
+      {apercu && <pre className="rounded-lg bg-panel-2/60 p-3 font-sans text-sm whitespace-pre-wrap" aria-label="Aperçu du résumé">{apercu}</pre>}
     </section>
   );
 }

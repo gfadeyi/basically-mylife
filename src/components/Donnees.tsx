@@ -14,7 +14,7 @@ const MODULE_DE: Record<string, string> = Object.fromEntries([
 const date = (t: number) => new Date(t).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 const taille = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} Mo` : `${Math.max(1, Math.round(n / 1e3))} ko`);
 
-/** Page Données (#/donnees) : corbeille, sauvegardes automatiques, export et import. */
+/** Paramètres → Données : corbeille, sauvegardes automatiques, export et import. */
 export function Donnees({ userId }: { userId?: string }) {
   const [msg, setMsg] = useState("");
   const [tick, setTick] = useState(0); // relit la corbeille après une action
@@ -35,12 +35,12 @@ export function Donnees({ userId }: { userId?: string }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <div className="flex w-full flex-col gap-4">
       {msg && <p role="status" className="card py-3 text-sm">{msg}</p>}
 
       <section className="card gap-4" aria-label="Corbeille">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">Corbeille</h2>
+          <h3 className="text-base font-semibold">Corbeille</h3>
           {!!corbeille?.length && (
             <button className="btn-ghost btn-sm hover:text-coral" onClick={() => {
               if (confirm(`Vider la corbeille ? ${corbeille.length} élément(s) seront supprimés définitivement.`))
@@ -71,7 +71,7 @@ export function Donnees({ userId }: { userId?: string }) {
 
       <section className="card gap-4" aria-label="Sauvegardes automatiques">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold">Sauvegardes automatiques</h2>
+          <h3 className="text-base font-semibold">Sauvegardes automatiques</h3>
           <button className="btn btn-sm" onClick={() => action(async () => setMsg((await sauvegarder()) ? "Sauvegarde faite." : "Rien à sauvegarder pour l'instant : ajoute d'abord des données."), "")}>Sauvegarder maintenant</button>
         </div>
         <p className="text-sm text-muted">Une copie de toutes tes données est prise chaque jour sur cet appareil ; les 7 dernières sont gardées. « Récupérer » remet ce qui manque sans rien écraser de plus récent.</p>
@@ -93,7 +93,7 @@ export function Donnees({ userId }: { userId?: string }) {
       <JournalErreurs />
 
       <section className="card gap-4" aria-label="Export et import">
-        <h2 className="text-base font-semibold">Export et import</h2>
+        <h3 className="text-base font-semibold">Export et import</h3>
         <p className="text-sm text-muted">Un fichier JSON avec toutes tes données, à garder où tu veux. L'import fusionne sans doublons : la version la plus récente de chaque élément gagne.</p>
         <div className="flex flex-wrap gap-2">
           <button className="btn" onClick={() => action(downloadBackup, "Export téléchargé.")}>Exporter mes données</button>
@@ -126,7 +126,7 @@ function JournalErreurs() {
   }
   return (
     <section className="card gap-3" aria-label="Journal des erreurs">
-      <h2 className="text-base font-semibold">Journal des erreurs</h2>
+      <h3 className="text-base font-semibold">Journal des erreurs</h3>
       <p className="text-sm text-muted">Les erreurs de l'appli sur cet appareil (30 au plus). Gardé ici uniquement, jamais envoyé : copie-le si tu veux signaler un problème.</p>
       {j.length ? (
         <>
@@ -162,7 +162,7 @@ function SauvegardesServeur({ userId, action, setMsg }: { userId?: string; actio
   }, [userId, essai]);
   return (
     <section className="card gap-4" aria-label="Sauvegardes du serveur">
-      <h2 className="text-base font-semibold">Sauvegardes du serveur</h2>
+      <h3 className="text-base font-semibold">Sauvegardes du serveur</h3>
       <p className="text-sm text-muted">Chaque nuit, le serveur garde une copie de ton compte (sans les éléments supprimés) ; les 7 dernières sont gardées. Utile si tous tes appareils sont perdus ou abîmés. « Récupérer » remet ce qui manque sans rien écraser de plus récent.</p>
       {!userId ? <p className="text-sm text-muted">Connecte-toi au cloud pour les voir.</p>
         : liste === null ? <p className="text-sm text-muted" role="status">Chargement…</p>

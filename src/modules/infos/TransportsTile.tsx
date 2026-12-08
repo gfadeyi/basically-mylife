@@ -7,8 +7,8 @@ import { lirePassages, reference, STATUTS, urlPassages, type Passage } from "./t
 /** Arrêt suivi : nom donné par l'utilisateur et référence PRIM (synchronisés ; ce ne sont pas des secrets). */
 interface Arret { name: string; ref: string }
 /** La clé PRIM est personnelle : gardée sur cet appareil seulement, jamais synchronisée ni envoyée ailleurs que chez PRIM. */
-const CLE = "infos.prim.cle";
-const lireCle = () => { try { return localStorage.getItem(CLE) ?? ""; } catch { return ""; } };
+export const CLE = "infos.prim.cle";
+export const lireCle = () => { try { return localStorage.getItem(CLE) ?? ""; } catch { return ""; } };
 
 const useArret = () => useLiveQuery(async () => {
   const r = await table<Arret>("infos_lieux").get("arret");

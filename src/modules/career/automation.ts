@@ -56,6 +56,14 @@ export function addNote(app: Application, text: string): Partial<Application> {
   return { events: [...app.events, { at: nowIso(), type: "note", detail: text }] };
 }
 
+/** Rappel des relances du jour (dues aujourd'hui ou en retard) ; null si aucune. Pur. */
+export function ligneRelances(apps: Application[], jour: string): string | null {
+  const dues = apps.filter((a) => !!a.nextFollowupAt && ACTIVE.includes(a.status) && a.nextFollowupAt <= jour);
+  if (!dues.length) return null;
+  const noms = dues.slice(0, 3).map((a) => a.company).join(", ");
+  return `${dues.length} ${dues.length > 1 ? "candidatures" : "candidature"} à relancer : ${noms}${dues.length > 3 ? "…" : ""}`;
+}
+
 export const isDue = (a: Application, withinDays = 0) =>
   !!a.nextFollowupAt && ACTIVE.includes(a.status) && a.nextFollowupAt <= addDays(today(), withinDays);
 
