@@ -5,7 +5,7 @@ import { todayKey } from "../../core/platform";
 import { useCustomExercises, useLogs } from "./data";
 import { BodyMap } from "./BodyMap";
 import { Bars, LineChart } from "./charts";
-import { MUSCLES, T, mondayOf, parseDay, shiftDay } from "./model";
+import { MUSCLES, T, mondayOf, norm, parseDay, shiftDay } from "./model";
 import { e1rmSeries, muscleSets, records, weekStreak } from "./stats";
 
 export interface Goal {
@@ -71,7 +71,7 @@ export function ProgressionTab() {
             <li key={r.name} className="flex items-center justify-between gap-2 text-sm">
               <span className="truncate">{r.name}</span>
               <span className="flex shrink-0 items-center gap-2">
-                {r.day >= shiftDay(today, -7) && <span className="badge" style={{ "--tint": "var(--color-amber)" } as CSSProperties}>Nouveau record</span>}
+                {r.day >= shiftDay(today, -7) && r.beaten && <span className="badge" style={{ "--tint": "var(--color-amber)" } as CSSProperties}>Nouveau record</span>}
                 <span className="tabular-nums">{fmt(r.value)} kg</span>
               </span>
             </li>
@@ -93,10 +93,12 @@ export function ProgressionTab() {
         <h3 className="font-semibold">Objectifs</h3>
         <ul className="flex flex-col gap-3">
           {goals?.map((g) => {
-            const best = g.kind === "e1rm" ? recs.find((r) => r.name.toLowerCase() === g.exercise?.toLowerCase())?.value ?? 0 : 0;
+            const best = g.kind === "e1rm" ? recs.find((r) => norm(r.name) === norm(g.exercise ?? ""))?.value ?? 0 : 0;
+            // poids : sans point de départ, on prend la première pesée faite après la création de l'objectif
+            const start = g.start ?? body?.find((b) => b.updatedAt >= g.updatedAt - 1)?.weight ?? body?.[0]?.weight;
             const cur = g.kind === "e1rm" ? best : g.kind === "poids" ? lastWeight ?? g.start ?? 0 : monthCount;
-            const pct = g.kind === "poids" && g.start != null && g.start !== g.target
-              ? ((g.start - cur) / (g.start - g.target)) * 100
+            const pct = g.kind === "poids"
+              ? start != null && start !== g.target ? ((start - cur) / (start - g.target)) * 100 : cur === g.target ? 100 : 0
               : (cur / g.target) * 100;
             const p = Math.max(0, Math.min(100, pct));
             return (
@@ -148,7 +150,8 @@ function GoalForm({ names, weight }: { names: string[]; weight?: number }) {
     e.preventDefault();
     const t = Number(target.replace(",", "."));
     if (!t) return;
-    const ex = exercise || names[0];
+    const ex = (exercise || names[0] || "").trim();
+    if (kind === "e1rm" && !ex) return;
     const label = kind === "e1rm" ? `${ex} à ${fmt(t)} kg` : kind === "poids" ? `Poids de corps : ${fmt(t)} kg` : `${t} séances par mois`;
     await save<Goal>(T.goals, { label, kind, target: t, exercise: kind === "e1rm" ? ex : undefined, start: kind === "poids" ? weight : undefined });
     setTarget("");

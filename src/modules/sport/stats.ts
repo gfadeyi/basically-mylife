@@ -30,16 +30,17 @@ export function e1rmSeries(logs: Log[], name: string): Point[] {
     .sort((a, b) => a.day.localeCompare(b.day));
 }
 
-export interface Best { name: string; value: number; day: string }
+export interface Best { name: string; value: number; day: string; beaten: boolean } // beaten : bat une valeur précédente
 
 /** Record (meilleur 1RM estimé) de chaque exercice déjà fait. */
 export function records(logs: Log[]): Best[] {
   const best = new Map<string, Best>();
-  for (const l of logs) {
+  for (const l of [...logs].sort((a, b) => a.day.localeCompare(b.day) || a.startedAt - b.startedAt)) {
     for (const ex of l.exercises) {
       const v = Math.round(bestE1rm(ex) * 10) / 10;
       const k = norm(ex.name);
-      if (v > 0 && v > (best.get(k)?.value ?? 0)) best.set(k, { name: ex.name, value: v, day: l.day });
+      const prev = best.get(k);
+      if (v > 0 && v > (prev?.value ?? 0)) best.set(k, { name: ex.name, value: v, day: l.day, beaten: !!prev });
     }
   }
   return [...best.values()].sort((a, b) => b.day.localeCompare(a.day) || b.value - a.value);

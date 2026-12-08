@@ -89,7 +89,9 @@ test("suivi : progression après une séance, corps, nutrition, cardio, outils",
   await page.getByRole("button", { name: "Fermer" }).click();
 
   await page.goto("#/sport/progression");
-  await expect(page.getByText("Nouveau record")).toBeVisible();
+  const recs = page.getByRole("heading", { name: "Records" }).locator("xpath=..");
+  await expect(recs).toContainText("Développé couché");
+  await expect(recs).not.toContainText("Nouveau record"); // première fois : rien de battu
   await expect(page.getByRole("img", { name: "Face" })).toBeVisible();
   await expect(page.getByText(/1 semaine\(s\) d'affilée|^1$/).first()).toBeVisible();
 
@@ -107,7 +109,7 @@ test("suivi : progression après une séance, corps, nutrition, cardio, outils",
   await page.getByLabel("Durée (min)").fill("30");
   await page.getByLabel("Distance (km)").fill("5");
   await page.getByRole("button", { name: "+ Ajouter" }).click();
-  await expect(page.getByText("6 min/km")).toBeVisible();
+  await expect(page.getByText("6:00 min/km")).toBeVisible();
 
   await page.goto("#/sport/outils");
   await page.getByLabel("Charge totale (kg)").fill("100");

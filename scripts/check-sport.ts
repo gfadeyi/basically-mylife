@@ -150,6 +150,8 @@ const rec = records(hist);
 assert.equal(rec.length, 2);
 assert.equal(rec[0].name, "Développé couché");
 assert.equal(rec[0].day, "2026-12-08");
+assert.equal(rec[0].beaten, true); // 85 kg bat 80 kg
+assert.equal(rec[1].beaten, false); // squat : première fois, pas un record battu
 assert.equal(weekStreak(["2026-12-08", "2026-12-02", "2026-11-24"], "2026-12-09"), 3);
 assert.equal(weekStreak(["2026-12-02", "2026-11-24"], "2026-12-09"), 2); // rien cette semaine : on part de la précédente
 assert.equal(weekStreak(["2026-11-17"], "2026-12-09"), 0);

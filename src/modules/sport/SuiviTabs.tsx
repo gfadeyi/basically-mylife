@@ -7,7 +7,11 @@ import { LineChart } from "./charts";
 import { KG_PER_LB, PLATES, T, e1rm, mondayOf, parseDay, platesFor, shiftDay, workLoad } from "./model";
 
 const fmt = (n?: number) => (n == null ? "—" : String(Math.round(n * 10) / 10).replace(".", ","));
-const num = (s: string) => (s.trim() ? Number(s.replace(",", ".")) : undefined);
+const num = (s: string) => {
+  const v = s.trim() ? Number(s.replace(",", ".").replace(/[^\d.-]/g, "")) : NaN;
+  return Number.isFinite(v) ? v : undefined;
+};
+const pace = (minPerKm: number) => `${Math.floor(minPerKm)}:${String(Math.round((minPerKm % 1) * 60)).padStart(2, "0")}`;
 const dayLabel = (d: string) => parseDay(d).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
 const Section = (p: { title: string; children: ReactNode; className?: string }) => (
   <section className={`flex min-w-0 flex-col gap-3 rounded-xl border border-line p-4 ${p.className ?? ""}`}>
@@ -50,10 +54,12 @@ function useBodyToday() {
   return useLiveQuery(async () => (await alive<BodyEntry>(T.body).filter((b) => b.day === today).first()) ?? null, [today]);
 }
 
-/** Met à jour (ou crée) la fiche du jour : une seule ligne par jour, synchronisée. */
-async function setBody(entry: Rec<BodyEntry> | null, changes: Partial<BodyEntry>) {
-  if (entry) await patch<BodyEntry>(T.body, entry.id, changes);
-  else await save<BodyEntry>(T.body, { day: todayKey(), ...changes });
+/** Met à jour (ou crée) la fiche du jour : une seule ligne par jour (relue en base, jamais d'après l'écran), synchronisée. */
+async function setBody(_entry: Rec<BodyEntry> | null, changes: Partial<BodyEntry>) {
+  const day = todayKey();
+  const existing = await alive<BodyEntry>(T.body).filter((b) => b.day === day).first();
+  if (existing) await patch<BodyEntry>(T.body, existing.id, changes);
+  else await save<BodyEntry>(T.body, { id: `body-${day}`, day, ...changes });
 }
 
 export function CorpsTab() {
@@ -133,7 +139,7 @@ export function CorpsTab() {
         <p className="text-sm text-muted">Gardées uniquement sur cet appareil, jamais envoyées dans le cloud.</p>
         <label className="btn cursor-pointer self-start">
           + Ajouter une photo
-          <input type="file" accept="image/*" capture="environment" className="sr-only"
+          <input type="file" accept="image/*" className="sr-only"
             onChange={async (e) => { const file = e.target.files?.[0]; if (file) await local.photos.add({ id: crypto.randomUUID(), day: todayKey(), blob: await shrink(file) }); e.target.value = ""; }} />
         </label>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
@@ -161,7 +167,7 @@ function Meter({ label, value, target, unit }: { label: string; value: number; t
   return (
     <div className="flex flex-col gap-1">
       <p className="flex items-baseline justify-between text-sm"><span>{label}</span><span className="tabular-nums text-muted">{fmt(value)} / {fmt(target)} {unit}</span></p>
-      <div className="h-2.5 overflow-hidden rounded-full bg-panel-2" role="progressbar" aria-label={label} aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={target}>
+      <div className="h-2.5 overflow-hidden rounded-full bg-panel-2" role="progressbar" aria-label={label} aria-valuenow={Math.min(Math.round(value), target)} aria-valuemin={0} aria-valuemax={target} aria-valuetext={`${fmt(value)} sur ${fmt(target)} ${unit}`}>
         <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${p}%` }} />
       </div>
     </div>
@@ -275,7 +281,7 @@ export function CardioTab() {
           onBlur={(e) => {
             const v = num(e.target.value);
             if (v === stepsToday?.steps) return;
-            if (stepsToday) void patch<Cardio>(T.cardio, stepsToday.id, { steps: v });
+            if (stepsToday) void (v ? patch<Cardio>(T.cardio, stepsToday.id, { steps: v }) : remove(T.cardio, stepsToday.id));
             else if (v) void save<Cardio>(T.cardio, { day, type: "Pas", steps: v });
           }} />
         <p className="text-sm text-muted">
@@ -298,7 +304,7 @@ export function CardioTab() {
             <li key={c.id} className="flex items-center justify-between gap-2">
               <span>{dayLabel(c.day)} · {c.type}</span>
               <span className="flex items-center gap-2 tabular-nums text-muted">
-                {c.type === "Pas" ? `${c.steps} pas` : `${c.minutes ? `${c.minutes} min` : ""}${c.km ? ` · ${fmt(c.km)} km` : ""}${c.km && c.minutes ? ` · ${fmt(c.minutes / c.km)} min/km` : ""}`}
+                {c.type === "Pas" ? `${c.steps ?? 0} pas` : `${c.minutes ? `${c.minutes} min` : ""}${c.km ? ` · ${fmt(c.km)} km` : ""}${c.km && c.minutes ? ` · ${pace(c.minutes / c.km)} min/km` : ""}`}
                 <button className="btn-ghost btn-sm" onClick={() => remove(T.cardio, c.id)} aria-label={`Supprimer ${c.type} du ${dayLabel(c.day)}`}>×</button>
               </span>
             </li>
