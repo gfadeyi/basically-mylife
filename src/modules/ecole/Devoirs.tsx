@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { useLiveQuery } from "dexie-react-hooks";
 import { patch, save, type Rec } from "../../core/db";
 import { attach, localFiles, openFile } from "../../core/localFiles";
-import { todayKey } from "../../core/platform";
+import { autoriserNotifications, todayKey } from "../../core/platform";
 import { Calendrier } from "./Calendrier";
 import { T, fmtJour, supprimerDevoir, useEcheances, useSubjects } from "./data";
 import { PRIORITES, STATUTS, TYPES, joursAvant, statutOf, statutPatch, type Echeance, type EcheanceType, type Statut } from "./revisions";
@@ -189,7 +189,7 @@ export function DevoirDialog({ edit, onClose, day }: { edit: Rec<Echeance> | nul
         <label className="col-span-2 flex flex-col gap-1"><span className="label">Rappel</span>
           <input className="input" type="datetime-local" value={f.remind ?? ""} onChange={(e) => {
             setF((x) => ({ ...x, remind: e.target.value || undefined, reminded: false }));
-            if (e.target.value && "Notification" in window && Notification.permission === "default") void Notification.requestPermission();
+            if (e.target.value) void autoriserNotifications().catch(() => {});
           }} /></label>
 
         <fieldset className="col-span-2 flex flex-col gap-1.5">

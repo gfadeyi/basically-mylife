@@ -3,6 +3,13 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-notifications", date: "2026-12-08", titre: "Résumé du jour",
+    points: [
+      "Réglages > Notifications : un résumé chaque jour à l'heure choisie (tâches, habitudes, échéances).",
+      "Sur l'appli PC, les rappels deviennent de vraies notifications Windows.",
+    ],
+  },
+  {
     id: "2026-12-bureau", date: "2026-12-08", titre: "Appli PC : barre système et raccourci",
     points: [
       "L'appli PC a son icône dans la barre système ; fermer la fenêtre l'y range, « Quitter » la ferme.",

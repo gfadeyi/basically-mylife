@@ -1,6 +1,8 @@
 import type { ModuleDefinition } from "../../core/module";
 import { filtrer } from "../../core/commands";
-import { save } from "../../core/db";
+import { alive, save } from "../../core/db";
+import { ligneProductivite } from "./resume";
+import type { Coche } from "./HabitudesTab";
 import { todayKey } from "../../core/platform";
 import type { Todo } from "./types";
 import { NotesTile } from "./NotesTile";
@@ -28,6 +30,12 @@ export const productivity: ModuleDefinition = {
     prod_budget_env: "",
   },
   page: ProductivitePage,
+  resume: async (jour) => ligneProductivite(
+    await alive<Todo>("todos").filter((t) => t.day <= jour && !t.done).toArray(),
+    await alive<{ days: number[]; archived?: 0 | 1 }>("prod_habitudes").toArray(),
+    new Set((await alive<Coche>("prod_habitudes_log").filter((c) => c.day === jour).toArray()).map((c) => c.id)), // id = `<habitude>:<jour>`
+    jour,
+  ),
   sections: TABS.map(({ id, label }) => ({ id, label })),
   // palette : le texte tapé devient une tâche du jour
   actions: (q) => [

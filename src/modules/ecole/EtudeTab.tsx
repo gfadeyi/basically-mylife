@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { alive, patch, remove, save, type Rec } from "../../core/db";
-import { systemNotify, todayKey } from "../../core/platform";
+import { autoriserNotifications, systemNotify, todayKey } from "../../core/platform";
 import { Markdown } from "../../components/Markdown";
 import { T, useSubjects } from "./data";
 import { addDays } from "./revisions";
@@ -87,7 +87,7 @@ function Pomodoro() {
     e.preventDefault();
     const s = subject.trim();
     if (!s) return;
-    if ("Notification" in window && Notification.permission === "default") void Notification.requestPermission();
+    void autoriserNotifications().catch(() => {});
     const t = Date.now();
     set({ phase: "focus", subject: s, startedAt: t, endsAt: t + focus * 60_000, focus, pause });
     setNow(t);

@@ -15,8 +15,9 @@ export interface Prefs {
   order: string[]; // tuiles « module.tuile » dans l'ordre choisi ; les nouvelles se placent après
   hidden: string[];
   sizes: Record<string, TileSize>;
+  resume: string; // heure du résumé du jour (« 08:00 »), "" = désactivé
 }
-export const PREFS_DEFAUT: Prefs = { theme: "sombre", motion: true, accents: {}, order: [], hidden: [], sizes: {} };
+export const PREFS_DEFAUT: Prefs = { theme: "sombre", motion: true, accents: {}, order: [], hidden: [], sizes: {}, resume: "" };
 
 // Une ligne par réglage (« pref.theme », « pref.order »…) : la synchro garde la plus récente de chaque ligne,
 // donc changer le thème sur un appareil n'efface pas le prénom ou la disposition choisis sur un autre.

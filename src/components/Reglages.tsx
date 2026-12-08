@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { modules } from "../modules/registry";
 import { DemarrageAuto } from "./Bureau";
+import { ReglagesNotifications } from "./Notifications";
 import { ACCENTS, accentOf, setPrefs, usePrefs, type Theme } from "../core/prefs";
 
 const THEMES: { id: Theme; label: string }[] = [{ id: "sombre", label: "Sombre" }, { id: "clair", label: "Clair" }, { id: "auto", label: "Comme le système" }];
@@ -60,6 +61,7 @@ export function Reglages() {
           ))}
         </ul>
       </section>
+      <ReglagesNotifications />
       <DemarrageAuto />
     </div>
   );

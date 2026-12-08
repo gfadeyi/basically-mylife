@@ -9,6 +9,7 @@
     "core:default",
     "opener:default",
     "process:allow-restart",
+    "notification:default",
     "updater:default",
     "autostart:allow-enable",
     "autostart:allow-disable",

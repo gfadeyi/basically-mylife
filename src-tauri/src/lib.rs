@@ -99,6 +99,8 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         // Redémarrage de l'appli après une mise à jour.
         .plugin(tauri_plugin_process::init())
+        // Notifications Windows (rappels, fin de focus, résumé du jour).
+        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![enregistrer_prompt, raccourci_global])
         .setup(|app| {
             // Mises à jour automatiques : actives seulement dans les builds GitHub Actions,

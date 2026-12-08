@@ -36,4 +36,6 @@ export interface ModuleDefinition {
   sections?: { id: string; label: string }[];
   /** Composant invisible toujours monté, quelle que soit la page (rappels…). */
   service?: ComponentType;
+  /** Ligne du résumé du jour (notification à l'heure choisie dans Réglages) ; null si rien à signaler. */
+  resume?: (jour: string) => Promise<string | null>;
 }
