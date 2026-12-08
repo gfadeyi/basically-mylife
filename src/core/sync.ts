@@ -60,11 +60,30 @@ const PULL_OVERLAP_MS = 10_000;
  * Cycle complet avec un adaptateur distant : tirer, fusionner, pousser les changements locaux.
  * `scope` isole les curseurs par compte (ex. id utilisateur Supabase).
  */
-export async function syncWith(adapter: SyncAdapter, scope = "default"): Promise<number> {
+const cursorKeys = (adapter: SyncAdapter, scope: string) => ({
   // curseur serveur déjà reçu, propre à la version du schéma : un appareil mis à jour retire tout une fois,
   // pour récupérer les tables qu'il ignorait avant (mergeSnapshot les avait sautées)
-  const pullKey = `bml:lastPull:v${SCHEMA_VERSION}:${adapter.name}:${scope}`;
-  const pushKey = `bml:lastPush:${adapter.name}:${scope}`; // horloge locale du dernier envoi réussi
+  pullKey: `bml:lastPull:v${SCHEMA_VERSION}:${adapter.name}:${scope}`,
+  pushKey: `bml:lastPush:${adapter.name}:${scope}`, // horloge locale du dernier envoi réussi
+});
+
+/** Oublie les curseurs : la prochaine synchro retire tout le cloud et renvoie toute la base locale. */
+export function resetSyncCursors(adapter: SyncAdapter, scope = "default"): void {
+  const { pullKey, pushKey } = cursorKeys(adapter, scope);
+  localStorage.removeItem(pullKey);
+  localStorage.removeItem(pushKey);
+}
+
+async function localIsEmpty(): Promise<boolean> {
+  for (const t of db.tables) if ((await t.count()) > 0) return false;
+  return true;
+}
+
+export async function syncWith(adapter: SyncAdapter, scope = "default"): Promise<number> {
+  const { pullKey, pushKey } = cursorKeys(adapter, scope);
+  // Le navigateur (iOS surtout) peut vider IndexedDB sans toucher au localStorage :
+  // base vide mais curseurs présents => on repart de zéro pour tout récupérer.
+  if (Number(localStorage.getItem(pullKey) ?? 0) > 0 && (await localIsEmpty())) resetSyncCursors(adapter, scope);
   const lastPull = Number(localStorage.getItem(pullKey) ?? 0);
   const lastPush = Number(localStorage.getItem(pushKey) ?? 0);
   const startedAt = Date.now();

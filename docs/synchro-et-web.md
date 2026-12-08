@@ -114,6 +114,14 @@ En cas de pastille **Erreur de synchro**, clique dessus : le message exact s'aff
 - `Invalid login credentials` → e-mail / mot de passe du compte créé en 1.3.
 - Rien ne se passe sur le web → vérifie que les secrets `VITE_SUPABASE_*` sont bien créés, puis relance le workflow.
 
+## Téléphone (appli installée sur l'écran d'accueil)
+
+- Sur iPhone, l'appli installée a **son propre stockage, séparé de Safari** : il faut s'y connecter une fois (bouton « Cloud » ou bandeau orange), même si on l'est déjà dans Safari. La session reste ensuite ouverte.
+- Tant qu'un appareil n'est pas connecté, un bandeau orange l'indique en haut de l'accueil : ce qui est affiché n'est alors pas partagé.
+- La synchro est automatique : à l'ouverture, au retour sur l'appli, ~1 s après chaque modification, quand l'appli passe en arrière-plan, toutes les 30 s et en temps réel.
+- « Tout resynchroniser » (panneau Cloud) récupère tout le cloud et renvoie toutes les données de l'appareil : utile si un appareil semble en retard.
+- Si la session se perd souvent : Supabase > Authentication > Sessions (ou Settings) > augmenter « Refresh token reuse interval » (ex. 60 s). Un téléphone suspendu pendant un rafraîchissement de jeton peut sinon être déconnecté.
+
 ## Comment la fusion fonctionne
 
 - Pour un même élément, la **modification la plus récente gagne** ; les suppressions se propagent.

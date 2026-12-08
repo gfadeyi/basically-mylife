@@ -16,6 +16,9 @@ if (import.meta.env.PROD && !isDesktop && "serviceWorker" in navigator) {
   window.addEventListener("load", () => void navigator.serviceWorker.register(`./sw.js?v=${__BUILD_ID__}`));
 }
 
+// Demande au navigateur de ne pas effacer la base locale pour faire de la place (sans effet si refusé).
+if (!isDesktop) void navigator.storage?.persist?.().catch(() => undefined);
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

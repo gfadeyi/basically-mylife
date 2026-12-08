@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import { supabase } from "../core/supabase";
 import { downloadBackup, importBackup } from "../core/sync";
-import type { useSync } from "./useSync";
+import { LAST_EMAIL_KEY, type useSync } from "./useSync";
 
 const LABEL = {
   local: "Local uniquement",
@@ -9,13 +9,34 @@ const LABEL = {
   idle: "Synchronisé",
   syncing: "Synchronisation…",
   error: "Erreur de synchro",
+  offline: "Hors ligne",
 } as const;
 
-export function SyncBadge(props: { sync: ReturnType<typeof useSync>; onClick: () => void }) {
-  const { state } = props.sync;
-  const dot = state === "idle" ? "bg-lime" : state === "error" ? "bg-coral" : state === "syncing" ? "bg-sky animate-pulse" : "bg-muted";
+/** Bandeau bien visible quand cet appareil n'est pas relié au cloud : ses données ne sont alors pas partagées. */
+export function SignedOutBanner(props: { sync: ReturnType<typeof useSync>; onClick: () => void }) {
+  const { sync } = props;
+  if (!supabase || !sync.ready || sync.session) return null;
   return (
-    <button className="btn btn-sm shrink-0" onClick={props.onClick}>
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-coral/50 bg-coral/10 px-4 py-3 text-sm"
+    >
+      <p>
+        <strong className="text-coral">{sync.lost ? "Session cloud expirée." : "Cet appareil n'est pas connecté au cloud."}</strong>{" "}
+        Ce que tu vois ici n'est pas synchronisé avec tes autres appareils. Connecte-toi : tes données locales seront fusionnées, rien n'est perdu.
+      </p>
+      <button className="btn btn-sm shrink-0" onClick={props.onClick}>Se connecter</button>
+    </div>
+  );
+}
+
+export function SyncBadge(props: { sync: ReturnType<typeof useSync>; onClick: () => void }) {
+  const { state, lastSync } = props.sync;
+  const dot =
+    state === "idle" ? "bg-lime" : state === "error" || state === "signed-out" ? "bg-coral" : state === "syncing" ? "bg-sky animate-pulse" : "bg-muted";
+  const title = lastSync ? `Dernière synchro : ${lastSync.toLocaleTimeString("fr-FR")}` : undefined;
+  return (
+    <button className="btn btn-sm shrink-0" onClick={props.onClick} title={title}>
       <span className={`h-2 w-2 rounded-full ${dot}`} />
       {LABEL[state]}
     </button>
@@ -24,7 +45,7 @@ export function SyncBadge(props: { sync: ReturnType<typeof useSync>; onClick: ()
 
 export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: () => void }) {
   const { sync } = props;
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => localStorage.getItem(LAST_EMAIL_KEY) ?? "");
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -32,7 +53,7 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
   async function signIn(e: FormEvent) {
     e.preventDefault();
     const { error } = await supabase!.auth.signInWithPassword({ email, password });
-    setMsg(error ? error.message : "Connecté.");
+    setMsg(error ? error.message : "Connecté. Synchronisation en cours…");
   }
 
   async function onImport(file?: File) {
@@ -66,8 +87,9 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
           )}
           {supabase && !sync.session && (
             <form onSubmit={signIn} className="space-y-2">
-              <input className="input" type="email" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <input className="input" type="password" placeholder="Mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <p className="text-sm text-muted">Une seule fois par appareil : la session reste ensuite ouverte.</p>
+              <input className="input" type="email" autoComplete="username" placeholder="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input className="input" type="password" autoComplete="current-password" placeholder="Mot de passe" value={password} onChange={(e) => setPassword(e.target.value)} />
               <button className="btn-accent w-full">Se connecter</button>
             </form>
           )}
@@ -80,9 +102,20 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
                 Dernière synchro : {sync.lastSync ? sync.lastSync.toLocaleTimeString("fr-FR") : "—"}
               </p>
               {sync.error && <p className="text-coral">{sync.error}</p>}
-              <div className="flex gap-2">
+              <p className="text-muted">Automatique : à l'ouverture, à chaque modification et dès qu'un autre appareil change quelque chose.</p>
+              <div className="flex flex-wrap gap-2">
                 <button className="btn-accent" onClick={sync.run}>Synchroniser maintenant</button>
-                <button className="btn" onClick={() => supabase!.auth.signOut()}>Déconnexion</button>
+                <button
+                  className="btn"
+                  title="Récupère tout le cloud et renvoie toutes les données de cet appareil"
+                  onClick={async () => {
+                    const ok = await sync.fullResync();
+                    setMsg(ok ? "Resynchronisation complète terminée." : "Resynchronisation impossible : vérifie la connexion puis réessaie.");
+                  }}
+                >
+                  Tout resynchroniser
+                </button>
+                <button className="btn-ghost" onClick={sync.signOut}>Déconnexion</button>
               </div>
             </div>
           )}
