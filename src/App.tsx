@@ -14,15 +14,18 @@ import { Nouveautes, nonVues } from "./components/Nouveautes";
 import { usePaletteBureau } from "./components/Bureau";
 import { useResumeQuotidien } from "./components/Notifications";
 import { Accueil, useAccueil } from "./components/Accueil";
+import { modulesActifs, useProfil } from "./core/profil";
+import { MonProfil } from "./components/MonProfil";
 
-/** Pages et onglets de tous les modules, pour la palette. */
-const COMMANDES: Commande[] = [
+/** Pages et onglets des modules actifs, pour la palette. */
+const commandesDe = (actifs: ModuleDefinition[]): Commande[] => [
   { id: "p-auj", label: "Aujourd'hui", group: "Aller à", href: "#/aujourdhui" },
   { id: "p-tout", label: "Accueil (toutes les tuiles)", group: "Aller à", href: "#/", keywords: "tout hub" },
+  { id: "p-profil", label: "Mon profil", group: "Aller à", href: "#/profil", keywords: "compte nom modules activer desactiver role" },
   { id: "p-reg", label: "Réglages", group: "Aller à", href: "#/reglages", keywords: "prenom theme couleur animations" },
   { id: "p-donnees", label: "Données : corbeille et sauvegardes", group: "Aller à", href: "#/donnees", keywords: "corbeille restaurer supprime sauvegarde export import backup" },
   { id: "p-new", label: "Nouveautés", group: "Aller à", href: "#/nouveautes", keywords: "version changements" },
-  ...modules.flatMap((m) => [
+  ...actifs.flatMap((m) => [
     { id: `m-${m.id}`, label: m.name, group: "Module", href: `#/${m.id}` },
     ...(m.sections ?? []).map((s) => ({ id: `m-${m.id}-${s.id}`, label: `${m.name} : ${s.label}`, group: "Onglet", href: `#/${m.id}/${s.id}` })),
   ]),
@@ -97,7 +100,7 @@ function useIntro() {
 }
 
 type Placed = { key: string; m: ModuleDefinition; t: TileDefinition };
-const allTiles: Placed[] = modules.flatMap((m) => m.tiles.map((t) => ({ key: `${m.id}.${t.id}`, m, t })));
+const tuilesDe = (actifs: ModuleDefinition[]): Placed[] => actifs.flatMap((m) => m.tiles.map((t) => ({ key: `${m.id}.${t.id}`, m, t })));
 
 const SIZES: { id: TileSize; label: string }[] = [
   { id: "s", label: "Petite" }, { id: "wide", label: "Large" }, { id: "tall", label: "Haute" }, { id: "l", label: "Grande" },
@@ -110,6 +113,11 @@ export default function App() {
   useEntretienDonnees();
   const prefs = usePrefs();
   useApplyPrefs(prefs);
+  const profil = useProfil(sync.session?.user.id, sync.ready);
+  // modules désactivés : ni page, ni tuile, ni palette, ni service (leurs données restent, intactes)
+  const actifs = useMemo(() => modulesActifs(modules, prefs.modulesOff, profil.role), [prefs.modulesOff, profil.role]);
+  const allTiles = useMemo(() => tuilesDe(actifs), [actifs]);
+  const COMMANDES = useMemo(() => commandesDe(actifs), [actifs]);
   const [syncOpen, setSyncOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const intro = useIntro();
@@ -124,7 +132,7 @@ export default function App() {
   usePaletteBureau(useCallback(() => setPalette(true), []));
   const seen = useCallback(() => setNouveau(false), []);
   const actions = useCallback((q: string) => [
-    ...modules.flatMap((m) => m.actions?.(q) ?? []),
+    ...actifs.flatMap((m) => m.actions?.(q) ?? []),
     ...filtrer([
       { id: "a-clair", label: "Passer en thème clair", group: "Action", keywords: "theme jour", run: () => setPrefs(() => ({ theme: "clair" })) },
       { id: "a-sombre", label: "Passer en thème sombre", group: "Action", keywords: "theme nuit", run: () => setPrefs(() => ({ theme: "sombre" })) },
@@ -132,11 +140,11 @@ export default function App() {
       { id: "a-sync", label: "Synchronisation", group: "Action", keywords: "cloud compte connexion", run: () => setSyncOpen(true) },
       { id: "a-aide", label: "Raccourcis clavier", group: "Action", keywords: "aide clavier", run: () => setAide(true) },
     ], q),
-  ], []);
+  ], [actifs]);
 
   const head = route?.split("/")[0] ?? "";
-  const current = modules.find((m) => m.id === head) ?? null; // #/sport/seance -> module sport
-  const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" || head === "donnees" ? head : null;
+  const current = actifs.find((m) => m.id === head) ?? null; // #/sport/seance -> module sport
+  const special = head === "aujourdhui" || head === "reglages" || head === "nouveautes" || head === "donnees" || head === "profil" ? head : null;
   const Page = current?.page;
   // sur la page d'un module, toutes ses tuiles s'affichent (le masquage ne vaut que pour l'accueil, où on peut l'annuler)
   const { shown, hidden } = arrange(current ? allTiles.filter((x) => x.m === current) : allTiles, current ? { ...prefs, hidden: [] } : prefs);
@@ -144,7 +152,7 @@ export default function App() {
   const nav = [
     { href: "#/aujourdhui", label: "Aujourd'hui", on: special === "aujourdhui", accent: "var(--color-text)" },
     { href: "#/", label: "Tout", on: !current && !special, accent: "var(--color-text)" },
-    ...modules.map((m) => ({ href: `#/${m.id}`, label: m.name, on: current?.id === m.id, accent: accentOf(m, prefs) })),
+    ...actifs.map((m) => ({ href: `#/${m.id}`, label: m.name, on: current?.id === m.id, accent: accentOf(m, prefs) })),
   ];
 
   return (
@@ -166,7 +174,7 @@ export default function App() {
           {nav.map((n) => (
             <a key={n.href} href={n.href} aria-current={n.on ? "page" : undefined} className={`chip max-md:hidden ${n.on ? "chip-on" : ""}`} style={{ "--accent": n.accent } as CSSProperties}>{n.label}</a>
           ))}
-          {modules.map((m) => m.badge && <m.badge key={`badge-${m.id}`} />)}
+          {actifs.map((m) => m.badge && <m.badge key={`badge-${m.id}`} />)}
           {nouveau && <a href="#/nouveautes" className="chip chip-on" style={{ "--accent": "var(--color-lime)" } as CSSProperties}>Nouveautés</a>}
           <button className="chip" onClick={() => setPalette(true)} aria-label="Palette de commandes (Ctrl + K)" title="Ctrl + K">
             Rechercher <kbd className="ml-1.5 font-sans text-muted max-md:hidden">Ctrl K</kbd>
@@ -185,6 +193,12 @@ export default function App() {
         <main className="flex-1"><Donnees /></main>
       ) : special === "nouveautes" ? (
         <main className="flex-1"><Nouveautes onSeen={seen} /></main>
+      ) : !current && modules.some((m) => m.id === head) ? (
+        <main className="flex-1">
+          <p className="card max-w-xl text-sm">Le module « {modules.find((m) => m.id === head)!.name} » est retiré de ton affichage. Ses données sont intactes : <a className="underline" href="#/profil">remets-le dans Mon profil</a>.</p>
+        </main>
+      ) : special === "profil" ? (
+        <main className="flex-1"><MonProfil profil={profil} session={sync.session} /></main>
       ) : special === "reglages" ? (
         <main className="flex-1"><Reglages /></main>
       ) : special === "aujourdhui" ? (
@@ -242,11 +256,11 @@ export default function App() {
         </ul>
       </nav>
 
-      {modules.map((m) => m.service && <m.service key={m.id} />)}
+      {actifs.map((m) => m.service && <m.service key={m.id} />)}
       {syncOpen && <SyncPanel sync={sync} onClose={() => setSyncOpen(false)} />}
       {palette && <Palette commandes={COMMANDES} actions={actions} onClose={() => setPalette(false)} />}
       {aide && <AideRaccourcis onClose={() => setAide(false)} />}
-      {accueillir && <Accueil themeActuel={prefs.theme} />}
+      {accueillir && <Accueil themeActuel={prefs.theme} role={profil.role} />}
     </div>
   );
 }

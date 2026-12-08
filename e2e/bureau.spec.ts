@@ -3,7 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 test("navigateur : pas de réglage PC", async ({ page }) => {
   await page.goto("#/reglages");
-  await expect(page.getByRole("heading", { name: "Profil et apparence" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Apparence" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Appli PC" })).toHaveCount(0);
 });
 

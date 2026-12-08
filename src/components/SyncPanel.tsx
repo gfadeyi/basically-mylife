@@ -68,6 +68,12 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
   const [password, setPassword] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [mode, setMode] = useState<"connexion" | "inscription">("connexion");
+  const { onClose } = props;
+  useEffect(() => { // Échap ferme, comme les autres fenêtres
+    const on = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [onClose]);
   const [code, setCode] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 

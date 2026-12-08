@@ -3,6 +3,13 @@ import { useEffect } from "react";
 /** Journal des nouveautés, du plus récent au plus ancien. Ajouter une entrée en tête à chaque version visible. */
 export const NOUVEAUTES: { id: string; date: string; titre: string; points: string[] }[] = [
   {
+    id: "2026-12-profil", date: "2026-12-08", titre: "Mon profil et modules au choix",
+    points: [
+      "Nouvelle page Mon profil (depuis Réglages ou la recherche) : prénom, nom visible des autres, compte.",
+      "Choisis les modules affichés : un module retiré disparaît partout, ses données restent.",
+    ],
+  },
+  {
     id: "2026-12-comptes", date: "2026-12-08", titre: "Comptes sur invitation",
     points: [
       "On peut créer un compte avec un code d'invitation (Cloud > « J'ai un code d'invitation »).",

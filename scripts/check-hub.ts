@@ -92,3 +92,15 @@ console.log("check-hub : OK");
   assert.match(verifierInscription({})!, /e-mail/);
   console.log("check-hub (invitations) : OK");
 }
+
+{
+  const { modulesActifs, OBLIGATOIRES_PROPRIO } = await import("../src/core/modulesActifs.ts");
+  const tous = ["productivity", "ecole", "sport", "career", "infos", "gaming"].map((id) => ({ id }));
+  const ids = (l: { id: string }[]) => l.map((m) => m.id);
+  assert.deepEqual(ids(modulesActifs(tous, undefined, null)), ids(tous));
+  assert.deepEqual(ids(modulesActifs(tous, ["sport", "gaming"], "user")), ["productivity", "ecole", "career", "infos"]);
+  assert.deepEqual(ids(modulesActifs(tous, ["sport", "gaming"], "owner")), ["productivity", "ecole", "sport", "career", "infos"]); // sport imposé
+  assert.deepEqual(ids(modulesActifs(tous, ids(tous), "user")), ["productivity"]); // jamais vide
+  assert.equal(OBLIGATOIRES_PROPRIO.length, 4);
+  console.log("check-hub (modules au choix) : OK");
+}

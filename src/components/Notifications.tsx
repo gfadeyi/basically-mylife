@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { modules } from "../modules/registry";
 import { autoriserNotifications, etatNotifications, systemNotify, todayKey, type EtatNotifications } from "../core/platform";
 import { setPrefs, usePrefs } from "../core/prefs";
+import { modulesActifs, roleEnCache } from "../core/profil";
 import { composerResume, resumeDu } from "../core/resume";
 
 // Jour du dernier résumé envoyé, propre à cet appareil (chaque appareil autorisé reçoit le sien).
@@ -11,15 +12,16 @@ const DEPUIS = "bml:resume-depuis";
 const lire = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const regle = () => { try { localStorage.setItem(DEPUIS, String(Date.now())); } catch { /* rien */ } };
 
-/** Texte du résumé du jour, assemblé à partir des modules ; null si rien à signaler. */
-export async function resumeDuJour(jour = todayKey()): Promise<string | null> {
-  const lignes = await Promise.all(modules.map((m) => m.resume?.(jour).then((l) => (l ? `${m.name} : ${l}` : null)).catch(() => null)));
+/** Texte du résumé du jour, assemblé à partir des modules actifs ; null si rien à signaler. */
+export async function resumeDuJour(off: string[] | undefined, jour = todayKey()): Promise<string | null> {
+  const lignes = await Promise.all(modulesActifs(modules, off, roleEnCache()).map((m) => m.resume?.(jour).then((l) => (l ? `${m.name} : ${l}` : null)).catch(() => null)));
   return composerResume(lignes);
 }
 
 /** Envoie le résumé à l'heure choisie, une fois par jour et par appareil, tant que l'appli est ouverte. */
 export function useResumeQuotidien() {
-  const { resume } = usePrefs();
+  const { resume, modulesOff } = usePrefs();
+  const coupes = (modulesOff ?? []).join(","); // valeur stable : le tableau change à chaque lecture des réglages
   useEffect(() => {
     if (!resume) return;
     let enCours = false;
@@ -31,14 +33,14 @@ export function useResumeQuotidien() {
         // non autorisées (encore à la question, bloquées) : pas marqué envoyé, réessayé ensuite
         if ((await etatNotifications().catch(() => "unsupported")) !== "granted") return;
         localStorage.setItem(ENVOYE, jour); // marqué avant l'envoi : deux onglets ne l'envoient pas deux fois
-        const texte = await resumeDuJour(jour);
+        const texte = await resumeDuJour(coupes ? coupes.split(",") : [], jour);
         systemNotify("Ta journée", texte ?? "Rien de prévu aujourd'hui. Bonne journée !");
       } catch { /* sans stockage : pas de résumé plutôt qu'un résumé répété */ } finally { enCours = false; }
     };
     void verifier();
     const id = window.setInterval(verifier, 30_000);
     return () => window.clearInterval(id);
-  }, [resume]);
+  }, [resume, coupes]);
 }
 
 const ETATS: Record<EtatNotifications, string> = {
@@ -58,7 +60,7 @@ export function ReglagesNotifications() {
     setEtat(await autoriserNotifications().catch((): EtatNotifications => "unsupported"));
   }
   async function essayer() {
-    const t = (await resumeDuJour()) ?? "Rien de prévu aujourd'hui. Bonne journée !";
+    const t = (await resumeDuJour(p.modulesOff)) ?? "Rien de prévu aujourd'hui. Bonne journée !";
     setApercu(t);
     systemNotify("Ta journée", t);
   }

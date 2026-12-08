@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-test("réglages : prénom, thème clair, couleur d'un module, animations", async ({ page }) => {
-  await page.goto("#/reglages");
+test("réglages : prénom (Mon profil), thème clair, couleur d'un module, animations", async ({ page }) => {
+  await page.goto("#/profil");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^(Bonjour|Bon après-midi|Bonsoir|Encore debout)\.\d/);
   await page.getByLabel("Prénom ou surnom (affiché dans le bonjour)").fill("Sam");
   await page.getByLabel("Prénom ou surnom (affiché dans le bonjour)").blur();
   await expect(page.getByRole("heading", { level: 1 })).toContainText(", Sam.");
+  await page.goto("#/reglages");
   await page.getByText("Clair", { exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "clair");
   await page.getByRole("group", { name: "Couleur de Sport" }).getByTitle("Violet").click();
