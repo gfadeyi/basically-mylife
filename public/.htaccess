@@ -8,14 +8,19 @@ RewriteCond %{HTTPS} !=on
 RewriteCond %{HTTP:X-Forwarded-Proto} !=https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
-# index.html jamais en cache : un nouveau déploiement est pris en compte au prochain chargement
+# Manifest de la PWA : type attendu par les navigateurs
+AddType application/manifest+json .webmanifest
+
+# index.html, service worker et manifest jamais en cache (navigateur ni Cloudflare, qui respecte no-cache) :
+# un nouveau déploiement est pris en compte au prochain chargement, et le service worker se met à jour.
 <IfModule mod_headers.c>
-  <Files "index.html">
+  <FilesMatch "^(index\.html|sw\.js|manifest\.webmanifest)$">
     Header set Cache-Control "no-cache"
-  </Files>
+  </FilesMatch>
 </IfModule>
 
-# Fichiers versionnés (nom avec empreinte) : cache long
+# Fichiers versionnés (nom avec empreinte) : cache long.
+# Attention : un nom comme « apple-touch-icon.png » correspondrait aussi ; d'où les noms courts dans icons/.
 <IfModule mod_headers.c>
   <FilesMatch "^.+-[A-Za-z0-9_-]{8,}\.(js|css|woff2?|png|svg)$">
     Header set Cache-Control "public, max-age=31536000, immutable"

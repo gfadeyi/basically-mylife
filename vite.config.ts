@@ -17,5 +17,7 @@ export default defineConfig({
   // Ne chercher les dépendances qu'à partir de index.html (sinon Vite parcourt aussi src-tauri/target).
   optimizeDeps: { entries: ["index.html"] },
   envPrefix: ["VITE_", "TAURI_ENV_"],
+  // Identifiant du build : l'appli enregistre sw.js?v=<id>, donc chaque déploiement installe un service worker neuf avec son propre cache.
+  define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
   build: { target: "es2022", outDir: "dist" },
 });
