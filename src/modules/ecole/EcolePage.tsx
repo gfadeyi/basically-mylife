@@ -4,12 +4,14 @@ import { AgendaRevisions, Revisions } from "./PlanningRevisions";
 import { Notes } from "./NotesTab";
 import { AlternanceTab, EdtTab } from "./EdtTab";
 import { AbsencesTab, ProjetsTab } from "./VieScolaire";
+import { EtudeTab } from "./EtudeTab";
 
 const TABS = [
   { id: "devoirs", label: "Devoirs", C: Devoirs },
   { id: "examens", label: "Examens", C: Revisions },
   { id: "revisions", label: "Révisions", C: AgendaRevisions },
   { id: "notes", label: "Notes", C: Notes },
+  { id: "etude", label: "Étude", C: EtudeTab },
   { id: "edt", label: "Emploi du temps", C: EdtTab },
   { id: "alternance", label: "Alternance", C: AlternanceTab },
   { id: "absences", label: "Absences", C: AbsencesTab },

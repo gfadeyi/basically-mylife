@@ -25,3 +25,16 @@ export const httpFetch: typeof fetch = async (input, init) => {
 
 export const todayKey = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/**
+ * Notification système si l'appareil l'autorise. Sur Android, `new Notification` est interdit dans une page :
+ * on passe alors par le service worker, et un échec ne casse jamais l'appli.
+ */
+export function systemNotify(title: string, body: string): void {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    new Notification(title, { body });
+  } catch {
+    void navigator.serviceWorker?.ready.then((r) => r.showNotification(title, { body })).catch(() => {});
+  }
+}

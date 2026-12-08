@@ -70,7 +70,7 @@ test("notes : moyenne, objectif et note nécessaire", async ({ page }) => {
 });
 
 test("accessibilité de la page École", async ({ page }) => {
-  for (const tab of ["devoirs", "examens", "revisions", "notes", "edt", "alternance", "absences", "projets"]) {
+  for (const tab of ["devoirs", "examens", "revisions", "notes", "etude", "edt", "alternance", "absences", "projets"]) {
     await page.goto(`#/ecole/${tab}`);
     await page.waitForTimeout(200);
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
@@ -132,4 +132,56 @@ test("absences et projets de groupe", async ({ page }) => {
   await expect(p).toContainText("0/1 tâches");
   await p.getByLabel("Tâche faite : Installer le serveur").click();
   await expect(p).toContainText("1/1 tâches");
+});
+
+test("étude : Pomodoro compté par matière, fiches et quiz, notes de cours en Markdown", async ({ page }) => {
+  await page.goto("#/ecole/etude");
+  // Pomodoro : on démarre puis on avance l'horloge du minuteur pour simuler une séance finie
+  await page.getByRole("button", { name: "Pomodoro" }).click();
+  await page.getByLabel("Matière").fill("Réseaux");
+  await page.getByRole("button", { name: "Démarrer" }).click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  await page.evaluate(() => {
+    const m = JSON.parse(localStorage.getItem("ecole.pomodoro")!);
+    m.startedAt -= 25 * 60_000; m.endsAt = Date.now() - 1000;
+    localStorage.setItem("ecole.pomodoro", JSON.stringify(m));
+  });
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Temps révisé" })).toContainText("Réseaux");
+  await expect(page.getByRole("region", { name: "Temps révisé" })).toContainText("25 min");
+  await expect(page.getByRole("region", { name: "Minuteur" })).toContainText("Pause");
+
+  // fiches + quiz
+  await page.getByRole("button", { name: "Fiches" }).click();
+  const f = page.getByRole("form", { name: "Nouvelle fiche" });
+  for (const [q, a] of [["Port SSH ?", "22"], ["Port HTTPS ?", "443"]]) {
+    await f.getByLabel("Matière").fill("Réseaux");
+    await f.getByLabel("Question").fill(q);
+    await f.getByLabel("Réponse").fill(a);
+    await f.getByRole("button", { name: "+ Fiche" }).click();
+  }
+  await page.getByRole("button", { name: "Réviser 2 fiches" }).click();
+  await page.getByRole("button", { name: "Voir la réponse" }).click();
+  await page.getByRole("button", { name: "Je savais" }).click();
+  await page.getByRole("button", { name: "Voir la réponse" }).click();
+  await page.getByRole("button", { name: "À revoir" }).click();
+  await expect(page.getByRole("region", { name: "Résultat du quiz" })).toContainText("1/2");
+  await page.getByRole("button", { name: "Terminer" }).click();
+  await expect(page.getByText("boîte 2/5")).toBeVisible();
+  await expect(page.getByText("boîte 1/5")).toBeVisible();
+
+  // notes de cours : Markdown rendu sans HTML brut
+  await page.getByRole("button", { name: "Notes de cours" }).click();
+  await page.getByRole("button", { name: "+ Note" }).click();
+  await page.getByLabel("Titre").fill("VLAN");
+  await page.getByLabel("Contenu en Markdown").fill("# Les VLAN\n- **802.1Q**\n<img src=x onerror=alert(1)>\n\n```python\ndef f(): return 42\n```");
+  await page.getByRole("button", { name: "Aperçu" }).click();
+  const art = page.getByRole("region", { name: "Note de cours" }).locator("article");
+  await expect(art.getByRole("heading", { name: "Les VLAN" })).toBeVisible();
+  await expect(art.locator("strong")).toHaveText("802.1Q");
+  await expect(art.locator("img")).toHaveCount(0);
+  await expect(art.locator("pre .text-violet").first()).toHaveText("def");
+  await page.reload();
+  await page.getByRole("button", { name: /VLAN/ }).click();
+  await expect(page.getByRole("region", { name: "Note de cours" }).getByRole("heading", { name: "Les VLAN" })).toBeVisible();
 });

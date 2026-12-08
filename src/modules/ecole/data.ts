@@ -3,7 +3,7 @@ import { useEffect } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { alive, db, patch, remove, save, table } from "../../core/db";
 import { localFiles } from "../../core/localFiles";
-import { todayKey } from "../../core/platform";
+import { systemNotify, todayKey } from "../../core/platform";
 import { aRateUnCreneau, planifier, type Echeance, type Examen } from "./revisions";
 import type { Matiere, Note } from "./notes";
 import { RYTHME_DEFAUT, lieuDu, type Cours, type Lieu, type Rythme } from "./edt";
@@ -17,10 +17,14 @@ export const T = {
   reglages: "ecole_reglages",
   absences: "ecole_absences",
   projets: "ecole_projets",
+  pomodoro: "ecole_pomodoro",
+  fiches: "ecole_fiches",
+  coursNotes: "ecole_notes_cours",
 } as const;
 export const TABLES = {
   [T.echeances]: "date", [T.examens]: "date", [T.matieres]: "name", [T.notes]: "subject, date",
   [T.cours]: "start", [T.reglages]: "", [T.absences]: "date", [T.projets]: "",
+  [T.pomodoro]: "day", [T.fiches]: "due, subject", [T.coursNotes]: "subject",
 };
 
 export const useEcheances = () => useLiveQuery(() => alive<Echeance>(T.echeances).sortBy("date"), []);
@@ -48,7 +52,7 @@ export function useRappels() {
       const stamp = `${todayKey(now)}T${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
       const due = await alive<Echeance>(T.echeances).filter((e) => !!e.remind && !e.reminded && !e.done && e.remind <= stamp).toArray();
       for (const e of due) {
-        if ("Notification" in window && Notification.permission === "granted") new Notification(`Rappel · ${e.subject}`, { body: `${e.title} (pour le ${fmtJour(e.date)})` });
+        systemNotify(`Rappel · ${e.subject}`, `${e.title} (pour le ${fmtJour(e.date)})`);
         await patch<Echeance>(T.echeances, e.id, { reminded: true });
       }
     };
