@@ -3,13 +3,13 @@ import { autoVeille } from "../veille/run";
 // Tuiles Bento affichées sur l'accueil du hub.
 import { useMemo } from "react";
 import { useApplications, useOffers } from "../data";
-import { isDue, markFollowedUp, ACTIVE } from "../automation";
+import { isDue, interviewSoon, markFollowedUp, ACTIVE } from "../automation";
 import { updateApplication } from "../data";
 import { PROFILE_LIST } from "../profiles";
 import { STATUSES } from "../types";
-import { ProfileBadge, cx, fmtDate } from "./ui";
+import { ProfileBadge, fmtDate } from "./ui";
 import { openFollowupEmail } from "../relance";
-import { cvMatch } from "../match";
+import { pertinence } from "../match";
 
 const open = () => { location.hash = "#/career"; };
 
@@ -24,7 +24,10 @@ export function useCareerStats() {
       apps, by, total: apps.length, active: apps.filter((a) => ACTIVE.includes(a.status)).length,
       responseRate: sent ? Math.round((answered / sent) * 100) : 0,
       byProfile: PROFILE_LIST.map((p) => ({ p, n: apps.filter((a) => a.profile === p.id).length })),
-      due: apps.filter((a) => isDue(a, 2)).sort((a, b) => (a.nextFollowupAt ?? "").localeCompare(b.nextFollowupAt ?? "")),
+      today: {
+        due: apps.filter((a) => isDue(a)).sort((a, b) => (a.nextFollowupAt ?? "").localeCompare(b.nextFollowupAt ?? "")),
+        interviews: apps.filter((a) => interviewSoon(a)).sort((a, b) => a.rdv!.at!.localeCompare(b.rdv!.at!)),
+      },
     };
   }, [apps]);
 }
@@ -53,42 +56,52 @@ const Stat = ({ n, label }: { n: number | string; label: string }) => (
   </p>
 );
 
-export function FollowupsTile() {
-  const { due } = useCareerStats();
+const rdvLabel = (at: string) =>
+  new Date(at).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+/** À faire aujourd'hui : relances dues (ou en retard) et entretiens des 3 prochains jours. */
+export function TodayTile() {
+  const { today: { due, interviews } } = useCareerStats();
+  if (due.length + interviews.length === 0) return <div className="flex h-full"><p className="m-auto text-sm text-muted">Rien à faire aujourd'hui.</p></div>;
   return (
-    <div className="flex h-full flex-col">
-      {due.length === 0 ? <p className="m-auto text-sm text-muted">Rien à relancer.</p> : (
-        <ul className="max-h-60 divide-y divide-line overflow-y-auto">
-          {due.map((a) => (
-            <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{a.company}</p>
-                <p className={cx("truncate text-xs", isDue(a) ? "text-amber" : "text-muted")}>{fmtDate(a.nextFollowupAt)} · {a.position}</p>
-              </div>
-              <button onClick={() => openFollowupEmail(a)} title="Ouvre un e-mail de relance pré-écrit" className="btn btn-sm">E-mail</button>
-              <button onClick={() => updateApplication(a.id, markFollowedUp(a))} className="btn btn-sm">Fait</button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+    <ul className="max-h-60 divide-y divide-line overflow-y-auto">
+      {interviews.map((a) => (
+        <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">Entretien · {a.company}</p>
+            <p className="truncate text-xs text-violet">{rdvLabel(a.rdv!.at!)}</p>
+          </div>
+          <button onClick={open} className="btn btn-sm">Ouvrir</button>
+        </li>
+      ))}
+      {due.map((a) => (
+        <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">Relance · {a.company}</p>
+            <p className="truncate text-xs text-amber">{fmtDate(a.nextFollowupAt)} · {a.position}</p>
+          </div>
+          <button onClick={() => openFollowupEmail(a)} title="Ouvre un e-mail de relance pré-écrit" className="btn btn-sm">E-mail</button>
+          <button onClick={() => updateApplication(a.id, markFollowedUp(a))} className="btn btn-sm">Relancé</button>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 export function OffersTile() {
   useEffect(() => { void autoVeille(); }, []);
   const offers = useOffers();
-  // Top du jour : pertinence (profil, IDF, alternance) + correspondance avec ton CV, offres des dernières 24 h d'abord.
-  const day = Date.now() - 24 * 3600_000;
-  const rank = (o: (typeof offers)[number]) => o.score + (cvMatch(o).score ?? 50) + (Date.parse(o.fetchedAt) > day ? 40 : 0);
-  const fresh = offers.filter((o) => o.status === "new" && o.inIdf && o.score > 0).sort((a, b) => rank(b) - rank(a));
+  // Top du jour : triées par pertinence (veille + correspondance avec ton CV), les plus récentes d'abord à égalité.
+  const fresh = useMemo(() => offers.filter((o) => o.status === "new" && o.inIdf && o.score > 0)
+    .map((o) => ({ ...o, pert: pertinence(o) }))
+    .sort((a, b) => b.pert - a.pert || b.fetchedAt.localeCompare(a.fetchedAt)), [offers]);
   return (
     <button onClick={open} className="flex h-full w-full flex-col text-left">
       <p className="mb-3 text-sm text-muted">{fresh.length} nouvelle(s) en Île-de-France, les 5 meilleures :</p>
       <ul className="space-y-2 overflow-hidden">
         {fresh.slice(0, 5).map((o) => (
           <li key={o.id} className="flex items-center gap-3 text-sm">
-            <span className="w-7 shrink-0 text-right font-semibold tabular-nums text-[var(--accent)]">{o.score}</span>
+            <span title="Pertinence sur 100" className="w-7 shrink-0 text-right font-semibold tabular-nums text-[var(--accent)]">{o.pert}</span>
             <span className="truncate">{o.title}</span>
             <span className="ml-auto shrink-0"><ProfileBadge id={o.profile} /></span>
           </li>

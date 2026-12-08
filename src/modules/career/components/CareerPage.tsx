@@ -5,7 +5,7 @@ import type { Application } from "../types";
 import { ApplicationDrawer } from "./ApplicationDrawer";
 import { OffersPanel } from "./OffersPanel";
 import { Pipeline } from "./Pipeline";
-import { FollowupsTile, StatsTile, useCareerStats } from "./Tiles";
+import { StatsTile, TodayTile, useCareerStats } from "./Tiles";
 import { Card } from "./ui";
 import { LinkImport } from "./LinkImport";
 
@@ -31,7 +31,7 @@ export default function CareerPage() {
     <div className="grid grid-flow-dense grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
       <Card title="Alternance" className="md:col-span-2"><StatsTile /></Card>
 
-      <Card title="Relances à faire"><FollowupsTile /></Card>
+      <Card title="À faire aujourd'hui"><TodayTile /></Card>
 
       <Card title="Par profil">
         <div className="space-y-3">
