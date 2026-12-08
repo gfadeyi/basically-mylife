@@ -164,6 +164,7 @@ console.log("check-hub : OK");
   assert.match(messageMaj(new Error("plugin updater not found")), /sans mise à jour automatique/);
   assert.match(messageMaj(new Error("error sending request for url")), /injoignable/);
   assert.match(messageMaj("signature verification failed"), /signature valide/);
+  assert.match(messageMaj(new Error("Download request failed with status: 404 Not Found")), /introuvable sur le serveur/);
   assert.equal(messageMaj(undefined), "Erreur inconnue.");
   assert.match(dateDuBuild(new Date(2026, 11, 8, 15, 41).getTime().toString(36)) ?? "", /8 déc\. 2026.*15:41/);
   assert.equal(dateDuBuild("dev"), null);

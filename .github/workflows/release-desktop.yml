@@ -163,11 +163,16 @@ jobs:
             echo "::warning::Secrets IONOS absents : latest.json non publié, pas de mise à jour auto."; exit 0
           fi
           sudo apt-get install -y -qq lftp > /dev/null
-          # 1) le nouvel installeur (et suppression des anciens), 2) latest.json en dernier :
-          # l'appli ne voit jamais une version dont le fichier n'est pas encore en ligne.
-          lftp -c "set sftp:auto-confirm yes; set net:max-retries 3; \
-            open -u \"$USER\",\"$PASS\" sftp://$HOST; \
-            mkdir -p -f \"$DIR/updates\"; \
-            mirror --reverse --delete --exclude '^latest\.json$' --verbose=1 updates/ \"$DIR/updates\"; \
+          CO="set cmd:fail-exit yes; set sftp:auto-confirm yes; set net:max-retries 3; open -u \"$USER\",\"$PASS\" sftp://$HOST"
+          EXE="basically-mylife_${VERSION}_x64-setup.exe"
+          # 1) le nouvel installeur, 2) latest.json en dernier : l'appli ne voit jamais une version
+          # dont le fichier n'est pas encore en ligne.
+          lftp -c "$CO; mkdir -p -f \"$DIR/updates\"; \
+            put \"updates/$EXE\" -o \"$DIR/updates/$EXE\"; \
             put latest.json -o \"$DIR/updates/latest.json\""
+          # 3) on garde les 5 derniers installeurs : une appli qui a trouvé une version juste avant
+          # la suivante peut encore la télécharger (et elle relit latest.json avant d'installer).
+          VIEUX=$(lftp -c "$CO; cls -1 \"$DIR/updates/\"" | sed 's#.*/##' \
+            | grep -E '^basically-mylife_[0-9.]+_x64-setup\.exe$' | sort -V | head -n -5)
+          for f in $VIEUX; do lftp -c "$CO; rm \"$DIR/updates/$f\"" && echo "Retiré : $f"; done
           echo "Publié : version $VERSION"
