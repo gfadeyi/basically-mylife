@@ -109,8 +109,8 @@ export function SyncPanel(props: { sync: ReturnType<typeof useSync>; onClose: ()
                   className="btn"
                   title="Récupère tout le cloud et renvoie toutes les données de cet appareil"
                   onClick={async () => {
-                    await sync.fullResync();
-                    setMsg("Resynchronisation complète terminée.");
+                    const ok = await sync.fullResync();
+                    setMsg(ok ? "Resynchronisation complète terminée." : "Resynchronisation impossible : vérifie la connexion puis réessaie.");
                   }}
                 >
                   Tout resynchroniser

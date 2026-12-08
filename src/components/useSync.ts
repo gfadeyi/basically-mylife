@@ -50,43 +50,55 @@ export function useSync() {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  const running = useRef(false);
+  // cycle en cours : on peut l'attendre (resynchro complète, déconnexion)
+  const inflight = useRef<Promise<boolean> | null>(null);
   const again = useRef(false);
   const userId = session?.user.id;
 
-  const run = useCallback(async () => {
-    if (!supabase || !userId) return;
-    if (running.current) { again.current = true; return; } // un cycle à la fois
-    if (!navigator.onLine) { setState("offline"); return; }
-    running.current = true;
+  /** Lance un cycle (un seul à la fois) ; résout à vrai si la synchro a réussi. */
+  const run = useCallback((): Promise<boolean> => {
+    if (!supabase || !userId) return Promise.resolve(false);
+    if (inflight.current) { again.current = true; return inflight.current; }
+    if (!navigator.onLine) { setState("offline"); return Promise.resolve(false); }
     setState("syncing");
-    try {
-      do {
-        again.current = false;
-        await syncWith(supabaseAdapter, userId);
-      } while (again.current);
-      setLastSync(new Date());
-      setError(null);
-      setState("idle");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setState(navigator.onLine ? "error" : "offline");
-    } finally {
-      running.current = false;
-    }
+    inflight.current = (async () => {
+      try {
+        do {
+          again.current = false;
+          await syncWith(supabaseAdapter, userId);
+        } while (again.current);
+        setLastSync(new Date());
+        setError(null);
+        setState("idle");
+        return true;
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+        setState(navigator.onLine ? "error" : "offline");
+        return false;
+      } finally {
+        inflight.current = null;
+      }
+    })();
+    return inflight.current;
   }, [userId]);
 
   /** Repart de zéro : récupère tout le cloud et renvoie toutes les données de cet appareil. */
-  const fullResync = useCallback(async () => {
-    if (!userId) return;
+  const fullResync = useCallback(async (): Promise<boolean> => {
+    if (!userId) return false;
+    await inflight.current; // sinon le cycle en cours réécrirait les curseurs effacés
     resetSyncCursors(supabaseAdapter, userId);
-    await run();
+    return run();
   }, [userId, run]);
 
   const signOut = useCallback(async () => {
-    localStorage.setItem(MANUAL_SIGNOUT_KEY, "1");
+    await inflight.current;
     await run(); // pousse les derniers changements avant de partir
-    await supabase?.auth.signOut();
+    localStorage.setItem(MANUAL_SIGNOUT_KEY, "1");
+    const res = await supabase?.auth.signOut();
+    if (res?.error) {
+      localStorage.removeItem(MANUAL_SIGNOUT_KEY);
+      setError(res.error.message);
+    }
   }, [run]);
 
   useEffect(() => {
@@ -102,14 +114,21 @@ export function useSync() {
       window.clearTimeout(localTimer);
       localTimer = window.setTimeout(run, 800);
     });
-    const onVisibility = () => {
+    // retour sur l'appli : visibilitychange, focus et pageshow arrivent ensemble, on les regroupe
+    const soon = () => {
       window.clearTimeout(localTimer);
-      run(); // visible : on tire les nouveautés ; caché : on pousse tout de suite
+      localTimer = window.setTimeout(run, 300);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        window.clearTimeout(localTimer);
+        run(); // caché : on pousse tout de suite, avant que le téléphone ne suspende l'appli
+      } else soon();
     };
     const onOffline = () => setState("offline");
     document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", run);
-    window.addEventListener("pageshow", run);
+    window.addEventListener("focus", soon);
+    window.addEventListener("pageshow", soon);
     window.addEventListener("online", run);
     window.addEventListener("offline", onOffline);
 
@@ -129,8 +148,8 @@ export function useSync() {
       window.clearTimeout(localTimer);
       offLocal();
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", run);
-      window.removeEventListener("pageshow", run);
+      window.removeEventListener("focus", soon);
+      window.removeEventListener("pageshow", soon);
       window.removeEventListener("online", run);
       window.removeEventListener("offline", onOffline);
       supabase!.removeChannel(channel);

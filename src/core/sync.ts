@@ -83,7 +83,7 @@ export async function syncWith(adapter: SyncAdapter, scope = "default"): Promise
   const { pullKey, pushKey } = cursorKeys(adapter, scope);
   // Le navigateur (iOS surtout) peut vider IndexedDB sans toucher au localStorage :
   // base vide mais curseurs présents => on repart de zéro pour tout récupérer.
-  if (localStorage.getItem(pullKey) && (await localIsEmpty())) resetSyncCursors(adapter, scope);
+  if (Number(localStorage.getItem(pullKey) ?? 0) > 0 && (await localIsEmpty())) resetSyncCursors(adapter, scope);
   const lastPull = Number(localStorage.getItem(pullKey) ?? 0);
   const lastPush = Number(localStorage.getItem(pushKey) ?? 0);
   const startedAt = Date.now();
