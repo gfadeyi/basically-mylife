@@ -76,3 +76,38 @@ console.log("check-ecole : OK");
   assert.equal(noteNecessaire([], 12, 2), 12);
   console.log("check-ecole (espacé, notes) : OK");
 }
+
+// ---- Emploi du temps .ics et alternance ----
+{
+  const { parseIcs, icsDate, lieuDu, RYTHME_DEFAUT } = await import("../src/modules/ecole/edt.ts");
+  assert.equal(icsDate("20261208T083000"), "2026-12-08T08:30");
+  assert.equal(icsDate("20261208"), "2026-12-08T00:00");
+  assert.equal(icsDate("nimporte"), null);
+  const ics = [
+    "BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:a1", "SUMMARY:Réseaux\\, TP", "LOCATION:Salle B2",
+    "DTSTART;TZID=Europe/Paris:20261207T083000", "DTEND;TZID=Europe/Paris:20261207T103000",
+    "RRULE:FREQ=WEEKLY;COUNT=3", "EXDATE;TZID=Europe/Paris:20261214T083000", "END:VEVENT",
+    "BEGIN:VEVENT", "UID:b2", "SUMMARY:Anglais avec une description tr", " ès longue", "DTSTART:20261209T130000", "DTEND:20261209T150000",
+    "RRULE:FREQ=WEEKLY;BYDAY=WE,FR;UNTIL=20261212T000000", "END:VEVENT",
+    "BEGIN:VEVENT", "SUMMARY:Annulé", "STATUS:CANCELLED", "DTSTART:20261210T080000", "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+  const c = parseIcs(ics, "2027-06-30");
+  const res = c.filter((x) => x.uid === "a1");
+  assert.deepEqual(res.map((x) => x.start), ["2026-12-07T08:30", "2026-12-21T08:30"]); // 3 occurrences moins l'exception
+  assert.equal(res[0].title, "Réseaux, TP");
+  assert.equal(res[0].location, "Salle B2");
+  assert.equal(res[0].end, "2026-12-07T10:30");
+  const ang = c.filter((x) => x.uid === "b2");
+  assert.deepEqual(ang.map((x) => x.start), ["2026-12-09T13:00", "2026-12-11T13:00"]); // mercredi + vendredi, jusqu'au 12
+  assert.equal(ang[0].title, "Anglais avec une description très longue");
+  assert.ok(!c.some((x) => x.title === "Annulé"));
+  assert.equal(parseIcs(ics, "2026-12-08").filter((x) => x.uid === "a1").length, 1); // horizon
+
+  const r = { ...RYTHME_DEFAUT, periodes: [{ from: "2026-12-21", to: "2026-12-31", lieu: "entreprise" as const }] };
+  assert.equal(lieuDu(r, "2026-12-07"), "ecole"); // lundi
+  assert.equal(lieuDu(r, "2026-12-09"), "entreprise"); // mercredi
+  assert.equal(lieuDu(r, "2026-12-12"), "libre"); // samedi
+  assert.equal(lieuDu(r, "2026-12-21"), "entreprise"); // période qui remplace le lundi école
+  console.log("check-ecole (edt, alternance) : OK");
+}

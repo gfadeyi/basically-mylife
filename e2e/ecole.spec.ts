@@ -70,10 +70,66 @@ test("notes : moyenne, objectif et note nécessaire", async ({ page }) => {
 });
 
 test("accessibilité de la page École", async ({ page }) => {
-  for (const tab of ["devoirs", "examens", "revisions", "notes"]) {
+  for (const tab of ["devoirs", "examens", "revisions", "notes", "edt", "alternance", "absences", "projets"]) {
     await page.goto(`#/ecole/${tab}`);
     await page.waitForTimeout(200);
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(r.violations.map((v) => `${tab}: ${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
   }
+});
+
+test("emploi du temps : import .ics, cours manuel, alternance affichée partout", async ({ page }) => {
+  const d = (n: number) => new Date(Date.now() + n * 86_400_000);
+  const ics = (x: Date) => `${x.getFullYear()}${String(x.getMonth() + 1).padStart(2, "0")}${String(x.getDate()).padStart(2, "0")}`;
+  const today = d(0);
+  await page.goto("#/ecole/edt");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "edt.ics", mimeType: "text/calendar",
+    buffer: Buffer.from(["BEGIN:VCALENDAR", "BEGIN:VEVENT", "UID:x1", "SUMMARY:Cybersécurité", "LOCATION:B12", `DTSTART:${ics(today)}T235800`, `DTEND:${ics(today)}T235900`, "RRULE:FREQ=WEEKLY;COUNT=2", "END:VEVENT", "END:VCALENDAR"].join("\r\n")),
+  });
+  await expect(page.getByRole("status")).toContainText("2 cours importés");
+  await expect(page.getByText("Cybersécurité").first()).toBeVisible();
+
+  await page.getByRole("button", { name: "+ Cours" }).click();
+  const form = page.getByRole("form", { name: "Ajouter un cours" });
+  await form.getByLabel("Cours").fill("Anglais");
+  await form.getByLabel("Début").fill("23:00");
+  await form.getByLabel("Fin").fill("23:30");
+  await form.getByRole("button", { name: "Ajouter" }).click();
+  await expect(page.getByText("Anglais").first()).toBeVisible();
+
+  // alternance : tous les jours « Entreprise » -> pastille dans l'en-tête et sur l'accueil
+  await page.getByRole("tab", { name: "Alternance" }).click();
+  await page.getByRole("button", { name: "Enregistrer ce rythme" }).click();
+  for (const j of ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]) await page.getByLabel(`Lieu du ${j}`).selectOption("entreprise");
+  await expect(page.getByRole("link", { name: "Aujourd'hui : Entreprise" })).toBeVisible();
+  await page.goto("#/sport");
+  await expect(page.getByRole("link", { name: "Aujourd'hui : Entreprise" })).toBeVisible();
+  await page.goto("#/");
+  const tile = page.getByRole("region", { name: /Cours du jour/ });
+  await expect(tile).toContainText("Entreprise");
+  await expect(tile).toContainText("Cybersécurité");
+});
+
+test("absences et projets de groupe", async ({ page }) => {
+  await page.goto("#/ecole/absences");
+  const f = page.getByRole("form", { name: "Ajouter une absence ou un retard" });
+  await f.getByLabel("Heures").fill("3,5");
+  await f.getByRole("button", { name: "+ Ajouter" }).click();
+  await expect(page.getByText("Dont non justifiées").locator("..")).toContainText("3,5");
+  await page.getByRole("listitem").getByLabel("Justifiée").click();
+  await expect(page.getByText("Dont non justifiées").locator("..")).toContainText("0");
+
+  await page.goto("#/ecole/projets");
+  await page.getByLabel("Nom du nouveau projet").fill("Projet GLPI");
+  await page.getByRole("button", { name: "+ Projet" }).click();
+  const p = page.getByRole("region", { name: "Projet Projet GLPI" });
+  await p.getByLabel("Ajouter un membre à Projet GLPI").fill("Inès");
+  await p.getByLabel("Ajouter un membre à Projet GLPI").press("Enter");
+  await p.getByLabel("Nouvelle tâche pour Projet GLPI").fill("Installer le serveur");
+  await p.getByLabel("Attribuer à").selectOption("Inès");
+  await p.getByLabel("Nouvelle tâche pour Projet GLPI").press("Enter");
+  await expect(p).toContainText("0/1 tâches");
+  await p.getByLabel("Tâche faite : Installer le serveur").click();
+  await expect(p).toContainText("1/1 tâches");
 });
