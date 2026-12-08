@@ -67,10 +67,51 @@ test("accessibilité de la page Sport", async ({ page }) => {
   await page.getByRole("button", { name: "Importer ou choisir un modèle" }).click();
   await page.getByRole("button", { name: "Full body 3 jours" }).click();
   await page.getByRole("button", { name: "Enregistrer et activer" }).click();
-  for (const tab of ["programme", "historique", "exercices"]) {
+  for (const tab of ["programme", "progression", "corps", "nutrition", "cardio", "outils", "historique", "exercices"]) {
     await page.goto(`#/sport/${tab}`);
     await page.waitForTimeout(200);
     const r = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect(r.violations.map((v) => `${tab}: ${v.id} ${v.nodes[0]?.target}`)).toEqual([]);
   }
+});
+
+test("suivi : progression après une séance, corps, nutrition, cardio, outils", async ({ page }) => {
+  await page.getByRole("link", { name: "Séance libre" }).click();
+  await page.getByRole("button", { name: "+ Ajouter un exercice" }).click();
+  await page.getByLabel("Exercice", { exact: true }).fill("Développé couché");
+  await page.getByLabel("Charge (kg)").fill("80");
+  await page.getByLabel("Reps").fill("5");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  const live = page.getByRole("region", { name: "Séance en cours" });
+  await live.getByRole("button", { name: "Série 1 faite" }).click();
+  await live.getByRole("button", { name: "OK", exact: true }).click();
+  await live.getByRole("button", { name: "Terminer" }).click();
+  await page.getByRole("button", { name: "Fermer" }).click();
+
+  await page.goto("#/sport/progression");
+  const recs = page.getByRole("heading", { name: "Records" }).locator("xpath=..");
+  await expect(recs).toContainText("Développé couché");
+  await expect(recs).not.toContainText("Nouveau record"); // première fois : rien de battu
+  await expect(page.getByRole("img", { name: "Face" })).toBeVisible();
+  await expect(page.getByText(/1 semaine\(s\) d'affilée|^1$/).first()).toBeVisible();
+
+  await page.goto("#/sport/corps");
+  await page.getByLabel("Poids (kg)").fill("78,5");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.getByRole("region", { name: "Tableau des mesures" })).toContainText("78,5");
+
+  await page.goto("#/sport/nutrition");
+  await page.getByRole("button", { name: "+250 ml" }).click();
+  await page.getByRole("button", { name: "+250 ml" }).click();
+  await expect(page.getByRole("progressbar", { name: "Hydratation" })).toHaveAttribute("aria-valuenow", "500");
+
+  await page.goto("#/sport/cardio");
+  await page.getByLabel("Durée (min)").fill("30");
+  await page.getByLabel("Distance (km)").fill("5");
+  await page.getByRole("button", { name: "+ Ajouter" }).click();
+  await expect(page.getByText("6:00 min/km")).toBeVisible();
+
+  await page.goto("#/sport/outils");
+  await page.getByLabel("Charge totale (kg)").fill("100");
+  await expect(page.getByText("25 + 15")).toBeVisible();
 });

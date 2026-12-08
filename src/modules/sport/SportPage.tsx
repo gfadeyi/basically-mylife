@@ -3,11 +3,18 @@ import { deleteLog, useLogs, type R } from "./data";
 import { useCurrent, freeLog, setCurrent } from "./current";
 import { BibliothequeTab } from "./BibliothequeTab";
 import { ProgrammeTab } from "./ProgrammeTab";
+import { ProgressionTab } from "./ProgressionTab";
+import { CardioTab, CorpsTab, NutritionTab, OutilsTab } from "./SuiviTabs";
 import { Retour, SeanceEnCours } from "./SeanceEnCours";
 import { parseDay, type Log } from "./model";
 
 const TABS = [
   { id: "programme", label: "Mon programme", C: ProgrammeTab },
+  { id: "progression", label: "Progression", C: ProgressionTab },
+  { id: "corps", label: "Corps", C: CorpsTab },
+  { id: "nutrition", label: "Nutrition", C: NutritionTab },
+  { id: "cardio", label: "Cardio", C: CardioTab },
+  { id: "outils", label: "Outils", C: OutilsTab },
   { id: "historique", label: "Historique", C: HistoriqueTab },
   { id: "exercices", label: "Exercices", C: BibliothequeTab },
 ];
@@ -29,7 +36,7 @@ export default function SportPage() {
   return (
     <div className="card gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="tabs" role="tablist" aria-label="Sport">
+        <div className="tabs flex-wrap" role="tablist" aria-label="Sport">
           {TABS.map((t) => (
             <a key={t.id} role="tab" aria-selected={active.id === t.id} href={`#/sport/${t.id}`} className={`tab ${active.id === t.id ? "tab-on" : ""}`}>
               {t.label}
