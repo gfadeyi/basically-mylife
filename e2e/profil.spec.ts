@@ -67,6 +67,12 @@ test("propriétaire : ses modules principaux restent actifs ; nom visible enregi
   await page.getByRole("button", { name: /Synchronisé|Synchronisation|Cloud/ }).first().click();
   await page.getByRole("button", { name: "Déconnexion" }).click();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("bml:role"))).toBeNull();
+  // déconnexion voulue : pas d'erreur affichée, et pas de bandeau « session perdue » au prochain lancement
+  expect(await page.evaluate(() => localStorage.getItem("bml:manualSignOut"))).toBe("1");
+  await expect(page.getByText(/fetch|Failed/i)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText(/session.*(perdue|expirée)/i)).toHaveCount(0);
 });
 
 test.describe("premier lancement", () => {

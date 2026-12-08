@@ -45,6 +45,8 @@ test("journal : humeur et texte gardés, jour précédent, recherche", async ({ 
   // les deux textes sont en base (la recherche lit la base) avant de recharger
   await page.getByRole("searchbox", { name: "Rechercher dans le journal" }).fill("hier");
   await expect(page.getByRole("list", { name: "Résultats" }).getByRole("button")).toHaveCount(1);
+  await page.getByRole("searchbox", { name: "Rechercher dans le journal" }).fill("révisions");
+  await expect(page.getByRole("list", { name: "Résultats" }).getByRole("button")).toHaveCount(1);
   await page.getByRole("searchbox", { name: "Rechercher dans le journal" }).fill("");
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Ce que je retiens de la journée" })).toHaveValue("Bonne séance de révisions SQL.");
@@ -94,7 +96,7 @@ test("objectifs : chiffré et par étapes, avancement", async ({ page }) => {
   await site.getByLabel(/Nouvelle étape/).fill("Maquette");
   await site.getByLabel(/Nouvelle étape/).press("Enter");
   await site.getByRole("checkbox", { name: "Maquette" }).click();
-  await expect(site.getByRole("checkbox", { name: "Maquette" })).toBeChecked(); // enregistré avant de recharger
+  await expect(site.getByRole("checkbox", { name: "Maquette" })).toBeChecked(); // l'état vient de la base (liveQuery) : enregistré
   await page.reload();
   await expect(page.getByRole("article", { name: "Mettre en ligne mon portfolio" }).getByRole("checkbox", { name: "Maquette" })).toBeChecked();
 });
