@@ -9,7 +9,7 @@ Plus besoin de compiler sur ton PC. À chaque push sur `main` :
 
 Numéro de version : `0.1.<numéro du build>` (ex. `0.1.12`), toujours croissant. Pour passer en `0.2.x`, change `version` dans `src-tauri/tauri.conf.json`.
 
-> Pourquoi IONOS et pas la Release GitHub ? Ton repo est privé : ses fichiers ne sont pas téléchargeables sans être connecté, donc l'appli ne pourrait pas les lire. Sur IONOS, `latest.json` et l'installeur sont publics, mais ne contiennent rien de secret (les données sont dans Supabase, protégées par ton mot de passe).
+> Les mises à jour passent par IONOS, pas par la Release GitHub. Sur IONOS, `latest.json` et l'installeur sont publics, mais ne contiennent rien de secret (les données sont dans Supabase, protégées par ton mot de passe).
 
 ---
 
@@ -17,7 +17,7 @@ Numéro de version : `0.1.<numéro du build>` (ex. `0.1.12`), toujours croissant
 
 L'appli n'installe une mise à jour que si elle est signée avec **ta** clé : personne d'autre ne peut te pousser un faux .exe.
 
-Dans `C:\Users\gael-\basically-mylife` (PowerShell) :
+Dans le dossier du projet (PowerShell) :
 
 ```powershell
 git pull
@@ -25,7 +25,7 @@ npm install
 npx tauri signer generate -w "$env:USERPROFILE\.tauri\basically-mylife.key"
 ```
 
-Il te demande un mot de passe : choisis-en un et note-le dans ton gestionnaire de mots de passe. Deux fichiers sont créés dans `C:\Users\gael-\.tauri\` :
+Il te demande un mot de passe : choisis-en un et note-le dans ton gestionnaire de mots de passe. Deux fichiers sont créés dans `%USERPROFILE%\.tauri\` :
 
 - `basically-mylife.key` : la clé **privée**. Ne la partage jamais, ne la mets jamais dans le repo ni dans un chat. Fais-en une sauvegarde (gestionnaire de mots de passe, clé USB) : si tu la perds, les .exe déjà installés ne pourront plus se mettre à jour (il faudra réinstaller à la main une fois).
 - `basically-mylife.key.pub` : la clé **publique**, elle n'est pas secrète.

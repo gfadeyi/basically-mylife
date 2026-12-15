@@ -30,7 +30,7 @@ Lenovo (.exe)   ─┼──►  Supabase (base en ligne, gratuite)  ◄── n
 
 ## Étape 2 : brancher le PC fixe
 
-Dans `C:\Users\gael-\basically-mylife` :
+Dans le dossier du projet :
 
 ```powershell
 git pull
