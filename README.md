@@ -1,95 +1,52 @@
 # Basically myLife
 
-Hub personnel en dark mode (Bento Grid). Une seule base de code : **web** (navigateur) et **logiciel Windows .exe** (Tauri).
+Une petite application personnelle pour regrouper l’essentiel de mon quotidien au même endroit, pensée avant tout pour moi et deux proches, notamment pour garder une vue claire sur nos recherches d’emploi. Elle existe en version web et en application Windows.
 
-## Stack (et pourquoi)
+## Pourquoi ce projet ?
 
-| Couche | Choix | Raison |
-|---|---|---|
-| UI | React 19 + TypeScript + Tailwind CSS v4 | Standard, rapide à faire évoluer |
-| Build | Vite 8 | SPA statique : c'est le setup recommandé par Tauri (Next.js en `output: export` perd son côté serveur, donc n'apporte rien ici) |
-| Desktop | **Tauri v2** (plutôt qu'Electron) | .exe ~5-10 Mo au lieu de ~150 Mo, RAM faible, utilise WebView2 déjà présent sur Windows 10/11 |
-| Données | **Dexie (IndexedDB)** local-first + synchro **Supabase** | Marche hors-ligne et instantanément ; le web et le .exe partagent les mêmes données via Supabase |
+J’avais envie d’un outil simple et sur mesure pour centraliser mon organisation quotidienne sans multiplier les tableurs ou les applis. L’objectif de départ était surtout de pouvoir suivre facilement l’avancement de ma recherche d’emploi, puis d’en faire profiter deux personnes de mon entourage dans la même démarche.
 
-## Lancer en web
+## Ce que j’utilise dedans au quotidien
 
-Prérequis : Node.js 20+.
+- **Suivi de recherche d’emploi** : candidatures, relances et vue rapide de là où j’en suis.
+- **Suivi sportif** : enregistrement et suivi de mes séances d’entraînement.
+- **Tâches et notes** : ma liste de choses à faire et mon bloc-notes.
 
-```bash
-npm install
-npm run dev        # http://localhost:1420
-```
+L’application a aussi d’autres modules, par exemple pour le budget, les cours, la météo et les transports.
 
-Build statique : `npm run build` → dossier `dist/` (déployé automatiquement sur IONOS par `.github/workflows/deploy-web.yml`, voir [docs/synchro-et-web.md](docs/synchro-et-web.md)).
+## Installation rapide
 
-## Lancer / construire le .exe Windows
+### Pour utiliser l’application (Windows)
 
-Prérequis Windows (une fois) :
-1. [Rust](https://rustup.rs) (`rustup` par défaut, cible MSVC)
-2. Visual Studio Build Tools avec « Développement Desktop en C++ »
-3. WebView2 (déjà installé sur Windows 10/11 à jour)
+1. Va sur la page [Releases](https://github.com/gfadeyi/basically-mylife/releases).
+2. Télécharge le dernier installeur (le fichier qui finit par `-setup.exe`).
+3. Lance-le et ouvre l’application.
+4. Ensuite, l’application propose elle-même les mises à jour.
+
+### Pour lancer le projet en local (dev)
+
+Il faut Node.js 22.12 ou plus récent.
 
 ```bash
+git clone https://github.com/gfadeyi/basically-mylife.git
+cd basically-mylife
 npm install
-npm run desktop:dev     # fenêtre de dev avec rechargement à chaud
-npm run desktop:build   # installeurs dans src-tauri/target/release/bundle/{nsis,msi}/
+npm run dev
 ```
 
-Le premier build Rust prend quelques minutes, les suivants sont rapides.
+La version web s’ouvre sur http://localhost:1420. Sans configuration Supabase, les données restent en local.
 
-**Sans rien compiler** : GitHub Actions construit l'installeur à chaque push sur `main` (onglet *Releases*) et l'appli installée propose elle-même les mises à jour. Mise en place (clé de signature + secrets) : [docs/mises-a-jour-exe.md](docs/mises-a-jour-exe.md).
+Pour la suite : [variables d’environnement, Supabase et build de l’installeur](docs/synchro-et-web.md), [publication d’une release et mises à jour](docs/mises-a-jour-exe.md).
 
-## Synchronisation entre appareils (PC, Lenovo, web)
+## Ce que ce projet m’a appris
 
-Chaque appareil a sa base locale (IndexedDB) ; Supabase les garde d'accord. **Guide pas à pas : [docs/synchro-et-web.md](docs/synchro-et-web.md)** (création du projet Supabase, `.env`, Lenovo, version web hébergée sur IONOS avec déploiement automatique).
+- **Distribuer un logiciel** : créer un installeur, publier des GitHub Releases et mettre en place les mises à jour.
+- **Backend avec Supabase** : une prise en main pas évidente au début, qui m’a poussé à lire la doc, tester et mieux comprendre la partie base de données et authentification.
 
-En bref : `supabase/schema.sql` dans le SQL Editor, un utilisateur créé à la main (inscriptions désactivées), `.env` rempli, connexion via la pastille « Cloud » en haut à droite.
+## Stack
 
-Synchro automatique au démarrage, en temps réel quand un autre appareil écrit, toutes les 60 s, au retour sur la fenêtre et au retour du réseau. Fusion : la modification la plus récente gagne, les suppressions se propagent, et le serveur horodate les écritures (une horloge de PC décalée ne fait rien perdre).
-
-Sans Supabase : bouton **Exporter / Importer** (JSON) dans le même panneau.
-
-## Architecture
-
-```
-src/
-  core/
-    module.ts      contrat d'un module (tables, tuiles, page)
-    db.ts          base centrale Dexie + save / patch / remove / alive
-    sync.ts        export/import, fusion, interface SyncAdapter
-    supabase.ts    client + adaptateur Supabase
-    platform.ts    détection desktop, ouverture de liens externes
-  components/      Tile (Bento), panneau de synchro
-  modules/
-    registry.ts    liste et ordre des modules
-    productivity/  raccourcis, bloc-notes, todo du jour
-    career/        alternance (tracker + CV Canva)
-    sport/         séances de la semaine (v0)
-    gaming/        guides & builds (à venir)
-src-tauri/         coquille Windows (Rust)
-supabase/          schéma SQL + fonction Edge du CV
-```
-
-### Ajouter un module
-
-1. Crée `src/modules/<id>/index.ts(x)` qui exporte un `ModuleDefinition` :
-   ```ts
-   export const monModule: ModuleDefinition = {
-     id: "budget", name: "Budget", accent: "var(--color-sky)",
-     tables: { budget_depenses: "date, categorie" },   // index Dexie en plus de id/updatedAt/deleted
-     tiles: [{ id: "mois", title: "Ce mois-ci", size: "wide", component: MaTuile }],
-     page: MaPage,                                     // optionnel, ouverte via #/budget
-   };
-   ```
-2. Ajoute-le dans `src/modules/registry.ts`.
-3. Si tu modifies des tables d'un module existant, incrémente `SCHEMA_VERSION` dans `src/core/db.ts`.
-
-Tailles de tuiles : `s` (1×1), `wide` (2×1), `tall` (1×2), `l` (2×2).
-
-Côté données, un module utilise uniquement `save`, `patch`, `remove`, `alive` (avec `useLiveQuery` pour un affichage réactif). Pas de migration Supabase à écrire : la table `records` est générique.
-
-## Hypothèses à valider
-
-- Raccourcis par défaut (LinkedIn, France Travail, WTTJ, Canva, GitHub, MDN, PHP.net, Instagram, YouTube, Discord) : modifiables via « Modifier ».
-- Synchro cloud via Supabase avec un compte e-mail/mot de passe unique.
-- Les favicons des raccourcis viennent du service public de Google (le nom de domaine lui est envoyé).
+- React 19, TypeScript, Tailwind CSS v4 et Vite 8
+- Tauri v2 pour l’application Windows
+- Dexie (IndexedDB) pour les données en local
+- Supabase pour la synchronisation et les comptes
+- GitHub Actions pour construire l’installeur et publier les releases
